@@ -182,6 +182,8 @@ export interface SimEvents {
   'shipper/left': { id: number; until: number };
   'game/bankrupt': { money: number };
   'helper/sick': { id: string; name: string };
+  /** Người đi đường xem bệ menu xong: vào quán (`join`) hay bỏ đi. */
+  'peek/decided': { join: boolean };
   'contract/expired': { id: number };
   /** Sự kiện ngẫu nhiên: báo trước buổi sáng (critic, inspector), bắt đầu, kết thúc (kết quả + xu thưởng / phạt). */
   'event/announced': { id: string; at: number };

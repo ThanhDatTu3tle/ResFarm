@@ -4,7 +4,7 @@ import { adultShape, animatePerson, LOOKS, makePerson } from './models';
 import { signText } from './cuisine';
 import { Chatter } from './chatter';
 import { ROAD_MID, SIDEWALK } from './street';
-import { terrazzoSidewalk } from './floortex';
+import { slabSidewalk, terrazzoSidewalk } from './floortex';
 import { arrivalMode } from '../../sim/systems/customers';
 import { emojiSprite, G, group, mesh } from './toon';
 import { mergeAdded } from './merge';
@@ -57,6 +57,8 @@ export interface CurbDims {
   hasRoad: boolean;
   /** Vỉa hè lát gạch terrazzo rãnh cong (quán Việt). */
   terrazzo?: boolean;
+  /** Phố Nhật: vỉa hè gạch block xám, chữ sơn trên đường, cột điện bê tông giăng dây. */
+  japan?: 'jp' | 'kr';
 }
 
 /** Cả hai bãi đều bên trái quán: đầu xe quay về phía quán (+x). */
@@ -125,9 +127,88 @@ export class Curbside {
     mesh(r, G.box(70, 0.2, SIDEWALK), 0xcfcbc2, { p: [0, -0.1, frontZ + SIDEWALK / 2], cast: false });
     // Quán Việt: vỉa hè lát gạch terrazzo rãnh cong (floortex.ts)
     if (this.d.terrazzo) terrazzoSidewalk(r, 70, SIDEWALK - 0.12, frontZ + SIDEWALK / 2 - 0.06);
+    if (this.d.japan) {
+      slabSidewalk(r, 70, SIDEWALK - 0.12, frontZ + SIDEWALK / 2 - 0.06);
+      this.buildJapanStreet();
+      return;
+    }
     mesh(r, G.box(70, 0.22, 0.25), 0xe6e2da, { p: [0, -0.05, frontZ + SIDEWALK], cast: false });
     mesh(r, G.box(70, 0.18, 7), 0x5c5f66, { p: [0, -0.14, frontZ + ROAD_MID], cast: false });
     for (let x = -30; x <= 30; x += 3) mesh(r, G.box(1.4, 0.02, 0.15), 0xf3efe6, { p: [x, -0.04, frontZ + ROAD_MID], cast: false });
+  }
+
+  /**
+   * Phố Nhật: lòng đường xám có vạch trắng liền hai mép, chữ sơn trắng trên mặt đường (止まれ, スクールゾーン) và dãy cột điện
+   * bê tông dọc mép vỉa hè - xà ngang, hộp biến áp, dây điện võng nối các cột.
+   */
+  private buildJapanStreet(): void {
+    const r = this.root;
+    const { frontZ, halfW } = this.d;
+    const road = frontZ + ROAD_MID;
+    mesh(r, G.box(70, 0.22, 0.25), 0xd8d8da, { p: [0, -0.05, frontZ + SIDEWALK], cast: false });
+    mesh(r, G.box(70, 0.18, 7), 0x55585e, { p: [0, -0.14, road], cast: false });
+    for (const dz of [-3.0, 3.0]) mesh(r, G.box(70, 0.02, 0.14), 0xf3f3f0, { p: [0, -0.04, road + dz], cast: false });
+    // Chữ sơn trên mặt đường (đọc từ phía quán nhìn ra), lặp vài chỗ dọc phố
+    const kr = this.d.japan === 'kr';
+    const words = kr ? ['멈춤', '어린이보호구역', '천천히', '멈춤'] : ['止まれ', 'スクールゾーン', 'ゆっくり', '止まれ'];
+    for (const [x, text] of [[0, words[0]], [halfW + 7, words[1]], [-halfW - 8, words[2]], [halfW + 20, words[3]]] as [number, string][]) {
+      const m = roadText(text);
+      m.position.set(x, -0.035, road - 2.3); // làn sát vỉa hè, trong tầm nhìn
+      r.add(m);
+    }
+    // Cột điện: mỗi 8 m một cột sát mép vỉa hè, chỉ hai bên quán (trước mặt quán để trống, không che tầm nhìn);
+    // dây võng nối các cột cùng một bên
+    const edge = frontZ + SIDEWALK - 0.35;
+    const tops: THREE.Vector3[][] = [[], []];
+    for (const sideX of [-1, 1])
+    for (let k = 0; k < 3; k++) {
+      const x = sideX * (halfW + 2.5 + k * 8);
+      const pole = group(r, { p: [x, 0, edge] });
+      mesh(pole, G.cyl(0.1, 0.14, 7.2, 10), 0xb9b6ae, { p: [0, 3.6, 0] });
+      for (const y of [6.5, 5.9]) mesh(pole, G.box(1.5, 0.1, 0.1), 0x8a8780, { p: [0, y, 0] }); // xà ngang
+      for (const sx of [-0.6, -0.2, 0.2, 0.6]) mesh(pole, G.cyl(0.035, 0.035, 0.1, 6), 0xf0eee8, { p: [sx, 6.6, 0], cast: false }); // sứ cách điện
+      mesh(pole, G.cyl(0.2, 0.2, 0.55, 10), 0x9a9890, { p: [0.3, 5.2, 0] }); // biến áp
+      mesh(pole, G.box(0.28, 0.4, 0.16), 0xe6e4de, { p: [0, 2.3, -0.16] }); // hộp điện + biển số cột
+      mesh(pole, G.box(0.14, 0.7, 0.02), 0xf2f0ea, { p: [0, 1.6, 0.14], cast: false });
+      for (let k = 0; k < 4; k++) mesh(pole, G.box(0.08, 0.06, 0.03), 0x3a3f52, { p: [0, 1.85 - k * 0.15, 0.155], cast: false });
+      mesh(pole, G.box(0.14, 0.08, 0.02), 0xf2c14e, { p: [0, 1.2, 0.14], cast: false }); // sọc vàng chống va
+      // Bảng chữ dọc trên cột (tên phố / số nhà), cột đầu mỗi bên có biển 止まれ tam giác đỏ
+      const plate = textPlate((kr ? PLATES_KR : PLATES)[(k * 2 + (sideX > 0 ? 1 : 0)) % PLATES.length], 0.26, 1.0);
+      plate.position.set(0, 3.0, 0.16);
+      pole.add(plate);
+      if (k === 0) {
+        const stop = textPlate(kr ? '정지' : '止まれ', 0.9, 0.78, true);
+        stop.position.set(sideX * -0.55, 4.0, 0.12);
+        pole.add(stop);
+        mesh(pole, G.box(0.45, 0.06, 0.06), 0x8a8780, { p: [sideX * -0.28, 4.0, 0.05] });
+      }
+      tops[sideX < 0 ? 0 : 1].push(new THREE.Vector3(x, 6.6, edge));
+    }
+    // Cổng torii đỏ ở lối xe máy vào bãi
+    const aisle = -halfW - MOTO_X1 - 3.9;
+    const torii = kr ? makeHanokGate() : makeTorii();
+    torii.position.set(aisle, 0, frontZ + 0.25);
+    r.add(torii);
+    // Hàng cây đào ven đường hai bên quán (xen giữa các cột điện)
+    for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) {
+      const t = makeSakura(k * 3 + (sx > 0 ? 1 : 0));
+      t.position.set(sx * (halfW + 6.5 + k * 8), 0, edge + 0.05);
+      r.add(t);
+    }
+    const wireMat = new THREE.LineBasicMaterial({ color: 0x2a2a2a });
+    // Dây chạy liền một mạch qua trước mặt quán (dây trên cao, không che mặt tiền)
+    const row = [...tops[0], ...tops[1]].sort((a, b) => a.x - b.x);
+    for (const dx of [-0.6, -0.2, 0.2, 0.6]) {
+      for (let i = 0; i + 1 < row.length; i++) {
+        const a = row[i].clone().setX(row[i].x + dx);
+        const b = row[i + 1].clone().setX(row[i + 1].x + dx);
+        const pts = Array.from({ length: 13 }, (_, k) => {
+          const u = k / 12;
+          return new THREE.Vector3(a.x + (b.x - a.x) * u, a.y - Math.sin(u * Math.PI) * 0.45, a.z);
+        });
+        r.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat));
+      }
+    }
   }
 
   /**
@@ -450,4 +531,146 @@ export function makeGuard(): THREE.Group {
   mesh(rig.body, G.box(0.42, 0.05, 0.3), 0x2a2d35, { p: [0, -0.02, 0] }); // thắt lưng
   mesh(rig.body, G.box(0.05, 0.12, 0.02), 0xf2c14e, { p: [0.12, 0.33, 0.215], cast: false }); // còi
   return p;
+}
+
+/** Chữ sơn trắng nằm trên mặt đường (cỡ chữ ~0.9 m), hơi mờ như sơn đã cũ. */
+function roadText(text: string): THREE.Mesh {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = 'rgba(245,245,240,0.92)';
+  g.font = 'bold 96px "Noto Sans JP", "Noto Sans KR", "Malgun Gothic", "Yu Gothic", "Meiryo", sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, 256, 68, 500);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const w = Math.min(4.2, 0.95 * text.length);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2;
+  m.userData.keep = true;
+  return m;
+}
+
+/** Chữ trên bảng cột điện: tên phố, khu phố, số cột. */
+const PLATES = ['本町通', '中央三丁目', '桜坂', '駅前通', '緑町 3-07', '旭町'];
+const PLATES_KR = ['중앙로', '벚꽃길', '역앞길', '한빛동', '종로 3-07', '새마을길'];
+
+/**
+ * Bảng chữ gắn cột điện: bảng dọc nền trắng chữ xanh đậm (chữ xếp dọc), hoặc biển 止まれ tam giác ngược nền đỏ chữ trắng.
+ */
+function textPlate(text: string, w: number, h: number, stop = false): THREE.Mesh {
+  const c = document.createElement('canvas');
+  c.width = stop ? 256 : 96;
+  c.height = stop ? 224 : 384;
+  const g = c.getContext('2d')!;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  if (stop) {
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.moveTo(4, 6);
+    g.lineTo(252, 6);
+    g.lineTo(128, 218);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#d23a32';
+    g.beginPath();
+    g.moveTo(22, 18);
+    g.lineTo(234, 18);
+    g.lineTo(128, 200);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#ffffff';
+    g.font = 'bold 46px "Noto Sans JP", "Noto Sans KR", "Malgun Gothic", "Yu Gothic", "Meiryo", sans-serif';
+    g.fillText(text, 128, 70, 170);
+  } else {
+    g.fillStyle = '#f4f2ec';
+    g.fillRect(0, 0, 96, 384);
+    g.strokeStyle = '#2f4f8f';
+    g.lineWidth = 6;
+    g.strokeRect(5, 5, 86, 374);
+    g.fillStyle = '#1f3a7a';
+    const chars = [...text.replace(/ /g, '')];
+    const size = Math.min(64, 340 / chars.length);
+    g.font = `bold ${size}px "Noto Sans JP", "Noto Sans KR", "Malgun Gothic", "Yu Gothic", "Meiryo", sans-serif`;
+    chars.forEach((ch, i) => g.fillText(ch, 48, 22 + size / 2 + i * size));
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+  m.userData.keep = true;
+  return m;
+}
+
+/** Cổng torii: hai cột son đỏ trên chân đen, xà nuki, xà kasagi đen hai đầu cong vểnh, bảng tên giữa (rộng ~2.6 m, cao ~3.4 m). */
+export function makeTorii(): THREE.Group {
+  const g = group(null);
+  const red = 0xe0452b;
+  for (const sx of [-1, 1]) {
+    mesh(g, G.cyl(0.2, 0.2, 0.45, 12), 0x1f1f22, { p: [sx * 1.05, 0.22, 0] }); // chân đen
+    mesh(g, G.cyl(0.15, 0.17, 3.0, 12), red, { p: [sx * 1.05, 1.9, 0] });
+  }
+  mesh(g, G.box(2.7, 0.18, 0.2), red, { p: [0, 2.75, 0] }); // nuki
+  mesh(g, G.box(3.0, 0.2, 0.3), red, { p: [0, 3.25, 0] }); // shimaki
+  mesh(g, G.box(3.4, 0.16, 0.36), 0x1f1f22, { p: [0, 3.43, 0] }); // kasagi đen
+  for (const sx of [-1, 1]) mesh(g, G.box(0.5, 0.14, 0.36), 0x1f1f22, { p: [sx * 1.8, 3.5, 0], r: [0, 0, sx * 0.28] }); // đầu vểnh
+  mesh(g, G.box(0.18, 0.5, 0.18), red, { p: [0, 3.0, 0] }); // trụ giữa
+  const plate = textPlate('奉納', 0.26, 0.5);
+  plate.position.set(0, 3.0, 0.1);
+  g.add(plate);
+  return g;
+}
+
+/** Cây đào: thân nâu sẫm cong nhẹ, tán gồm nhiều cụm hoa hồng nhạt / hồng đậm, vài cánh rơi dưới gốc. */
+export function makeSakura(seed: number): THREE.Group {
+  let n = seed * 9301 + 49297;
+  const rnd = () => ((n = (n * 9301 + 49297) % 233280) / 233280);
+  const g = group(null);
+  const bark = 0x4a3328;
+  mesh(g, G.cyl(0.12, 0.18, 1.8, 8), bark, { p: [0, 0.9, 0], r: [0, 0, 0.08] });
+  for (const sx of [-1, 1]) mesh(g, G.cyl(0.06, 0.09, 1.1, 6), bark, { p: [sx * 0.35, 2.0, 0], r: [0, 0, -sx * 0.7] });
+  const pinks = [0xf7c6d6, 0xf2a7c0, 0xfbdbe6, 0xee93b2];
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2 + rnd();
+    const rr = i === 0 ? 0 : 0.55 + rnd() * 0.45;
+    mesh(g, G.ico(0.55 + rnd() * 0.3, 1), pinks[i % pinks.length], { p: [Math.cos(a) * rr, 2.6 + rnd() * 0.6, Math.sin(a) * rr * 0.8] });
+  }
+  for (let i = 0; i < 10; i++) mesh(g, G.box(0.07, 0.005, 0.05), pinks[i % 4], { p: [(rnd() - 0.5) * 2.2, 0.01, (rnd() - 0.5) * 1.6], r: [0, rnd() * 3, 0], cast: false });
+  return g;
+}
+
+/**
+ * Cổng hanok (Hàn): hai cột gỗ nâu sẫm trên chân đá, xà ngang + dãy đầu kèo, mái ngói âm dương xám đen cong vểnh hai đầu,
+ * nóc ngói có hai khối đầu nóc; hai bên là đoạn tường đá xám viền vữa trắng, trên đỉnh lợp ngói (rộng ~2.6 m, cao ~3.5 m).
+ */
+export function makeHanokGate(): THREE.Group {
+  const g = group(null);
+  const wood = 0x4a3426;
+  const tile = 0x5a5e63;
+  for (const sx of [-1, 1]) {
+    mesh(g, G.box(0.36, 0.2, 0.36), 0xb8b2a6, { p: [sx * 1.05, 0.1, 0] }); // chân đá
+    mesh(g, G.box(0.24, 2.6, 0.24), wood, { p: [sx * 1.05, 1.5, 0] });
+  }
+  mesh(g, G.box(2.5, 0.22, 0.26), wood, { p: [0, 2.7, 0] }); // xà ngang
+  for (let i = 0; i < 9; i++) mesh(g, G.box(0.08, 0.08, 0.9), 0x6a4a34, { p: [-1.2 + i * 0.3, 2.86, 0] }); // đầu kèo
+  // Mái: hai mặt dốc, đầu mái vểnh
+  for (const sz of [-1, 1]) {
+    mesh(g, G.box(3.3, 0.1, 0.95), 0x3f4246, { p: [0, 3.08, sz * 0.42], r: [sz * 0.42, 0, 0] });
+    for (let i = 0; i < 12; i++) mesh(g, G.cyl(0.055, 0.055, 0.95, 6), tile, { p: [-1.55 + i * 0.28, 3.15, sz * 0.42], r: [Math.PI / 2 + sz * 0.42, 0, 0] }); // hàng ngói ống
+  }
+  for (const sx of [-1, 1]) mesh(g, G.box(0.55, 0.1, 1.5), 0x3f4246, { p: [sx * 1.75, 3.2, 0], r: [0, 0, sx * 0.3] }); // đầu mái vểnh
+  mesh(g, G.box(3.0, 0.16, 0.24), 0x2f3236, { p: [0, 3.42, 0] }); // nóc
+  for (const sx of [-1, 1]) mesh(g, G.box(0.28, 0.32, 0.3), 0x2f3236, { p: [sx * 1.38, 3.56, 0], r: [0, 0, sx * -0.2] }); // khối đầu nóc
+  // Hai đoạn tường đá thấp hai bên
+  for (const sx of [-1, 1]) {
+    const w = group(g, { p: [sx * 1.7, 0, 0] });
+    mesh(w, G.box(0.9, 1.5, 0.35), 0xd8d4cc, { p: [0, 0.75, 0] });
+    for (let r = 0; r < 5; r++)
+      for (let c = 0; c < 2; c++) mesh(w, G.box(0.38, 0.24, 0.02), r % 2 ? 0xc4bfb5 : 0xcbc6bc, { p: [-0.22 + c * 0.44 + (r % 2) * 0.04, 0.18 + r * 0.29, 0.18], cast: false });
+    mesh(w, G.box(1.05, 0.12, 0.6), 0x3f4246, { p: [0, 1.56, 0] });
+    for (let i = 0; i < 4; i++) mesh(w, G.cyl(0.05, 0.05, 0.6, 6), tile, { p: [-0.45 + i * 0.3, 1.64, 0], r: [Math.PI / 2, 0, 0] });
+  }
+  return g;
 }

@@ -45,9 +45,9 @@ export function crewMembers(ctx: SimContext): CrewMember[] {
       const def = content.staff.get(s.id);
       return { who: s.id, name: def.name, icon: def.icon, role: 'chef', group: 'restaurant', vitals: s };
     }),
-    { who: 'waiter', name: 'Bồi bàn (bạn)', icon: '🙋', role: 'waiter', group: 'restaurant', vitals: r.waiter },
+    { who: 'waiter', name: isManager(ctx, 'waiter') ? 'Quản lý (bạn)' : 'Bồi bàn (bạn)', icon: isManager(ctx, 'waiter') ? '🤵' : '🙋', role: 'waiter', group: 'restaurant', vitals: r.waiter },
     // Nhân viên bệnh nghỉ ở nhà: không đi làm, không ra chợ ăn cùng đội
-    ...r.helpers.filter((h) => !h.sick).map((h): CrewMember => ({ who: h.id, name: isManager(ctx, h.id) ? `${h.name} (quản lý)` : h.name, icon: isManager(ctx, h.id) ? '🤵' : '🧑‍🍳', role: 'helper', group: 'restaurant', vitals: h })),
+    ...r.helpers.filter((h) => !h.sick).map((h): CrewMember => ({ who: h.id, name: h.name, icon: '🧑‍🍳', role: 'helper', group: 'restaurant', vitals: h })),
     { who: 'shipper', name: 'Anh shipper', icon: '🛵', role: 'shipper', group: 'restaurant', vitals: r.shipper },
     // Shipper thuê thêm (giao tận nơi, giai đoạn 18)
     ...r.couriers.map((c): CrewMember => ({ who: c.id, name: `${c.name} (shipper)`, icon: '🛵', role: 'shipper', group: 'restaurant', vitals: c })),

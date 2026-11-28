@@ -741,3 +741,55 @@ export function muralTexture(bg: number, ink: number): THREE.CanvasTexture {
   muralCache.set(key, tex);
   return tex;
 }
+
+/** Cạnh một ô texture gạch vỉa hè Nhật (m). */
+const SLAB_TEX_M = 1.6;
+let slabTex: THREE.Texture | null = null;
+
+/**
+ * Vỉa hè Nhật: gạch block chữ nhật xám xếp so le (hàng 16 cm, viên dài ngắn khác nhau), mỗi viên đậm nhạt một chút,
+ * mạch vữa sẫm mảnh, lấm tấm hạt đá - lặp liền mép theo cả hai chiều.
+ */
+export function slabTexture(): THREE.Texture {
+  if (slabTex) return slabTex;
+  const S = 512;
+  const rows = 10;
+  const rh = S / rows;
+  slabTex = crayonCanvas(S, SLAB_TEX_M, 7171, (c, rnd) => {
+    c.fillStyle = '#7d7f82'; // mạch vữa
+    c.fillRect(0, 0, S, S);
+    for (let r = 0; r < rows; r++) {
+      // Chia hàng thành các viên dài 0.25..0.5 m; viên cuối bù cho đủ, lệch đầu hàng để so le
+      let x = -rnd() * 80;
+      while (x < S) {
+        let w = (0.25 + rnd() * 0.25) * (S / SLAB_TEX_M);
+        if (S - (x + w) < 40) w = S - x;
+        const g = 168 + Math.floor(rnd() * 26);
+        c.fillStyle = `rgb(${g},${g + 1},${g + 3})`;
+        const y = r * rh;
+        // Vẽ cả bản lặp bên phải / trái để liền mép
+        for (const off of [0, S, -S]) c.fillRect(x + off + 2, y + 2, w - 4, rh - 4);
+        x += w;
+      }
+    }
+    for (let j = 0; j < 3000; j++) {
+      c.fillStyle = rnd() < 0.5 ? 'rgba(90,90,95,0.35)' : 'rgba(235,235,238,0.4)';
+      const r = 0.8 + rnd() * 1.6;
+      c.fillRect(rnd() * S, rnd() * S, r, r);
+    }
+  });
+  return slabTex;
+}
+
+/** Mặt vỉa hè lát gạch block xám (quán Nhật). */
+export function slabSidewalk(parent: THREE.Object3D, len: number, width: number, z: number, y = 0.003): THREE.Mesh {
+  const geo = new THREE.PlaneGeometry(len, width);
+  const uv = geo.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * len) / SLAB_TEX_M, (uv.getY(i) * width) / SLAB_TEX_M);
+  const m = new THREE.Mesh(geo, toon(0xffffff, { map: slabTexture() }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(0, y, z);
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}

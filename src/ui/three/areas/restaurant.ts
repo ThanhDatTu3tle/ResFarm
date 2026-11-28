@@ -6,12 +6,12 @@ import type { DecorSlot, RoomDef, StaffDef, TableDef } from '../../../data';
 import type { Game } from '../../../sim/game';
 import { blockerOf, canPlaceProp, canPlaceTable, LAYOUT_GRID, nearestPlaceable, placedProps, roomOf, roomAtTier, kitchenExtra as kitchenExtraOf, seatSpots, tableById, tablePos, wallProps, withRotation } from '../../../sim/layout';
 import { heartsOf } from '../../../sim/systems/regulars';
-import { makeCashierStaff, makeHelperPerson, makePet, makePolice, makeRegular, makeShipper, makeShipperBike, makeWaiter } from '../people';
+import { makeCashierStaff, makeHelperPerson, makeMenuStand, makePet, makePolice, makeRegular, makeShipper, makeShipperBike, makeWaiter } from '../people';
 import { isManager, ZONE_GOOD, ZONE_MAX, ZONE_RADIUS, zoneTables } from '../../../sim/systems/helpers';
 import { policePending } from '../../../sim/systems/events';
 import { animateProp, makeProp } from '../props';
-import { activeTables, moodOf } from '../../../sim/systems/customers';
-import { isReserved, needOf } from '../../../sim/systems/service';
+import { activeTables, moodOf, PEEK } from '../../../sim/systems/customers';
+import { greetSpot, isReserved, menuStandSpot, needOf } from '../../../sim/systems/service';
 import { adultShape, animateCreature, animatePerson, LOOKS, makeBush, makeDish, makePerson, randomShape } from '../models';
 import { buildSeat, counterExtras, decorateInterior, seatStyle, signText, tableExtras, type InteriorAnimator } from '../cuisine';
 import { buildStreetGround, buildStreetKitchen, standingSign, streetSpots } from '../street';
@@ -49,6 +49,14 @@ import type { FurnitureStyle } from '../../../data/types';
  *  - Phục vụ: bồi bàn (người chơi) vẽ theo state.restaurant.waiter; bong bóng chat trên đầu khách (Pick {type:'party'})
  *    báo việc cần làm; quầy ra món (Pick {type:'pass'}) bày các món bếp đã nấu xong.
  */
+
+/** Câu quản lý chào mời khách ở bệ menu trước cửa, theo quán. */
+const GREETINGS: Record<string, string[]> = {
+  vn: ['Mời anh chị vào quán ạ!', 'Quán còn bàn trống nè!', 'Hôm nay có món mới ngon lắm ạ!', 'Ghé ăn chút cho ấm bụng nha!'],
+  jp: ['Irasshaimase!', 'Mời quý khách vào ạ!', 'Ramen nóng hổi đây ạ!', 'Còn chỗ ngồi quầy nè!'],
+  kr: ['Eoseo oseyo!', 'Mời vào ăn thịt nướng ạ!', 'Quán còn bàn nướng trống nè!', 'Annyeonghaseyo!'],
+  oc: ['Vô ăn ốc đi anh chị ơi!', 'Ốc tươi mới về nè!', 'Bàn trống sẵn rồi nè!', 'Nhậu chút cho vui nha!'],
+};
 
 /** Mặt theo tâm trạng khi chờ món: vui vẻ, bình thường, chán nản, tức giận. */
 const MOOD_FACES = ['😄', '🙂', '😒', '😠'];
@@ -358,7 +366,7 @@ export class RestaurantArea implements Area {
         }),
       });
     }
-    this.curb = new Curbside(this.root, { halfW: this.halfW, frontZ: this.frontZ, backZ: this.backZ, door: this.door, hasRoad: this.street, terrazzo: game.state.cuisine === 'vn' });
+    this.curb = new Curbside(this.root, { halfW: this.halfW, frontZ: this.frontZ, backZ: this.backZ, door: this.door, hasRoad: this.street, terrazzo: game.state.cuisine === 'vn', japan: game.state.cuisine === 'jp' || game.state.cuisine === 'kr' ? game.state.cuisine : undefined });
     // Xóm quanh quán: dãy nhà sau hẻm, nhà mặt tiền + cây xanh hai bên ngoài bãi xe (neighborhood.ts)
     const hood = group(this.root);
     this.neighborhood = buildNeighborhood(hood, { halfW: this.halfW, backZ: this.backZ, frontZ: this.frontZ, street: this.street, eastExtra: this.eastExtra });
@@ -1065,8 +1073,11 @@ export class RestaurantArea implements Area {
   }
 
   /** Bồi bàn - nhân vật của người chơi: áo xanh, tạp dề trắng, vòng sáng dưới chân cho dễ nhận ra. */
+  private waiterMgr = false;
+
   private buildWaiter(): void {
-    const g = makeWaiter();
+    this.waiterMgr = isManager(this.game.ctx, 'waiter');
+    const g = makeWaiter(this.waiterMgr ? this.game.state.cuisine : null);
     const ring = mesh(g, G.torus(0.42, 0.04, 6, 24), new THREE.MeshBasicMaterial({ color: 0xffd23e }), { p: [0, 0.03, 0], r: [Math.PI / 2, 0, 0], cast: false, receive: false });
     const hand = group(g, { p: [0, 0.98, 0.34] });
     g.scale.setScalar(1.1);
@@ -1390,6 +1401,8 @@ export class RestaurantArea implements Area {
     this.waiter.ring.scale.setScalar(1 + Math.sin(env.t * 4) * 0.06);
     this.updateHelpers(env, dt);
     this.updateZones(env);
+    this.updateGreeter(env);
+    this.updatePeeker(env);
   }
 
   /** Một người phục vụ (bồi bàn hoặc nhân viên thuê) đi theo vị trí trong sim, quay theo hướng đi, cầm thứ đang mang. */
@@ -1448,6 +1461,13 @@ export class RestaurantArea implements Area {
 
   /** Nhân viên thuê: áo theo người, mũ vàng, thanh năng lượng trên đầu; xỉu thì nằm lăn ra sàn 😵; đi ăn ở chợ thì vắng mặt. */
   private updateHelpers(env: Env, dt: number): void {
+    // Thuê đủ 2 nhân viên thì người chơi lên quản lý (vest), cho nghỉ bớt thì về lại áo bồi bàn: dựng lại hình
+    if (this.waiter && this.waiterMgr !== isManager(this.game.ctx, 'waiter')) {
+      const old = this.waiter.g.position.clone();
+      this.root.remove(this.waiter.g);
+      this.buildWaiter();
+      this.waiter.g.position.copy(old);
+    }
     const helpers = this.game.state.restaurant.helpers;
     const away = !!this.game.state.crew.restaurantAway;
     for (const [id, v] of this.helperViews) {
@@ -1478,6 +1498,12 @@ export class RestaurantArea implements Area {
       // Bệnh nghỉ ở nhà hôm nay: không có mặt ở quán
       v.g.visible = !away && !h.sick;
       this.moveWorker(h, v, env, dt, h.fainted);
+      // Đang bị kéo (giao khu): nhấc người lên đi theo con trỏ
+      if (this.zoneDrag?.id === h.id) {
+        v.g.position.set(this.wx(this.zoneDrag.x), 0.35, this.wz(this.zoneDrag.y));
+        v.lastX = v.g.position.x;
+        v.lastZ = v.g.position.z;
+      } else if (v.g.position.y > 0.3) v.g.position.y = 0;
       updateHunger(v.g, this.hungry(h.id) && !h.fainted && v.g.visible, env.t, 30 + h.look);
       const max = this.game.content.balance.crew.maxEnergy;
       v.bar.set(h.energy / max, true);
@@ -1556,7 +1582,7 @@ export class RestaurantArea implements Area {
       const r = s.restaurant;
       const people: THREE.Group[] = [
         ...r.staff.map((_, i) => makePerson(LOOKS[(i * 3 + 1) % LOOKS.length], 'chef', adultShape(i * 7 + 2))),
-        makeWaiter(),
+        makeWaiter(isManager(this.game.ctx, 'waiter') ? this.game.state.cuisine : null),
         ...r.helpers.filter((h) => !h.sick).map((_, i) => makePerson(LOOKS[(i * 5 + 4) % LOOKS.length], 'none', adultShape(i * 11 + 9))),
       ];
       const [dx, dz] = this.door;
@@ -1674,6 +1700,107 @@ export class RestaurantArea implements Area {
   }
 
   /** Kết thúc kéo: trả về vị trí để app gửi lệnh 'layout/moveTable' (null nếu không kéo gì). */
+  // ---------- Quản lý đứng chào khách ở bệ menu trước cửa ----------
+
+  private menuStand: THREE.Group | null = null;
+  private greetBubble: { sprite: THREE.Sprite; at: number } | null = null;
+  private nextGreet = 4;
+
+  /** Có quản lý (từ 2 nhân viên thuê): bày bệ menu trước cửa; quản lý đứng đó thì thỉnh thoảng nói câu chào khách. */
+  private updateGreeter(env: Env): void {
+    const { ctx, state } = this.game;
+    const on = isManager(ctx, 'waiter');
+    // Quán ốc vỉa hè: quản lý đứng chào không cần bệ menu
+    const stand = on && state.cuisine !== 'oc';
+    if (stand && !this.menuStand) {
+      const at = menuStandSpot(ctx);
+      this.menuStand = makeMenuStand(state.cuisine);
+      this.menuStand.position.set(this.wx(at.x), 0, this.wz(at.y));
+      this.menuStand.rotation.y = Math.PI - 0.35; // mặt menu quay ra vỉa hè cho khách đi đường đọc
+      this.menuStand.userData.keep = true;
+      this.root.add(this.menuStand);
+    } else if (!stand && this.menuStand) {
+      this.root.remove(this.menuStand);
+      this.menuStand = null;
+    }
+    if (this.greetBubble && env.t - this.greetBubble.at > 3.2) {
+      this.greetBubble.sprite.parent?.remove(this.greetBubble.sprite);
+      this.greetBubble = null;
+    }
+    if (!on || !this.waiter) return;
+    const w = state.restaurant.waiter;
+    const spot = greetSpot(ctx);
+    const atStand = !w.tasks.length && Math.hypot(w.x - spot.x, w.y - spot.y) < 4;
+    if (!atStand || env.t < this.nextGreet || state.crew.restaurantAway) return;
+    this.nextGreet = env.t + 7 + Math.random() * 6;
+    const lines = GREETINGS[state.cuisine] ?? GREETINGS.vn;
+    const sprite = speechSprite(lines[Math.floor(Math.random() * lines.length)], 0.2);
+    sprite.position.y = 1.9;
+    this.waiter.g.add(sprite);
+    this.greetBubble = { sprite, at: env.t };
+  }
+
+  private peekView: { g: THREE.Group; people: THREE.Group[]; key: string; bubble: THREE.Sprite | null; lastX: number; lastZ: number } | null = null;
+
+  /**
+   * Người đi đường ghé bệ menu (state.restaurant.peeker): đi dọc vỉa hè tới trước bệ, đứng đọc menu (bong bóng 🤔),
+   * rồi đi vào cửa (thành nhóm khách xếp hàng) hoặc đi tiếp ra khỏi phố. Vị trí nội suy theo phút còn lại của từng bước.
+   */
+  private updatePeeker(env: Env): void {
+    const { ctx, state } = this.game;
+    const p = state.restaurant.peeker;
+    if (!p) {
+      if (this.peekView) this.root.remove(this.peekView.g);
+      this.peekView = null;
+      return;
+    }
+    const key = p.looks.join(',') + p.side;
+    if (!this.peekView || this.peekView.key !== key) {
+      if (this.peekView) this.root.remove(this.peekView.g);
+      const g = group(this.root);
+      const people = p.looks.map((look, i) => {
+        const shape = randomShape(look * 13 + i * 7 + 5, i, LOOKS[look % LOOKS.length]);
+        const person = makePerson(shape.look!, 'none', shape.shape);
+        person.position.x = i * 0.5;
+        g.add(person);
+        return person;
+      });
+      this.peekView = { g, people, key, bubble: null, lastX: 0, lastZ: 0 };
+    }
+    const v = this.peekView;
+    const room = this.room;
+    const stand = menuStandSpot(ctx);
+    const far = { x: stand.x + p.side * 330, y: room.height + 95 };
+    const look = { x: stand.x - 10, y: room.height + 92 };
+    const door = { x: room.width / 2, y: room.height + 20 };
+    const dur = PEEK[p.phase];
+    const k = Math.max(0, Math.min(1, 1 - p.t / dur));
+    const lerp = (a: { x: number; y: number }, b: { x: number; y: number }, u: number) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });
+    const at = p.phase === 'walk' ? lerp(far, look, k) : p.phase === 'look' ? look : p.phase === 'enter' ? lerp(look, door, k) : lerp(look, { x: stand.x - p.side * 330, y: far.y }, k);
+    const x = this.wx(at.x);
+    const z = this.wz(at.y);
+    const moving = p.phase !== 'look';
+    const dx = x - v.lastX;
+    const dz = z - v.lastZ;
+    if (moving && Math.hypot(dx, dz) > 1e-4) v.g.rotation.y = Math.atan2(dx, dz);
+    else if (!moving) v.g.rotation.y = Math.PI; // quay vào bệ menu (phía quán)
+    v.g.position.set(x, 0, z);
+    v.lastX = x;
+    v.lastZ = z;
+    for (const [i, person] of v.people.entries()) animatePerson(person, env.t + i, moving ? { walk: 1 } : {});
+    // Đứng đọc menu: bong bóng suy nghĩ; quyết vào thì 😋, bỏ đi thì 🙅
+    const icon = p.phase === 'look' ? '🤔' : p.phase === 'enter' ? '😋' : p.phase === 'leave' && k < 0.4 ? '🙅' : '';
+    if ((v.bubble?.userData.icon ?? '') !== icon) {
+      if (v.bubble) v.g.remove(v.bubble);
+      v.bubble = icon ? emojiSprite(icon, 0.45) : null;
+      if (v.bubble) {
+        v.bubble.userData.icon = icon;
+        v.bubble.position.set(0, 2.0, 0);
+        v.g.add(v.bubble);
+      }
+    }
+  }
+
   // ---------- Khu phục vụ của nhân viên (kéo thả nhân viên) ----------
 
   private zoneViews = new Map<string, { g: THREE.Group; ring: THREE.Mesh; fill: THREE.Mesh; label: THREE.Sprite; key: string }>();
@@ -1701,7 +1828,8 @@ export class RestaurantArea implements Area {
     const want = new Map<string, { x: number; y: number; name: string; live: boolean }>();
     for (const h of helpers) {
       const dragging = this.zoneDrag?.id === h.id;
-      const at = dragging ? this.zoneDrag! : h.zone;
+      // Chỉ hiện vòng khi đang kéo nhân viên (chế độ sắp xếp); thả ra là ẩn
+      const at = dragging ? this.zoneDrag! : null;
       if (at && !h.sick) want.set(h.id, { x: at.x, y: at.y, name: h.name, live: dragging });
     }
     for (const [id, v] of this.zoneViews) {
@@ -1715,8 +1843,8 @@ export class RestaurantArea implements Area {
       if (!v) {
         const g = group(this.root);
         g.userData.keep = true;
-        const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.07, r, 64), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
-        const fill = new THREE.Mesh(new THREE.CircleGeometry(r - 0.07, 64), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+        const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.1, r, 64), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+        const fill = new THREE.Mesh(new THREE.CircleGeometry(r - 0.1, 64), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
         for (const m of [ring, fill]) {
           m.rotation.x = -Math.PI / 2;
           m.renderOrder = 5;
@@ -1731,11 +1859,12 @@ export class RestaurantArea implements Area {
       }
       v.g.position.set(this.wx(w.x), 0, this.wz(w.y));
       const n = zoneTables(ctx, w).length;
-      const color = n <= ZONE_GOOD ? 0x4fc35a : n <= ZONE_MAX ? 0xf2c230 : 0xe5483c;
-      (v.ring.material as THREE.MeshBasicMaterial).color.setHex(color);
-      (v.fill.material as THREE.MeshBasicMaterial).color.setHex(color);
-      (v.ring.material as THREE.MeshBasicMaterial).opacity = w.live ? 0.95 : 0.45;
-      (v.fill.material as THREE.MeshBasicMaterial).opacity = w.live ? 0.18 + Math.sin(env.t * 6) * 0.04 : 0.06;
+      // Viền đậm + lòng nhạt cùng tông: xanh lá / vàng / đỏ
+      const [edge, inner] = n <= ZONE_GOOD ? [0x2e8b3a, 0x9fe39a] : n <= ZONE_MAX ? [0xc79200, 0xffe27a] : [0xb3261e, 0xf5a29a];
+      (v.ring.material as THREE.MeshBasicMaterial).color.setHex(edge);
+      (v.fill.material as THREE.MeshBasicMaterial).color.setHex(inner);
+      (v.ring.material as THREE.MeshBasicMaterial).opacity = 0.95;
+      (v.fill.material as THREE.MeshBasicMaterial).opacity = 0.38 + Math.sin(env.t * 6) * 0.05;
       const key = `${w.name}|${n}|${w.live}`;
       if (v.key !== key) {
         v.key = key;

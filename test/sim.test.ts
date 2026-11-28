@@ -1224,7 +1224,39 @@ describe('ca làm, khay bưng nhiều món, dọn dẹp (đợt 14)', () => {
 });
 
 describe('nhân viên phục vụ thuê thêm', () => {
-  it('khu phục vụ: chỉ lo bàn trong vòng 2 m; khu quá 6 bàn thì không nhận', () => {
+  it('người đi đường ghé bệ menu: có quản lý mới ghé; còn bàn thì có người vào quán, hết bàn thì bỏ đi', () => {
+    const game = quietGame();
+    Object.assign(game.state, { money: 1e6, level: 20 });
+    game.state.restaurant.lots = { cleared: 4 };
+    while (game.dispatch({ type: 'restaurant/upgrade' }).ok);
+    game.state.restaurant.peekNext = 0.5;
+    game.tick(5);
+    expect(game.state.restaurant.peeker ?? null).toBeNull(); // chưa có quản lý
+    game.dispatch({ type: 'helper/hire' });
+    game.dispatch({ type: 'helper/hire' });
+    let joined = 0;
+    let left = 0;
+    game.bus.on('peek/decided', (e) => (e.join ? joined++ : left++));
+    for (let i = 0; i < 400 && joined + left < 6; i++) {
+      game.state.clock.minute = 8 * 60;
+      game.state.restaurant.peekNext = Math.min(game.state.restaurant.peekNext ?? 1, 1);
+      game.tick(0.5);
+    }
+    expect(joined).toBeGreaterThan(0);
+    // Mọi bàn đều kín: chỉ có bỏ đi
+    for (const t of activeTables(game.ctx)) seatParty(game, t.id, t.seats);
+    joined = 0;
+    left = 0;
+    for (let i = 0; i < 400 && left < 3; i++) {
+      game.state.clock.minute = 8 * 60;
+      game.state.restaurant.peekNext = Math.min(game.state.restaurant.peekNext ?? 1, 1);
+      game.tick(0.5);
+    }
+    expect(left).toBeGreaterThan(0);
+    expect(joined).toBe(0);
+  });
+
+  it('khu phục vụ: chỉ lo bàn trong vòng 2,5 m; khu quá 6 bàn thì không nhận', () => {
     const game = quietGame();
     Object.assign(game.state, { money: 1e6, level: 20 });
     game.state.restaurant.lots = { cleared: 4 };
@@ -1311,7 +1343,7 @@ describe('nhân viên phục vụ thuê thêm', () => {
     expect(h.energy).toBe(content.balance.crew.maxEnergy / 2);
   });
 
-  it('giai đoạn 15: từ 2 nhân viên - người đầu làm quản lý, mỗi người giữ một bàn; có ngày 1 người bệnh nghỉ; đi chậm hơn bồi bàn', async () => {
+  it('giai đoạn 15: từ 2 nhân viên - người chơi làm quản lý, mỗi người giữ một bàn; có ngày 1 người bệnh nghỉ; đi chậm hơn bồi bàn', async () => {
     const { isManager, teamMode } = await import('../src/sim/systems/helpers');
     const game = quietGame();
     Object.assign(game.state, { money: 1e6, level: 20 });
@@ -1322,7 +1354,8 @@ describe('nhân viên phục vụ thuê thêm', () => {
     game.dispatch({ type: 'helper/hire' });
     const [a, b] = game.state.restaurant.helpers;
     expect(teamMode(game.ctx)).toBe(true);
-    expect(isManager(game.ctx, a.id)).toBe(true);
+    expect(isManager(game.ctx, 'waiter')).toBe(true);
+    expect(isManager(game.ctx, a.id)).toBe(false);
     expect(isManager(game.ctx, b.id)).toBe(false);
     // Hai bàn cần menu: mỗi người nhận một bàn, giữ luôn bàn đó
     const p1 = seatParty(game, 'pair', 2);

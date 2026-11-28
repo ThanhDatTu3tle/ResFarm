@@ -913,9 +913,9 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
 
   // Kéo bàn khi đang ở chế độ sắp xếp
   // Kéo bàn / đồ trang trí khi đang ở chế độ sắp xếp; thả ra thì chọn luôn món đó (hiện nút xoay / cất / bán)
-  stage.dragFilter = (pick) => (pick.type === 'helper' && !visit) || (ui.editLayout && ((pick.type === 'table' && !tableById(game.ctx, pick.id)?.fixed) || pick.type === 'prop'));
+  stage.dragFilter = (pick) => ui.editLayout && ((pick.type === 'helper' && !visit) || ((pick.type === 'table' && !tableById(game.ctx, pick.id)?.fixed) || pick.type === 'prop'));
   stage.onDrag = (pick, x, z, end) => {
-    // Kéo nhân viên thuê: đặt khu phục vụ (vòng 2 m), thả ở khu quá 6 bàn thì báo lỗi, giữ khu cũ
+    // Kéo nhân viên thuê: đặt khu phục vụ (vòng 2,5 m), thả ở khu quá 6 bàn thì báo lỗi, giữ khu cũ
     if (pick.type === 'helper') {
       if (!end) return restaurant.dragZone(pick.id, x, z);
       const drop = restaurant.endZoneDrag();

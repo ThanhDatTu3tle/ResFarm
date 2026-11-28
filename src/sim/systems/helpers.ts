@@ -12,7 +12,7 @@ import { needOf, readyOrders, taskTaken } from './service';
  *  - Người chơi giao việc: bưng món (serve), mang menu + ghi món (menu), dọn bàn (clean), lau sàn (mop).
  *    Nhân viên rảnh thì tự nhận việc đang chờ theo thứ tự đó; đi lại / làm việc dùng chung luật với bồi bàn (service.ts).
  *  - Năng lượng, xỉu, giờ nghỉ ra chợ ăn: chung cho cả đội - xem systems/crew.ts.
- *  - Từ 2 nhân viên (giai đoạn 15): người thuê đầu tiên là quản lý (mặc vest); mỗi người GIỮ MỘT BÀN (`focus`): mang menu cho bàn
+ *  - Từ 2 nhân viên (giai đoạn 15): người chơi (bồi bàn) lên làm quản lý (mặc vest); mỗi người GIỮ MỘT BÀN (`focus`): mang menu cho bàn
  *    nào thì chỉ ghi món, bưng món cho bàn đó, khách về thì dọn luôn rồi mới nhận bàn mới. Mỗi sáng có thể 1 người bệnh nghỉ (`sick`).
  */
 export const helperSystem: System = {
@@ -69,6 +69,11 @@ export const helperSystem: System = {
       if (cmd.at && zoneTables(ctx, cmd.at).length > ZONE_MAX) return fail(`Khu này có quá ${ZONE_MAX} bàn, một người phục vụ không xuể.`);
       h.zone = cmd.at ? { x: Math.round(cmd.at.x), y: Math.round(cmd.at.y) } : null;
       h.focus = null;
+      // Người chơi bế nhân viên thả vào khu: đứng ngay chỗ thả (lỡ trúng bàn thì tự bước ra), làm dở việc gì thì bỏ
+      if (h.zone) {
+        dropWork(ctx, h);
+        Object.assign(h, h.zone);
+      }
       return ok();
     },
     'helper/setJob'(ctx, cmd) {
@@ -80,8 +85,8 @@ export const helperSystem: System = {
   },
 };
 
-/** Bán kính khu phục vụ (đơn vị toạ độ quán, 55 = 1 m): 2 m. */
-export const ZONE_RADIUS = 110;
+/** Bán kính khu phục vụ (đơn vị toạ độ quán, 55 = 1 m): 2,5 m. */
+export const ZONE_RADIUS = 138;
 /** Số bàn trong khu: tới ZONE_GOOD là vừa sức (xanh), tới ZONE_MAX là căng (vàng), hơn nữa thì không cho đặt (đỏ). */
 export const ZONE_GOOD = 4;
 export const ZONE_MAX = 6;
@@ -146,14 +151,14 @@ function pickZoned(ctx: SimContext, h: HelperState): void {
   }
 }
 
-/** Từ 2 nhân viên trở lên: mỗi người giữ một bàn, người đầu tiên làm quản lý. */
+/** Từ 2 nhân viên trở lên: mỗi người giữ một bàn, người chơi (bồi bàn) làm quản lý. */
 export function teamMode(ctx: SimContext): boolean {
   return ctx.state.restaurant.helpers.length >= 2;
 }
 
-/** Nhân viên này là quản lý (người thuê đầu tiên, khi đã có từ 2 nhân viên). */
+/** Người này là quản lý: từ 2 nhân viên thuê trở lên thì bồi bàn người chơi đóng vai (id 'waiter') lên làm quản lý, mặc vest. */
 export function isManager(ctx: SimContext, helperId: string): boolean {
-  return teamMode(ctx) && ctx.state.restaurant.helpers[0]?.id === helperId;
+  return teamMode(ctx) && helperId === 'waiter';
 }
 
 /** Bàn (nhóm khách) này đang có nhân viên khác giữ. */

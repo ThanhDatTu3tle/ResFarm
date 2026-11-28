@@ -8,7 +8,7 @@ import { Chatter } from '../chatter';
 import { adultShape, animatePerson, FARMER_SHAPE, LOOKS, makePerson, randomShape } from '../models';
 import type { Area, Env, Pick } from '../stage';
 import { OwnerWalker } from '../owner';
-import { makeHelperPerson } from '../people';
+import { makeHelperPerson, makeWaiter } from '../people';
 import { isManager } from '../../../sim/systems/helpers';
 import { blinkLeds, emojiSprite, G, group, toon, ledFrame, mesh, paintSeason, type V3 } from '../toon';
 
@@ -824,7 +824,8 @@ export function crewLook(game: Game, who: string): THREE.Group {
     return makePerson({ shirt: 0xffffff, hair: 0x3a2a1e, skin: i % 2 ? 0xffd9b8 : 0xf2c49b }, 'chef', { width: [1.2, 0.95, 1.05, 0.9][i % 4] });
   }
   const h = state.restaurant.helpers.find((x) => x.id === who);
-  if (h) return makeHelperPerson(h.look, isManager(game.ctx, h.id), adultShape);
+  if (h) return makeHelperPerson(h.look, false, adultShape);
+  if (isManager(game.ctx, 'waiter')) return makeWaiter(game.state.cuisine);
   const p = makePerson({ shirt: 0x3f8fd2, hair: 0x2a1f1a, skin: 0xffd9b8 }); // bồi bàn (người chơi)
   mesh(p.userData.rig.head, G.box(0.42, 0.06, 0.3), 0xe2574c, { p: [0, 0.36, 0.06], r: [-0.2, 0, 0] }); // mũ lưỡi trai
   return p;

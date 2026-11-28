@@ -74,7 +74,7 @@ export const crewPanel: Panel = {
         ? `<button class="wide"${cmd({ type: 'helper/hire' })}${state.money >= hb.hireCost ? '' : ' disabled'}>➕ Thuê nhân viên phục vụ · ${coins(hb.hireCost)}</button>`
         : `<div class="muted">${max >= content.room.tiers.length - 1 ? 'Đã đủ 4 nhân viên phục vụ.' : `Nâng hạng quán để thuê thêm nhân viên phục vụ (mỗi bậc thêm 1 người, hiện ${r.helpers.length}/${max}).`}</div>`;
     const sick = r.helpers.filter((h) => h.sick).map((h) => `<div class="card helper sick" data-key="sick-${h.id}"><div class="row"><span class="big">🤒</span><div class="grow"><b>${esc(h.name)}</b> <span class="pill">Nhân viên</span><div class="muted">Bị bệnh, xin nghỉ hôm nay - mai đi làm lại.</div></div></div></div>`).join('');
-    const team = r.helpers.length >= 2 ? `<p class="muted">🤵 ${esc(r.helpers[0].name)} làm quản lý. Từ 2 nhân viên, mỗi người giữ một bàn: mang menu bàn nào thì ghi món, bưng món, dọn bàn đó.</p>` : '';
+    const team = r.helpers.length >= 2 ? `<p class="muted">🤵 Bạn lên làm quản lý (mặc vest). Từ 2 nhân viên, mỗi người giữ một bàn: mang menu bàn nào thì ghi món, bưng món, dọn bàn đó.</p>` : '';
     return `<p class="muted">Đầu bếp tối đa ${b.chefMaxEnergy} ⚡, bồi bàn / nhân viên / bác nông dân ${b.maxEnergy} ⚡. Đầu bếp nấu 1 món tốn ${b.chefPerDish}; phục vụ (menu, ghi món, bưng, lau sàn - dọn bàn không tốn) và bác nông dân (cuốc, gieo, tưới, thu hoạch) mỗi việc tốn ${b.waiterPerTask}; anh shipper mỗi chuyến giao tốn ${b.shipperTrip.energy[0]}–${b.shipperTrip.energy[1]}. Ai cạn cũng xỉu: bồi dưỡng nhanh hồi một nửa sức, ${b.reviveCost} xu lần đầu trong ngày, mỗi lần sau thêm ${b.reviveStep} xu.
       Nghỉ trưa: bác ra chợ ${clockText(b.farmerLunch.from)}–${clockText(b.farmerLunch.to)}, đội quán ra chợ khi hết ca sáng và quán vắng khách, ${clockText(b.lunchBack)} về. Tối sau ca cuối cả đội ra chợ ăn tối. Ngủ qua đêm là đầy sức.</p>
       ${uncookedNote(game)}${team}${rows}${sick}${chefHire(game)}${hire}${courierHire(game)}`;
@@ -103,8 +103,8 @@ function busy(game: Game, m: CrewMember): boolean {
 function helperControls(h: HelperState): string {
   const jobs = JOBS.map(([job, label]) => `<button class="mini${h.jobs[job] ? ' on' : ''}"${cmd({ type: 'helper/setJob', helperId: h.id, job, on: !h.jobs[job] })}>${label}</button>`).join('');
   const zone = h.zone
-    ? `<div class="muted">📍 Đang phục vụ một khu riêng (vòng 2 m). Kéo nhân viên trong quán để đổi khu.</div>`
-    : `<div class="muted">🖐️ Kéo nhân viên trong quán tới chỗ muốn giao khu: vòng xanh tới ${ZONE_GOOD} bàn, vàng tới ${ZONE_MAX} bàn, đỏ là quá sức.</div>`;
+    ? `<div class="muted">📍 Đang phục vụ một khu riêng (vòng 2,5 m). Bật ✋ Sắp xếp rồi kéo nhân viên trong quán để đổi khu.</div>`
+    : `<div class="muted">🖐️ Bật ✋ Sắp xếp rồi kéo nhân viên trong quán tới chỗ muốn giao khu: vòng xanh tới ${ZONE_GOOD} bàn, vàng tới ${ZONE_MAX} bàn, đỏ là quá sức.</div>`;
   return `<div class="chips jobs">${jobs}</div>${zone}
     <div class="row end">${h.zone ? `<button class="mini ghost"${cmd({ type: 'helper/setZone', helperId: h.id, at: null })}>Bỏ khu</button>` : ''}<button class="mini ghost"${cmd({ type: 'helper/fire', helperId: h.id })}>Cho nghỉ việc</button></div>`;
 }

@@ -157,14 +157,8 @@ export function makeHelperPerson(look: number, manager: boolean, adultShape: (se
   const hairs: HairStyle[] = ['short', 'side', 'pony', 'bob'];
   const skin = look % 2 ? 0xf2c49b : 0xffd9b8;
   if (manager) {
-    const shape = adultShape(look * 7 + 3, hairs) as { hair?: HairStyle; width?: number; height?: number };
-    const g = makeRegular({ build: 'adult', hair: shape.hair ?? 'side', hairColor: HELPER_HAIRS[look % 4], skin, shirt: 0xf6f3ec, bottom: 'pants', bottomColor: 0x262b3d, acc: ['jacket'], accent: 0x2b3350, width: shape.width ?? 1 });
-    const rig = g.userData.rig as Rig;
-    // Ve áo mở chữ V khoe sơ mi trắng + cà vạt đỏ, bảng tên vàng
-    mesh(rig.body, G.box(0.12, 0.22, 0.02), 0xf6f3ec, { p: [0, 0.36, 0.215], cast: false });
-    mesh(rig.body, G.box(0.045, 0.2, 0.02), 0xc9343a, { p: [0, 0.33, 0.228], cast: false });
-    mesh(rig.body, G.box(0.1, 0.04, 0.015), 0xf2c14e, { p: [0.12, 0.38, 0.222], cast: false });
-    return g;
+    const shape = adultShape(look * 7 + 3, hairs) as { hair?: HairStyle; width?: number };
+    return suitPerson(shape.hair ?? 'side', HELPER_HAIRS[look % 4], skin, shape.width ?? 1);
   }
   const g = makePerson({ shirt: HELPER_SHIRTS[look % 4], hair: HELPER_HAIRS[look % 4], skin }, 'none', adultShape(look * 7 + 3, hairs));
   const rig = g.userData.rig as Rig;
@@ -204,7 +198,64 @@ export function makePet(kind: string): THREE.Group {
 }
 
 /** Bồi bàn (nhân vật của người chơi): áo xanh, tạp dề trắng, mũ lưỡi trai đỏ. Cảnh quán gắn thêm vòng sáng dưới chân + tay cầm món. */
-export function makeWaiter(): THREE.Group {
+/** Quản lý mặc vest: sơ mi trắng, ve áo chữ V, cà vạt đỏ, bảng tên vàng. */
+function suitPerson(hair: HairStyle, hairColor: number, skin: number, width: number): THREE.Group {
+  const g = makeRegular({ build: 'adult', hair, hairColor, skin, shirt: 0xf6f3ec, bottom: 'pants', bottomColor: 0x262b3d, acc: ['jacket'], accent: 0x2b3350, width });
+  const rig = g.userData.rig as Rig;
+  mesh(rig.body, G.box(0.12, 0.22, 0.02), 0xf6f3ec, { p: [0, 0.36, 0.215], cast: false });
+  mesh(rig.body, G.box(0.045, 0.2, 0.02), 0xc9343a, { p: [0, 0.33, 0.228], cast: false });
+  mesh(rig.body, G.box(0.1, 0.04, 0.015), 0xf2c14e, { p: [0.12, 0.38, 0.222], cast: false });
+  return g;
+}
+
+/**
+ * Quản lý (người chơi, khi có từ 2 nhân viên thuê) mặc đồ truyền thống theo quán: Nhật kimono + đai obi,
+ * Hàn hanbok (áo jeogori ngắn, dải goreum, quần baji phồng), Việt áo dài + quần trắng, quán ốc sơ mi trắng quần tây.
+ */
+export function makeManager(cuisine: string): THREE.Group {
+  const hair = 0x2a1f1a;
+  const skin = 0xffd9b8;
+  const base = (shirt: number, bottomColor: number, accent: number) =>
+    makeRegular({ build: 'adult', hair: 'short', hairColor: hair, skin, shirt, bottom: 'pants', bottomColor, acc: [], accent, width: 1 });
+  if (cuisine === 'jp') {
+    const g = base(0x2f3f6f, 0x2f3f6f, 0xd9a441);
+    const b = (g.userData.rig as Rig).body;
+    mesh(b, G.cyl(0.215, 0.27, 0.36, 14), 0x2f3f6f, { p: [0, -0.1, 0] }); // vạt kimono dài tới mắt cá
+    mesh(b, G.cyl(0.215, 0.215, 0.11, 14), 0xd9a441, { p: [0, 0.14, 0], s: [1, 1, 0.94] }); // đai obi
+    for (const side of [-1, 1]) mesh(b, G.box(0.05, 0.26, 0.02), 0xf6f3ec, { p: [side * 0.05, 0.36, 0.19], r: [0, 0, side * -0.45], cast: false }); // cổ áo chéo trắng
+    mesh(b, G.box(0.02, 0.36, 0.02), 0x23305a, { p: [0.02, -0.1, 0.27], cast: false }); // mép vạt trước
+    return g;
+  }
+  if (cuisine === 'kr') {
+    const g = base(0xbfd9ef, 0xf6f3ec, 0xc9343a);
+    const r = g.userData.rig as Rig;
+    for (const leg of [r.legL, r.legR]) mesh(leg, G.sphere(0.11, 10, 8), 0xf6f3ec, { p: [0, -0.1, 0], s: [1, 1.5, 1] }); // quần baji phồng
+    mesh(r.body, G.cyl(0.215, 0.23, 0.12, 14), 0x2f4f8f, { p: [0, 0.06, 0] }); // gấu áo jeogori sẫm
+    mesh(r.body, G.box(0.04, 0.2, 0.02), 0xc9343a, { p: [0.06, 0.26, 0.2], r: [0, 0, 0.15], cast: false }); // dải goreum đỏ
+    mesh(r.body, G.box(0.1, 0.05, 0.02), 0xc9343a, { p: [0.04, 0.36, 0.2], cast: false });
+    for (const side of [-1, 1]) mesh(r.body, G.box(0.05, 0.2, 0.02), 0xf6f3ec, { p: [side * 0.05, 0.4, 0.18], r: [0, 0, side * -0.5], cast: false }); // cổ dongjeong trắng
+    return g;
+  }
+  if (cuisine === 'vn') {
+    const g = base(0x2f5f9f, 0xffffff, 0xf2c14e);
+    const b = (g.userData.rig as Rig).body;
+    for (const z of [0.13, -0.13]) mesh(b, G.box(0.3, 0.4, 0.03), 0x2f5f9f, { p: [0, -0.16, z] }); // vạt áo dài trước / sau
+    mesh(b, G.cyl(0.09, 0.1, 0.07, 12), 0x2f5f9f, { p: [0, 0.5, 0] }); // cổ đứng
+    mesh(b, G.box(0.04, 0.3, 0.02), 0xf2c14e, { p: [0.08, 0.3, 0.2], cast: false }); // viền nút vàng
+    return g;
+  }
+  // Quán ốc: sơ mi trắng sơ vin, quần tây sẫm, thắt lưng
+  const g = base(0xffffff, 0x3a3f52, 0x2a2a2a);
+  const b = (g.userData.rig as Rig).body;
+  for (const side of [-1, 1]) mesh(b, G.box(0.1, 0.03, 0.08), 0xffffff, { p: [side * 0.06, 0.48, 0.13], r: [0.5, 0, side * 0.4] }); // cổ áo
+  mesh(b, G.cyl(0.205, 0.205, 0.04, 14), 0x2a2a2a, { p: [0, 0.07, 0], s: [1, 1, 0.94] }); // thắt lưng
+  mesh(b, G.box(0.05, 0.035, 0.02), 0xd9b24a, { p: [0, 0.07, 0.2], cast: false });
+  return g;
+}
+
+/** Bồi bàn người chơi; có `cuisine` = đã có từ 2 nhân viên thuê, lên làm quản lý mặc đồ truyền thống của quán. */
+export function makeWaiter(cuisine: string | null = null): THREE.Group {
+  if (cuisine) return makeManager(cuisine);
   const g = makePerson({ shirt: 0x3f8fd2, hair: 0x2a1f1a, skin: 0xffd9b8 });
   const rig = g.userData.rig;
   mesh(rig.body, G.box(0.36, 0.34, 0.05), 0xffffff, { p: [0, 0.14, 0.18] }); // tạp dề
@@ -325,5 +376,19 @@ export function makeCashierStaff(cuisine: string): THREE.Group {
   mesh(rig.body, G.box(0.26, 0.1, 0.08), 0x2a2d35, { p: [0.04, 0.05, 0.2], r: [0, 0, -0.12] });
   mesh(rig.body, G.box(0.44, 0.025, 0.42), 0x2a2d35, { p: [0, 0.07, 0], r: [0, 0, -0.12], cast: false });
   rimify(g);
+  return g;
+}
+
+/** Bệ menu đứng trước cửa (kiểu quán Nhật): cột gỗ vuông trên đế đá, mặt nghiêng có tấm menu giấy. */
+export function makeMenuStand(cuisine: string): THREE.Group {
+  const g = group(null);
+  const wood = cuisine === 'oc' ? 0x6b4a2f : 0x8a5f3a;
+  mesh(g, G.box(0.42, 0.12, 0.42), 0x9a948a, { p: [0, 0.06, 0] }); // đế đá
+  mesh(g, G.box(0.14, 0.95, 0.14), wood, { p: [0, 0.6, 0] });
+  for (let i = 0; i < 4; i++) mesh(g, G.box(0.02, 0.1, 0.002), 0x3a2a1e, { p: [0, 0.85 - i * 0.12, 0.071], cast: false }); // chữ khắc dọc
+  const top = group(g, { p: [0, 1.1, 0.02], r: [-0.55, 0, 0] });
+  mesh(top, G.box(0.56, 0.04, 0.42), wood);
+  mesh(top, G.box(0.48, 0.012, 0.34), 0xfaf6ea, { p: [0, 0.026, 0] }); // tờ menu
+  for (let i = 0; i < 4; i++) mesh(top, G.box(0.3 - (i % 2) * 0.08, 0.004, 0.02), 0x8a7a6a, { p: [-0.02, 0.034, -0.11 + i * 0.07], cast: false });
   return g;
 }

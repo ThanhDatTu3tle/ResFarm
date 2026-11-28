@@ -370,6 +370,12 @@ export interface RestaurantState {
   kitchenTier: number;
   /** Phút còn lại tới lượt khách kế tiếp. */
   spawnTimer: number;
+  /**
+   * Người đi đường ghé bệ menu trước cửa (khi có quản lý đứng chào): đi tới → đứng xem → vào quán (còn bàn trống,
+   * theo tỉ lệ) hoặc bỏ đi. `t` = phút còn lại của bước hiện tại; `next` = phút tới lượt người kế tiếp ghé.
+   */
+  peeker?: { phase: 'walk' | 'look' | 'enter' | 'leave'; t: number; size: number; looks: number[]; side: 1 | -1 } | null;
+  peekNext?: number;
   /** Vị trí bàn người chơi đã dời (tableId -> tâm bàn, rot = đang xoay 90°). Bàn gốc không có ở đây thì ở vị trí mặc định; bàn mua thêm luôn có. */
   layout: Record<string, { x: number; y: number; rot?: boolean }>;
   /** Bàn lẻ mua thêm (id bàn, loại TableKindDef). */
