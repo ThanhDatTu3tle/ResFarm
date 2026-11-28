@@ -1,7 +1,7 @@
 import { randInt } from '../../core/rng';
 import { hasAll } from '../helpers';
 import { nextWaypoint } from '../pathing';
-import { roomOf, serviceSpot, tableById, tablePos, type Point } from '../layout';
+import { activeTables, footprint, roomOf, serviceSpot, tableById, tablePos, type Point } from '../layout';
 import type { HelperState, Order, Party, WaiterState, WaiterTask } from '../state';
 import { fail, ok, type Command, type SimContext, type System } from '../types';
 import { awayReason, dropWork, tire } from './crew';
@@ -375,7 +375,7 @@ function stepWorker(ctx: SimContext, w: WaiterState, dt: number): void {
   // Một bước có thể đi tới nơi rồi làm luôn việc kế tiếp nếu còn quãng đường
   for (let guard = 0; guard < 16 && budget > 0; guard++) {
     const task = w.tasks[0];
-    if (!task) return; // rảnh: đứng yên tại chỗ vừa làm xong
+    if (!task) return stepAside(ctx, w, budget); // rảnh: đứng yên tại chỗ vừa làm xong (lỡ đứng trong bàn thì bước ra)
     if (task.kind !== 'mop') delete w.work;
     const target = targetOf(ctx, task, w);
     if (!target) {
@@ -383,7 +383,7 @@ function stepWorker(ctx: SimContext, w: WaiterState, dt: number): void {
       continue;
     }
     // Đi vòng qua bàn: tới từng điểm rẽ (pathing.ts), tới đúng chỗ mới làm việc
-    const step = nextWaypoint(ctx, w, target);
+    const step = outsideStep(ctx, w, target) ?? nextWaypoint(ctx, w, target);
     const dx = step.x - w.x;
     const dy = step.y - w.y;
     const dist = Math.hypot(dx, dy);
@@ -450,4 +450,77 @@ export function autoServeCommands(ctx: SimContext): Command[] {
   for (const [partyId, orderIds] of byParty) commands.push({ type: 'service/deliver', orderIds, partyId });
   for (const id of Object.keys(r.dirty)) if (!taskTaken(ctx, (t) => t.kind === 'clean' && t.tableId === id)) commands.push({ type: 'service/clean', tableId: id });
   return commands;
+}
+
+/** Điểm (x, y) nằm trong chỗ của bàn nào (mặt bàn + ghế) - vd người chơi vừa kéo bàn đè lên chỗ nhân viên đang đứng. */
+function insideTable(ctx: SimContext, x: number, y: number): boolean {
+  return activeTables(ctx).some((t) => {
+    const r = footprint(t, tablePos(ctx, t));
+    return x > r.x1 && x < r.x2 && y > r.y1 && y < r.y2;
+  });
+}
+
+/** Người đang rảnh mà đứng trong bàn: đi ra chỗ trống gần nhất (dò vòng quanh, mỗi vòng xa thêm 10). */
+function stepAside(ctx: SimContext, w: WaiterState, budget: number): void {
+  // Quản lý (người chơi, khi có từ 2 nhân viên): rảnh thì ra bệ menu trước cửa đứng chào khách
+  if (w === ctx.state.restaurant.waiter && ctx.state.restaurant.helpers.length >= 2) {
+    const spot = greetSpot(ctx);
+    if (Math.hypot(spot.x - w.x, spot.y - w.y) > 2) {
+      const step = outsideStep(ctx, w, spot) ?? nextWaypoint(ctx, w, spot);
+      const d = Math.hypot(step.x - w.x, step.y - w.y);
+      const k = Math.min(1, budget / Math.max(d, 1e-6));
+      w.x += (step.x - w.x) * k;
+      w.y += (step.y - w.y) * k;
+    }
+    return;
+  }
+  // Nhân viên có khu: rảnh thì quay về đứng giữa khu chờ khách
+  const zone = (w as { zone?: Point | null }).zone;
+  if (zone && Math.hypot(zone.x - w.x, zone.y - w.y) > 8 && !insideTable(ctx, zone.x, zone.y)) {
+    const step = nextWaypoint(ctx, w, zone);
+    const d = Math.hypot(step.x - w.x, step.y - w.y);
+    const k = Math.min(1, budget / Math.max(d, 1e-6));
+    w.x += (step.x - w.x) * k;
+    w.y += (step.y - w.y) * k;
+    return;
+  }
+  if (!insideTable(ctx, w.x, w.y)) return;
+  for (let d = 10; d <= 200; d += 10) {
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const x = w.x + Math.cos(a) * d;
+      const y = w.y + Math.sin(a) * d;
+      if (insideTable(ctx, x, y)) continue;
+      const dist = Math.hypot(x - w.x, y - w.y);
+      const k = Math.min(1, budget / dist);
+      w.x += (x - w.x) * k;
+      w.y += (y - w.y) * k;
+      return;
+    }
+  }
+}
+
+/** Bệ menu trước cửa quán (toạ độ quán): lệch sang phải cửa, ngoài vỉa hè. */
+export function menuStandSpot(ctx: SimContext): Point {
+  const room = roomOf(ctx);
+  return { x: room.width / 2 + 120, y: room.height + 40 };
+}
+
+/** Chỗ quản lý đứng chào khách: cạnh bệ menu, phía cửa. */
+export function greetSpot(ctx: SimContext): Point {
+  const room = roomOf(ctx);
+  return { x: room.width / 2 + 78, y: room.height + 42 };
+}
+
+/**
+ * Đi ra / vào cửa quán: lối tìm đường (pathing) chỉ biết trong quán, nên đang ở ngoài mà cần vào thì đi thẳng tới
+ * ngay trong cửa; đang trong quán mà cần ra thì đi tới ngay trong cửa (bằng pathing) rồi mới bước thẳng ra.
+ */
+function outsideStep(ctx: SimContext, w: Point, target: Point): Point | null {
+  const room = roomOf(ctx);
+  const inDoor = { x: room.width / 2, y: room.height - 22 };
+  const out = (p: Point) => p.y > room.height - 4;
+  if (out(w) && !out(target)) return inDoor;
+  if (!out(w) && out(target)) return Math.hypot(w.x - inDoor.x, w.y - inDoor.y) > 1 ? nextWaypoint(ctx, w, inDoor) : target;
+  return out(w) && out(target) ? target : null;
 }

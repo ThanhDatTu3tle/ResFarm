@@ -2,7 +2,7 @@ import { bumpQuest } from './quests';
 import { criticDone } from './events';
 import { festivalOf, seasonalPrice } from '../calendar';
 import { tutorialHoldsGuests, tutorialLunch } from './tutorial';
-import { randInt, randRange, weightedIndex } from '../../core/rng';
+import { rand, randInt, randRange, weightedIndex } from '../../core/rng';
 import { addReputation, addXp, earn, hasAll, modifier, removeAll } from '../helpers';
 import { activeTables, occupiedSeats, roomOf, tableById, tablePos } from '../layout';
 import type { Party } from '../state';
@@ -53,6 +53,8 @@ export const customerSystem: System = {
         if (r.parties.filter((p) => p.phase === 'queue').length < b.maxQueue) spawnParty(ctx);
       }
     }
+
+    updatePeeker(ctx, dt);
 
     // Duyệt bản sao vì party có thể bị xoá trong lúc duyệt. Thứ tự mảng = thứ tự tới => xếp bàn FIFO.
     for (const p of [...r.parties]) {
@@ -386,4 +388,41 @@ function leave(ctx: SimContext, party: Party, reason: LeaveReason, total = 0, ti
   else if (reason !== 'paid') addReputation(ctx, content.balance.reputation.timeout);
 
   ctx.bus.emit('party/left', { partyId: party.id, tableId: party.tableId, size: party.size, reason, total, tip });
+}
+
+/** Thời lượng (phút game) mỗi bước của người ghé bệ menu, và tỉ lệ vào quán khi còn bàn trống. */
+export const PEEK = { walk: 6, look: 5, enter: 1.6, leave: 6, every: [18, 34] as [number, number], joinChance: 0.6 };
+
+/**
+ * Người đi đường ghé bệ menu: chỉ khi đã có quản lý (từ 2 nhân viên thuê), quán đang nhận khách, quản lý không đi chợ.
+ * Xem xong: còn bàn vừa nhóm thì PEEK.joinChance vào quán (thành một nhóm khách xếp hàng ngay cửa), không thì bỏ đi.
+ */
+function updatePeeker(ctx: SimContext, dt: number): void {
+  const { state } = ctx;
+  const r = state.restaurant;
+  // Quán ốc vỉa hè không có bệ menu nên không có người ghé xem
+  const on = state.cuisine !== 'oc' && r.helpers.length >= 2 && state.clock.phase === 'open' && acceptingGuests(ctx) && !state.crew.restaurantAway;
+  const p = r.peeker;
+  if (!p) {
+    if (!on) return;
+    r.peekNext = (r.peekNext ?? randRange(state.rng, ...PEEK.every)) - dt;
+    if (r.peekNext > 0) return;
+    r.peekNext = randRange(state.rng, ...PEEK.every);
+    const size = rand(state.rng) < 0.35 ? 2 : 1;
+    r.peeker = { phase: 'walk', t: PEEK.walk, size, looks: Array.from({ length: size }, () => randInt(state.rng, 0, LOOK_COUNT - 1)), side: rand(state.rng) < 0.5 ? 1 : -1 };
+    return;
+  }
+  p.t -= dt;
+  if (p.t > 0) return;
+  if (p.phase === 'walk') Object.assign(p, { phase: 'look', t: PEEK.look });
+  else if (p.phase === 'look') {
+    const join = on && !!findSeats(ctx, p.size) && rand(state.rng) < PEEK.joinChance;
+    Object.assign(p, join ? { phase: 'enter', t: PEEK.enter } : { phase: 'leave', t: PEEK.leave });
+    ctx.bus.emit('peek/decided', { join });
+  } else if (p.phase === 'enter') {
+    const party = spawnParty(ctx, { size: p.size });
+    party.looks = p.looks.slice(0, party.size);
+    party.walking = 0; // đã đứng ngay cửa
+    r.peeker = null;
+  } else r.peeker = null;
 }

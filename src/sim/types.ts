@@ -85,6 +85,8 @@ export type Command =
   | { type: 'helper/hire' }
   | { type: 'helper/fire'; helperId: string }
   | { type: 'helper/setJob'; helperId: string; job: HelperJob; on: boolean }
+  /** Đặt khu phục vụ (tâm vòng tròn, toạ độ quán) cho nhân viên; null = bỏ khu, làm khắp quán như cũ. */
+  | { type: 'helper/setZone'; helperId: string; at: { x: number; y: number } | null }
   | { type: 'gardener/hire' }
   | { type: 'gardener/fire'; gardenerId: string }
   | { type: 'gardener/setJob'; gardenerId: string; job: GardenerJob; on: boolean }
@@ -180,6 +182,8 @@ export interface SimEvents {
   'shipper/left': { id: number; until: number };
   'game/bankrupt': { money: number };
   'helper/sick': { id: string; name: string };
+  /** Người đi đường xem bệ menu xong: vào quán (`join`) hay bỏ đi. */
+  'peek/decided': { join: boolean };
   'contract/expired': { id: number };
   /** Sự kiện ngẫu nhiên: báo trước buổi sáng (critic, inspector), bắt đầu, kết thúc (kết quả + xu thưởng / phạt). */
   'event/announced': { id: string; at: number };
