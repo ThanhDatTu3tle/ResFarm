@@ -59,6 +59,8 @@ export interface CurbDims {
   terrazzo?: boolean;
   /** Phố Nhật: vỉa hè gạch block xám, chữ sơn trên đường, cột điện bê tông giăng dây. */
   japan?: 'jp' | 'kr';
+  /** Phố Việt / quán ốc: cột điện bê tông kiểu Việt Nam (biến áp, hộp công tơ, cuộn dây rối, dây điện chằng chịt). */
+  vietPoles?: boolean;
 }
 
 /** Cả hai bãi đều bên trái quán: đầu xe quay về phía quán (+x). */
@@ -97,6 +99,7 @@ export class Curbside {
     this.guard = this.buildGuard(-halfW - MOTO_X1 - 5.1, frontZ + 1.4);
     this.guardTalk = new Chatter(this.guard, ['Gửi xe bên này nha!', 'Vô từ từ thôi nha!', 'Dắt xe vô trong nè!', 'Nhớ lấy vé xe nha!'], 1.95, 3, 0.2);
     this.buildThrough();
+    if (d.vietPoles) this.buildVietPoles();
     // (chỉ bản dev) ?fullpark: lấp kín hai bãi bằng xe đậu sẵn để xem bãi đầy trông ra sao
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('fullpark')) this.fillLots();
   }
@@ -205,6 +208,56 @@ export class Curbside {
         const pts = Array.from({ length: 13 }, (_, k) => {
           const u = k / 12;
           return new THREE.Vector3(a.x + (b.x - a.x) * u, a.y - Math.sin(u * Math.PI) * 0.45, a.z);
+        });
+        r.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat));
+      }
+    }
+  }
+
+  /**
+   * Cột điện kiểu Việt Nam hai bên quán: cột bê tông vuông thon có bậc thang, xà gỗ + sứ trắng, cụm 2 biến áp,
+   * hộp công tơ xám, cuộn dây đen quấn quanh cột, đèn đường cần cong; dây điện chằng chịt võng nhiều độ cao
+   * chạy qua trước quán, vài sợi buông thõng.
+   */
+  private buildVietPoles(): void {
+    const r = this.root;
+    const { halfW, frontZ } = this.d;
+    const edge = frontZ + SIDEWALK - 0.35;
+    const xs = [-halfW - 2.5, -halfW - 12, halfW + 2.5, halfW + 12];
+    const tops: THREE.Vector3[] = [];
+    for (const [i, x] of xs.entries()) {
+      const pole = makeVietPole(i);
+      pole.position.set(x, 0, edge);
+      r.add(pole);
+      tops.push(new THREE.Vector3(x, 6.3, edge));
+    }
+    tops.sort((a, b) => a.x - b.x);
+    const wireMat = new THREE.LineBasicMaterial({ color: 0x1e1e1e });
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+    for (let i = 0; i + 1 < tops.length; i++) {
+      const a = tops[i];
+      const b = tops[i + 1];
+      // 9 sợi, mỗi sợi một độ cao / độ võng / lệch trước sau khác nhau
+      for (let w = 0; w < 9; w++) {
+        const y0 = 5.1 + rnd() * 1.4;
+        const y1 = 5.1 + rnd() * 1.4;
+        const sag = 0.25 + rnd() * 0.75;
+        const dz = (rnd() - 0.5) * 0.5;
+        const pts = Array.from({ length: 17 }, (_, k) => {
+          const u = k / 16;
+          return new THREE.Vector3(a.x + (b.x - a.x) * u, y0 + (y1 - y0) * u - Math.sin(u * Math.PI) * sag, a.z + dz);
+        });
+        r.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat));
+      }
+    }
+    // Vài sợi buông thõng từ đỉnh cột
+    for (const t of tops) {
+      for (let k = 0; k < 2; k++) {
+        const side = k ? 1 : -1;
+        const pts = Array.from({ length: 10 }, (_, j) => {
+          const u = j / 9;
+          return new THREE.Vector3(t.x + side * (0.3 + u * 1.4), t.y - 0.3 - u * u * 2.2, t.z + 0.1);
         });
         r.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat));
       }
@@ -672,5 +725,44 @@ export function makeHanokGate(): THREE.Group {
     mesh(w, G.box(1.05, 0.12, 0.6), 0x3f4246, { p: [0, 1.56, 0] });
     for (let i = 0; i < 4; i++) mesh(w, G.cyl(0.05, 0.05, 0.6, 6), tile, { p: [-0.45 + i * 0.3, 1.64, 0], r: [Math.PI / 2, 0, 0] });
   }
+  return g;
+}
+
+/** Cột điện bê tông kiểu Việt Nam (gốc ở chân cột, cao ~7 m). */
+export function makeVietPole(seed: number): THREE.Group {
+  const g = group(null);
+  const concrete = 0x9aa0a6;
+  mesh(g, G.box(0.3, 7.0, 0.3), concrete, { p: [0, 3.5, 0], s: [1, 1, 1] });
+  mesh(g, G.box(0.36, 0.5, 0.36), 0x80868c, { p: [0, 0.25, 0] }); // chân cột bám bẩn
+  for (let k = 0; k < 10; k++) mesh(g, G.box(0.34, 0.03, 0.05), 0x6f757b, { p: [0, 1.6 + k * 0.32, -0.17], cast: false }); // bậc thang sau cột
+  // Xà gỗ + sứ trắng ở đỉnh
+  for (const y of [6.8, 6.3]) {
+    mesh(g, G.box(1.6, 0.1, 0.12), 0x5a3e2b, { p: [0, y, 0.05] });
+    for (const sx of [-0.7, -0.35, 0.35, 0.7]) mesh(g, G.cyl(0.04, 0.05, 0.14, 6), 0xf4f2ec, { p: [sx, y + 0.12, 0.05], cast: false });
+  }
+  for (const sx of [-1, 1]) mesh(g, G.box(0.05, 0.6, 0.05), 0x5a3e2b, { p: [sx * 0.4, 6.55, 0.05], r: [0, 0, sx * 0.6] }); // thanh chống chéo
+  // Cụm 2 biến áp có vây tản nhiệt
+  const tf = group(g, { p: [0, 5.3, 0.3] });
+  mesh(tf, G.box(1.0, 0.08, 0.45), 0x5a3e2b, { p: [0, -0.35, 0] });
+  for (const sx of [-0.25, 0.25]) {
+    mesh(tf, G.cyl(0.2, 0.2, 0.55, 12), 0xa8adb2, { p: [sx, 0, 0] });
+    for (let k = 0; k < 4; k++) mesh(tf, G.torus(0.2, 0.025, 4, 14), 0x8e9398, { p: [sx, -0.2 + k * 0.13, 0], r: [Math.PI / 2, 0, 0], cast: false });
+    mesh(tf, G.cyl(0.04, 0.04, 0.16, 6), 0xf4f2ec, { p: [sx, 0.36, 0], cast: false });
+  }
+  // Hộp công tơ xám
+  for (const [y, x] of [[3.6, 0.05], [3.0, -0.08], [2.4, 0.1]]) {
+    mesh(g, G.box(0.36, 0.44, 0.18), 0x8d9196, { p: [x, y, 0.24] });
+    mesh(g, G.box(0.24, 0.28, 0.01), 0x6c7075, { p: [x, y, 0.335], cast: false });
+  }
+  // Cuộn dây đen quấn rối quanh cột
+  for (let k = 0; k < 5; k++) mesh(g, G.torus(0.26 + (k % 2) * 0.06, 0.02, 4, 16), 0x1e1e1e, { p: [0, 4.2 + k * 0.28 + (seed % 3) * 0.05, 0], r: [Math.PI / 2 + (k - 2) * 0.15, 0, k * 0.4], cast: false });
+  mesh(g, G.torus(0.22, 0.02, 4, 14), 0x1e1e1e, { p: [0.15, 1.9, 0.2], r: [0.3, 0.4, 0], cast: false });
+  // Đèn đường cần cong
+  const lamp = group(g, { p: [0, 5.8, 0] });
+  mesh(lamp, G.cyl(0.03, 0.03, 1.3, 6), 0x7a7f85, { p: [0, 0, 0.55], r: [Math.PI / 2 - 0.25, 0, 0] });
+  mesh(lamp, G.box(0.16, 0.08, 0.34), 0x6a6f75, { p: [0, 0.12, 1.2] });
+  mesh(lamp, G.box(0.12, 0.02, 0.26), 0xfff3c4, { p: [0, 0.07, 1.2], cast: false });
+  // Tờ quảng cáo dán trên cột
+  mesh(g, G.box(0.22, 0.3, 0.005), seed % 2 ? 0xf2e6a0 : 0xd6e4f2, { p: [0, 1.5, 0.153], cast: false });
   return g;
 }

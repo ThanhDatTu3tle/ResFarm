@@ -366,7 +366,7 @@ export class RestaurantArea implements Area {
         }),
       });
     }
-    this.curb = new Curbside(this.root, { halfW: this.halfW, frontZ: this.frontZ, backZ: this.backZ, door: this.door, hasRoad: this.street, terrazzo: game.state.cuisine === 'vn', japan: game.state.cuisine === 'jp' || game.state.cuisine === 'kr' ? game.state.cuisine : undefined });
+    this.curb = new Curbside(this.root, { halfW: this.halfW, frontZ: this.frontZ, backZ: this.backZ, door: this.door, hasRoad: this.street, terrazzo: game.state.cuisine === 'vn', japan: game.state.cuisine === 'jp' || game.state.cuisine === 'kr' ? game.state.cuisine : undefined, vietPoles: game.state.cuisine === 'vn' || game.state.cuisine === 'oc' });
     // Xóm quanh quán: dãy nhà sau hẻm, nhà mặt tiền + cây xanh hai bên ngoài bãi xe (neighborhood.ts)
     const hood = group(this.root);
     this.neighborhood = buildNeighborhood(hood, { halfW: this.halfW, backZ: this.backZ, frontZ: this.frontZ, street: this.street, eastExtra: this.eastExtra });
