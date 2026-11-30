@@ -1,4 +1,4 @@
-import { hasAll, stockOf } from '../helpers';
+import { farmUnlocked, hasAll, stockOf } from '../helpers';
 import type { Party, TutorialState, TutorialStep } from '../state';
 import { fail, ok, type SimContext, type System } from '../types';
 import { spawnParty } from './customers';
@@ -50,7 +50,8 @@ export const tutorialSystem: System = {
         else if (!wantParty(ctx) && !r.parties.length) go(ctx, t, 'hard'); // khách bỏ về: mời lại
         break;
       case 'farm':
-        if (farmChecklist(ctx).every((c) => c.done)) go(ctx, t, 'morning');
+        // Nông trại còn khoá (ván mới luôn khoá): bỏ bước nông trại
+        if (!farmUnlocked(ctx) || farmChecklist(ctx).every((c) => c.done)) go(ctx, t, 'morning');
         break;
       case 'morning':
         if (state.clock.minute >= ctx.content.balance.shifts[0].to) go(ctx, t, 'lunch');

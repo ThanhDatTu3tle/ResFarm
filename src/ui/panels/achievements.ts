@@ -9,6 +9,7 @@ import { onlineEnabled } from '../online';
 /** Sổ thành tựu: huy hiệu đã đạt (sáng) / chưa đạt (mờ, có thanh tiến độ); đạt rồi bấm nhận thưởng. */
 export const achievementsPanel: Panel = {
   id: 'achievements',
+  modal: true,
   label: 'Thành tựu',
   icon: '🏆',
   badge: (game) => claimableAchievements(game.ctx).length,

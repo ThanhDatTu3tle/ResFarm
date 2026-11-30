@@ -56,9 +56,8 @@ export const room: RoomDef = {
       walls: [{ x1: 0, y1: 240, x2: 168, y2: 480 }],
       // Bàn bốn mua thêm: giữa quán, thẳng hàng bàn bốn cuối quán
       buySpots: { 4: [{ x: 300, y: 275 }, { x: 490, y: 110 }], 6: [{ x: 490, y: 330, rot: true }], 2: [{ x: 680, y: 300 }, { x: 680, y: 420 }, { x: 680, y: 540 }, { x: 520, y: 260 }, { x: 520, y: 355 }] },
-      // Hạng 3+: rộng thêm 60 về phía Đông, dãy 4 bàn đôi dọc tường đông
-      // hạng 4 không rộng thêm (giữ tường đông ngay dãy bàn đôi), chỉ sâu thêm
-      wider: { 3: 60, 4: 0, 5: 0 },
+      // Rộng thêm về phía Đông chia đều mỗi bậc 15 (mỗi lô đất hoang bằng nhau, 125 mỗi lô); hạng 3 có dãy bàn đôi dọc tường đông
+      wider: { 2: 15, 3: 30, 4: 45, 5: 60 },
       // Hạng 5: bàn 4 về dãy bên trái, 2 bàn 6 dọc sát tường bắc, bàn đôi sát tường đông mới
       buySpotsFrom: { 5: { 4: [{ x: 300, y: 275 }, { x: 300, y: 440 }], 6: [{ x: 515, y: 160, rot: true }, { x: 515, y: 420, rot: true }], 2: [{ x: 750, y: 300 }, { x: 750, y: 420 }, { x: 750, y: 540 }] } },
     },

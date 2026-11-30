@@ -1,4 +1,4 @@
-import type { ItemStack, ModifierKey } from '../data';
+import type { CountryId, ItemStack, ModifierKey, ShopLineDef } from '../data';
 import { eventEffect } from './systems/events';
 import { festivalOf } from './calendar';
 import type { SimContext } from './types';
@@ -64,6 +64,12 @@ export function xpForLevel(level: number): number {
   return Math.round(80 * Math.pow(level, 1.6) * slow);
 }
 
+/** Nông trại đã mở chưa (cấp + hạng quán đủ mốc balance.farmUnlock). Chưa mở: khu, bác nông dân, nhiệm vụ nông trại ẩn hết. */
+export function farmUnlocked(ctx: SimContext): boolean {
+  const u = ctx.content.balance.farmUnlock;
+  return ctx.state.level >= u.level && ctx.state.restaurant.tier >= u.tier;
+}
+
 export function addXp(ctx: SimContext, amount: number): void {
   const { state } = ctx;
   state.xp += amount;
@@ -103,4 +109,14 @@ export function modifier(ctx: SimContext, key: ModifierKey): number {
     value *= Math.max(s.minPatience, 1 - s.patiencePerLevel * restaurant.stains.reduce((a, x) => a + x.level, 0));
   }
   return value;
+}
+
+/** Dòng quán đang chơi (quốc gia, xe đẩy, quán). */
+export function lineOf(ctx: SimContext): ShopLineDef {
+  return ctx.content.lines.get(ctx.state.line);
+}
+
+/** Quốc gia của ván: quyết định phố xá, trang phục. Quán ốc thuộc Việt Nam. */
+export function countryOf(ctx: SimContext): CountryId {
+  return lineOf(ctx).country;
 }

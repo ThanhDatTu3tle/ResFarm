@@ -8,6 +8,7 @@ export const progressionSystem: System = {
     'menu/unlock'(ctx, cmd) {
       const { state, content } = ctx;
       if (!content.recipes.has(cmd.recipeId) || content.recipes.get(cmd.recipeId).cuisine !== state.cuisine) return fail('Quán mình không bán món này.');
+      if (state.stage === 'cart' && !content.lines.get(state.line).cart.menu.includes(cmd.recipeId)) return fail('Xe đẩy không bán món này - lên quán mới bán được.');
       if (state.menu.unlocked.includes(cmd.recipeId)) return fail('Món đã được mở.');
       const { unlock } = content.recipes.get(cmd.recipeId);
       if (state.level < unlock.level) return fail(`Cần cấp ${unlock.level}.`);

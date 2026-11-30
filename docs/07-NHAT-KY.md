@@ -4,6 +4,20 @@ Mỗi phiên ghi một mục (mới nhất ở trên): đã làm gì, quyết đ
 
 ---
 
+## 30/11/2026 (laptop) - Giai đoạn 21: chọn nghề + xe đẩy, người chơi là nhân viên, giao diện Sổ menu, khoá nông trại
+
+**Nhánh:** `giai-doan-21`.
+- **Quốc gia → nghề → xe đẩy → quán** (`src/data/lines.ts`, `state.line` / `state.stage`, save v29): ván mới chọn quốc gia + dòng quán; Việt Nam có **Xe hủ tiếu gõ** (bán vỉa hè trên mặt bằng quán ốc - `siteCuisine`, thực đơn riêng, model xe trong street.ts), cấp 4 + 800 xu thì `line/openShop` lên Quán Việt. Dòng khác vào thẳng quán.
+- **Người chơi là nhân viên:** bỏ ông / bà chủ đi dạo trong quán; nhân vật bồi bàn mang dáng chủ đã tạo (+ tạp dề; lên quản lý thì đồ truyền thống), tên trên đầu, chào khách tới / cảm ơn khách về. Tên chủ đặt một lần ở màn tạo nhân vật (bắt buộc, có cảnh báo), trong game không đổi.
+- **Sửa:** nhân viên xoay vòng ở cửa (`outsideStep`), toast xỉu bấm mở bảng Nhân viên, bỏ cây đào chắn đất hoang quán Nhật, cột / dây điện cao hơn, sọc bóng trên tường (shadow bias).
+- **Giao diện "Sổ menu"** (`docs/09-UI-SO-MENU.md`): mọi bảng thành dialog giữa màn hình (`Panel.modal`) - Thực đơn (lưới 4 thẻ, ảnh món chụp từ model 3D, tên trên băng keo, tab có badge), Quán (3 cột), Kho (2 cột), Nhân viên, Thành tựu, Đơn hàng, Khách quen, Siêu thị (ảnh món từ model, chụp dần `modelIconLazy`); hộp thoại Cài đặt / Lịch / Bạn bè / Nhiệm vụ cùng kiểu (`.dlg-frame`: biển tên + nút ✕ đè lên viền). Nút gỗ + mặt vàng, thanh tiến độ chia đốt, hiệu ứng mở / đóng (`ghostOut`).
+- **Hiệu năng giao diện:** bỏ mọi `:has()` và bóng 100vmax (vẽ lại cả màn mỗi khung); dialog lớn mở thì cảnh 3D chỉ vẽ ~15 khung/giây.
+- **Khoá nông trại** tới cấp 20 + quán hạng 3 (`farmUnlocked`, `balance.farmUnlock`): người chơi mới quá bận ở quán, nông trại bị bỏ quên.
+
+**Còn dở:** Chợ / Nông trại / Người làm vườn vẫn là bảng bên phải; nút 👀 Xem trước nội thất bị dialog Siêu thị che; chưa có xe đẩy cho quán ốc / Nhật / Hàn; nhiệm vụ nông trại bị bỏ qua thì không quay lại khi mở khoá.
+
+---
+
 ## 21/11/2026 (laptop) - Giai đoạn 16: tối ưu UX / UI
 
 **Nhánh:** `giai-doan-16`. Xem trước quán ở màn chọn quán.

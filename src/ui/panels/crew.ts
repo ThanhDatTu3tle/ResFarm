@@ -24,6 +24,7 @@ const ROLE: Record<CrewMember['role'], string> = { chef: 'Đầu bếp', waiter:
  */
 export const crewPanel: Panel = {
   id: 'crew',
+  modal: true,
   label: 'Nhân viên',
   icon: '👥',
   badge(game) {

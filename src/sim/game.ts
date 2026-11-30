@@ -50,10 +50,10 @@ export class Game {
 
   constructor(
     readonly content: Content,
-    options: { state?: GameState; seed?: number; cuisine?: CuisineId; owner?: Partial<OwnerProfile>; tutorial?: boolean } = {},
+    options: { state?: GameState; seed?: number; cuisine?: CuisineId; owner?: Partial<OwnerProfile>; tutorial?: boolean; line?: string; cart?: boolean } = {},
     private systems: System[] = defaultSystems,
   ) {
-    this.state = options.state ?? createInitialState(content, options.seed ?? Date.now(), options.cuisine, options.owner);
+    this.state = options.state ?? createInitialState(content, options.seed ?? Date.now(), options.cuisine, options.owner, { line: options.line, cart: options.cart });
     this.ctx = { state: this.state, content, bus: this.bus };
     if (!options.state && options.tutorial) this.state.tutorial = { step: 'intro', recipe: null, item: null, served: 0 };
     for (const sys of systems) Object.assign(this.handlers, sys.commands);

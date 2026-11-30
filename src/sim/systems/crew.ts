@@ -1,6 +1,6 @@
 import { randInt } from '../../core/rng';
 import type { StaffDishDef } from '../../data';
-import { spend } from '../helpers';
+import { farmUnlocked, spend } from '../helpers';
 import { isManager } from './helpers';
 import { roomOf } from '../layout';
 import type { BreakKind, MealLine, PendingMeal, Vitals, WaiterState } from '../state';
@@ -51,7 +51,7 @@ export function crewMembers(ctx: SimContext): CrewMember[] {
     { who: 'shipper', name: 'Anh shipper', icon: '🛵', role: 'shipper', group: 'restaurant', vitals: r.shipper },
     // Shipper thuê thêm (giao tận nơi, giai đoạn 18)
     ...r.couriers.map((c): CrewMember => ({ who: c.id, name: `${c.name} (shipper)`, icon: '🛵', role: 'shipper', group: 'restaurant', vitals: c })),
-    { who: 'farmer', name: 'Bác nông dân', icon: '👨‍🌾', role: 'farmer', group: 'farm', vitals: state.farm.farmer },
+    ...(farmUnlocked(ctx) ? [{ who: 'farmer', name: 'Bác nông dân', icon: '👨‍🌾', role: 'farmer', group: 'farm', vitals: state.farm.farmer } as CrewMember] : []),
   ];
 }
 
@@ -328,8 +328,10 @@ export const crewSystem: System = {
       const kind = breakAt(ctx, 'restaurant');
       if (kind && !state.restaurant.parties.length) depart(ctx, 'restaurant', kind);
     } else if (c.restaurantAway === 'lunch' && m >= b.lunchBack) comeBack(ctx, 'restaurant');
-    // Bác nông dân: đúng giờ ra chợ dạo (việc đang làm dở để đó, về làm tiếp). Trưa mà bác còn khoẻ (trên 75%) thì ở lại làm.
-    if (!c.farmerAway) {
+    // Bác nông dân (chỉ khi nông trại đã mở): đúng giờ ra chợ dạo (việc đang làm dở để đó, về làm tiếp). Trưa mà bác còn khoẻ (trên 75%) thì ở lại làm.
+    if (!farmUnlocked(ctx)) {
+      // nông trại còn khoá: bác không làm, không ra chợ ăn
+    } else if (!c.farmerAway) {
       const kind = breakAt(ctx, 'farm');
       if (kind === 'dinner') depart(ctx, 'farm', kind);
       else if (kind === 'lunch' && c.farmerLunchDay !== state.clock.day) {

@@ -1,5 +1,6 @@
 import { activeTables, footprint, placedProps, propRect, roomOf, tablePos, type Point, type Rect } from './layout';
 import type { SimContext } from './types';
+import { siteCuisine } from '../data';
 
 /**
  * ĐI VÒNG QUA BÀN - người phục vụ đi thẳng nếu đường thẳng không cắt bàn / đồ trang trí; vướng thì tìm đường trên lưới
@@ -29,7 +30,7 @@ function bodiesOf(ctx: SimContext): Rect[] {
   const room = roomOf(ctx);
   rects.push(...(room.walls ?? []));
   // Tường trước hai bên cửa (quán trong nhà): không đi tắt ra ngoài rồi vòng vào - vd vào ghế chờ sau quầy cashier sát tường
-  if (ctx.state.cuisine !== 'oc') {
+  if (siteCuisine(ctx.state) !== 'oc') {
     const door = room.width / 2;
     rects.push({ x1: -20, y1: room.height + 4, x2: door - 46, y2: room.height + 24 }, { x1: door + 46, y1: room.height + 4, x2: room.width + 20, y2: room.height + 24 });
   }

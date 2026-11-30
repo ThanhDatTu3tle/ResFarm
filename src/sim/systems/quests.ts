@@ -1,5 +1,5 @@
 import type { QuestDef, QuestGoalKind } from '../../data';
-import { addXp } from '../helpers';
+import { addXp, farmUnlocked } from '../helpers';
 import { tally } from './achievements';
 import { fail, ok, type SimContext, type System } from '../types';
 
@@ -10,11 +10,19 @@ import { fail, ok, type SimContext, type System } from '../types';
  *  - Mục tiêu dạng trạng thái (unlock, revenue, reputation, level, tier, kitchen, gardener, tool, day): update() đọc thẳng từ state mỗi bước.
  * Đạt mục tiêu → state.quests.done = true (phát 'quest/completed'); lệnh quest/claim nhận thưởng và mở nhiệm vụ kế.
  */
+/** Mục tiêu cần nông trại. */
+const FARM_GOALS: QuestGoalKind[] = ['harvest', 'produce', 'gardener', 'tool'];
+
 export const questSystem: System = {
   id: 'quests',
   update(ctx) {
     const q = ctx.state.quests;
-    const def = currentQuest(ctx);
+    let def = currentQuest(ctx);
+    // Nông trại còn khoá: bỏ qua nhiệm vụ nông trại (không thưởng), sang nhiệm vụ kế
+    while (def && !q.done && FARM_GOALS.includes(def.goal.kind) && !farmUnlocked(ctx)) {
+      Object.assign(q, { index: q.index + 1, progress: 0, done: false });
+      def = currentQuest(ctx);
+    }
     if (!def || q.done) return;
     const value = stateValue(ctx, def);
     if (value != null) q.progress = Math.min(def.goal.target, value);

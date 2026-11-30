@@ -13,6 +13,7 @@ import type { Panel } from './types';
  */
 export const inventoryPanel: Panel = {
   id: 'inventory',
+  modal: true,
   label: 'Kho',
   icon: '📦',
   // Có quà / đồ trang trí đang cất trong kho chưa bày
@@ -53,7 +54,7 @@ export const inventoryPanel: Panel = {
             return `<div class="chip stock ${have ? '' : 'bad'}"><span class="big">${itemIcon(i)}</span>${esc(i.name)} <b>${qty(have)}</b></div>`;
           })
           .join('');
-        return `<h3>${categoryNames[category]}</h3>${rows}${chips ? `<div class="chips">${chips}</div>` : ''}`;
+        return `<section class="card inv-sec" data-key="sec-${category}"><h4 class="rp-tape">${categoryNames[category]}</h4>${rows}${chips ? `<div class="chips">${chips}</div>` : ''}</section>`;
       })
       .join('');
     return `${gifts}<p class="muted">Kho thừa hàng thì bán lại cho chợ bằng nửa giá gốc (rau đúng mùa rẻ hơn). Có đơn đặt hàng thì giao ở bảng Đơn hàng sẽ lời hơn.</p>${sections}`;

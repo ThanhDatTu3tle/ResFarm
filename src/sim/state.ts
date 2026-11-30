@@ -1,6 +1,6 @@
 import type { RngState } from '../core/rng';
 import type { GardenerJob } from '../data/farmhands';
-import { defaultDecor, recipesFor, roomFor, type Content, type CuisineId, type DecorSlot, type ItemStack, type MillType, type SlotType } from '../data';
+import { DEFAULT_LINE, siteCuisine, defaultDecor, recipesFor, roomFor, type Content, type CuisineId, type ShopStage, type DecorSlot, type ItemStack, type MillType, type SlotType } from '../data';
 
 /**
  * TRẠNG THÁI GAME - chỉ gồm dữ liệu JSON thuần (không class, không hàm, không Map/Set)
@@ -11,6 +11,10 @@ export interface GameState {
   version: number;
   /** Phong cách quán chọn lúc tạo ván (Nhật / Hàn / Việt): quyết định thực đơn và nội thất. Không đổi trong ván. */
   cuisine: CuisineId;
+  /** Dòng quán (ShopLineDef.id, vd 'vn_pho'): quốc gia + con đường xe đẩy → quán. */
+  line: string;
+  /** Giai đoạn hiện tại của dòng quán: 'cart' xe đẩy vỉa hè, 'shop' quán có mặt bằng. */
+  stage: ShopStage;
   /** Nợ quá balance.debtLimit: phá sản, hết ván (game dừng, mời chơi lại). */
   bankrupt: boolean;
   /** Ông / bà chủ quán (người chơi) chọn lúc tạo ván: giới tính + tuổi (25..50) - chỉ đổi hình nhân vật đi dạo. */
@@ -376,6 +380,8 @@ export interface RestaurantState {
    */
   peeker?: { phase: 'walk' | 'look' | 'enter' | 'leave'; t: number; size: number; looks: number[]; side: 1 | -1 } | null;
   peekNext?: number;
+  /** Thẻ giới thiệu tính năng đã xem (vd 'zones' = kéo nhân viên chia khu) - hiện một lần, kể cả ván cũ đã mở khoá từ trước. */
+  seenTips?: string[];
   /** Vị trí bàn người chơi đã dời (tableId -> tâm bàn, rot = đang xoay 90°). Bàn gốc không có ở đây thì ở vị trí mặc định; bàn mua thêm luôn có. */
   layout: Record<string, { x: number; y: number; rot?: boolean }>;
   /** Bàn lẻ mua thêm (id bàn, loại TableKindDef). */
@@ -483,7 +489,7 @@ export interface DayStats {
   guestsLost: number;
 }
 
-export const SAVE_VERSION = 28;
+export const SAVE_VERSION = 29;
 
 export interface OwnerProfile {
   gender: 'male' | 'female';
@@ -566,18 +572,26 @@ export function createSlot(type: SlotType, index: number): FarmSlot {
   return { id: `${type}-${index}`, type, producerId: null, stage: 'growing', progress: 0, cyclesDone: 0, lastProducerId: null, tilled: false, wet: 0, tier: 1 };
 }
 
-export function createInitialState(content: Content, seed: number, cuisine: CuisineId = 'vn', owner: Partial<OwnerProfile> = DEFAULT_OWNER): GameState {
+/**
+ * Ván mới. `start.line` chọn dòng quán (mặc định theo phong cách quán); `start.cart` = bắt đầu bằng xe đẩy vỉa hè
+ * (chỉ khi dòng đó đã có cảnh xe đẩy) - thực đơn chỉ gồm món của xe, hàng có sẵn theo xe.
+ */
+export function createInitialState(content: Content, seed: number, cuisine: CuisineId = 'vn', owner: Partial<OwnerProfile> = DEFAULT_OWNER, start: { line?: string; cart?: boolean } = {}): GameState {
   const b = content.balance;
+  const line = start.line && content.lines.has(start.line) && content.lines.get(start.line).shop.cuisine === cuisine ? content.lines.get(start.line) : content.lines.get(DEFAULT_LINE[cuisine]);
+  const cart = !!start.cart && !!line.cart.ready;
   const starters = recipesFor(content, cuisine)
-    .filter((r) => r.unlock.level <= 1 && r.unlock.cost === 0)
+    .filter((r) => (cart ? line.cart.menu.includes(r.id) && r.id === line.cart.menu[0] : r.unlock.level <= 1 && r.unlock.cost === 0))
     .map((r) => r.id);
   const inventory: Record<string, number> = {};
-  for (const s of content.cuisines.get(cuisine).startInventory) inventory[s.item] = s.qty;
+  for (const s of cart ? line.cart.startInventory : content.cuisines.get(cuisine).startInventory) inventory[s.item] = s.qty;
   const decor = defaultDecor(content, cuisine);
 
   return {
     version: SAVE_VERSION,
     cuisine,
+    line: line.id,
+    stage: cart ? 'cart' : 'shop',
     owner: cleanOwner(owner),
     bankrupt: false,
     rng: { s: seed | 0 },
@@ -605,7 +619,7 @@ export function createInitialState(content: Content, seed: number, cuisine: Cuis
       confiscated: [],
       props: [],
       tier: 1,
-      waiter: { ...roomFor(content, cuisine).waiterHome, tasks: [], carrying: [], energy: b.crew.maxEnergy, fainted: false },
+      waiter: { ...roomFor(content, siteCuisine({ cuisine, stage: cart ? 'cart' : 'shop' })).waiterHome, tasks: [], carrying: [], energy: b.crew.maxEnergy, fainted: false },
       shipper: { energy: b.crew.shipperMaxEnergy, fainted: false, trip: null },
       couriers: [],
       helpers: [],

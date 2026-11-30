@@ -484,6 +484,20 @@ function stepAside(ctx: SimContext, w: WaiterState, budget: number): void {
     w.y += (step.y - w.y) * k;
     return;
   }
+  // Nhân viên thuê chưa có khu: rảnh thì về chỗ đứng chờ riêng, rải đều dọc phòng ăn (không túm tụm một chỗ)
+  const helpers = ctx.state.restaurant.helpers;
+  const hi = helpers.indexOf(w as HelperState);
+  if (hi >= 0 && !zone) {
+    const spot = standbySpot(ctx, hi, helpers.length);
+    if (Math.hypot(spot.x - w.x, spot.y - w.y) > 3) {
+      const step = nextWaypoint(ctx, w, spot);
+      const d = Math.hypot(step.x - w.x, step.y - w.y);
+      const k = Math.min(1, budget / Math.max(d, 1e-6));
+      w.x += (step.x - w.x) * k;
+      w.y += (step.y - w.y) * k;
+      return;
+    }
+  }
   if (!insideTable(ctx, w.x, w.y)) return;
   for (let d = 10; d <= 200; d += 10) {
     for (let i = 0; i < 16; i++) {
@@ -521,6 +535,27 @@ function outsideStep(ctx: SimContext, w: Point, target: Point): Point | null {
   const inDoor = { x: room.width / 2, y: room.height - 22 };
   const out = (p: Point) => p.y > room.height - 4;
   if (out(w) && !out(target)) return inDoor;
-  if (!out(w) && out(target)) return Math.hypot(w.x - inDoor.x, w.y - inDoor.y) > 1 ? nextWaypoint(ctx, w, inDoor) : target;
+  // Đã tới khoảng cửa (ngang cửa, sát mép trước) thì bước thẳng ra - không thì vừa rời điểm cửa 1 bước lại bị kéo về,
+  // người đứng xoay qua lại mãi ở cửa
+  const atDoor = Math.abs(w.x - inDoor.x) < 30 && w.y >= inDoor.y - 1;
+  if (!out(w) && out(target)) return atDoor || Math.hypot(w.x - inDoor.x, w.y - inDoor.y) <= 1 ? target : nextWaypoint(ctx, w, inDoor);
   return out(w) && out(target) ? target : null;
+}
+
+/**
+ * Chỗ đứng chờ của nhân viên thuê thứ `i` (trên tổng `n` người) khi chưa có khu: rải đều theo bề ngang phòng ăn,
+ * so le hai hàng (gần cửa / giữa quán); trúng bàn thì dời ra chỗ trống gần nhất.
+ */
+export function standbySpot(ctx: SimContext, i: number, n: number): Point {
+  const d = roomOf(ctx).dining;
+  const x = d.x1 + ((i + 1) * (d.x2 - d.x1)) / (n + 1);
+  const y = i % 2 ? d.y2 - 55 : d.y1 + (d.y2 - d.y1) * 0.55;
+  if (!insideTable(ctx, x, y)) return { x, y };
+  for (let r = 15; r <= 150; r += 15)
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      const p = { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r };
+      if (!insideTable(ctx, p.x, p.y)) return p;
+    }
+  return { x, y };
 }

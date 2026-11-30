@@ -41,6 +41,36 @@ export interface QuestDef {
 /** Phong cách quán người chơi chọn lúc bắt đầu ván mới: quyết định thực đơn và nội thất. */
 export type CuisineId = 'jp' | 'kr' | 'vn' | 'oc';
 
+/** Quốc gia người chơi chọn lúc đầu: quyết định phố xá (vỉa hè, cột điện, chữ trên đường), trang phục, các dòng quán chọn được. */
+export type CountryId = 'vn' | 'jp' | 'kr';
+
+/** Giai đoạn của quán: khởi nghiệp bằng xe đẩy vỉa hè, đủ cấp thì lên quán có mặt bằng. */
+export type ShopStage = 'cart' | 'shop';
+
+export interface CountryDef {
+  id: CountryId;
+  name: string;
+  flag: string;
+}
+
+/**
+ * Dòng quán: con đường kinh doanh trong một quốc gia, đi từ xe đẩy lên quán (vd Xe hủ tíu gõ → Quán phở).
+ * Giai đoạn quán dùng phong cách `shop.cuisine` (thực đơn, mặt bằng, nội thất hiện có).
+ */
+export interface ShopLineDef {
+  id: string;
+  country: CountryId;
+  /**
+   * Giai đoạn xe đẩy: tên, biểu tượng, món bán được ở xe (`menu` - id món; món đầu tiên có sẵn từ đầu), hàng có sẵn lúc bắt đầu.
+   * `ready` = đã có cảnh xe đẩy để chơi; chưa có thì dòng đó vào thẳng giai đoạn quán.
+   */
+  cart: { name: string; icon: string; ready?: boolean; menu: string[]; startInventory: ItemStack[]; blurb: string };
+  shop: { name: string; cuisine: CuisineId };
+  /** Cấp người chơi cần để lên quán, và tiền thuê mặt bằng. */
+  shopLevel: number;
+  shopCost: number;
+}
+
 export interface CuisineDef {
   id: CuisineId;
   /** Tên quán hiện ở màn chọn. */
@@ -541,6 +571,8 @@ export interface Balance {
   arrival: { walk: number; moto: number; car: number; bus: number; seatUnitsPerMinute: number };
   helpers: { hireCost: number; names: string[]; speedMul: number; sickChance: number };
   /** Người làm vườn: giá thuê, cấp mở từng chỗ (chỗ thứ i mở ở cấp levels[i]), tên, tốc độ (m/phút game), phút làm 1 việc, chỗ đứng chờ. */
+  /** Nông trại khoá tới khi người chơi đủ cấp + quán đủ hạng (ẩn khu, bác nông dân, nhiệm vụ nông trại). */
+  farmUnlock: { level: number; tier: number };
   gardeners: { hireCost: number; levels: number[]; names: string[]; speed: number; workTime: number; homes: { x: number; z: number }[] };
   /**
    * Cả đội (đầu bếp, bồi bàn, nhân viên thuê, bác nông dân): năng lượng tối đa, mỗi việc tốn bao nhiêu, bồi dưỡng khi xỉu;

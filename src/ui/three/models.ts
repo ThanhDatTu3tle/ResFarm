@@ -699,8 +699,11 @@ const DISHES: Record<string, (g: THREE.Group) => void> = {
   },
 };
 
+const DISH_ALIAS: Record<string, string> = { hu_tieu_go: 'hu_tieu' };
+
 export function makeDish(recipeId: string): THREE.Group | null {
-  const build = DISHES[recipeId];
+  // Món chưa có model riêng thì mượn model món gần giống (hủ tiếu gõ của xe đẩy = tô hủ tiếu)
+  const build = DISHES[recipeId] ?? DISHES[DISH_ALIAS[recipeId] ?? ''];
   if (!build) return null;
   const g = group(null);
   build(g);

@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { makeIngredient } from './ingredients';
+import { makeDish } from './models';
 
 /**
  * Icon nguyên liệu chụp từ chính model 3D bày trên sạp chợ, để bảng giá / kho / thực đơn hiện đúng hình
  * người chơi thấy ngoài chợ (emoji hay khác hình, dễ mua nhầm). Một renderer nhỏ dùng chung, vẽ mỗi món
  * một lần rồi cache thành data URL. Món chưa có model (hoặc máy không có WebGL) thì giữ emoji.
  */
-const SIZE = 128;
+const SIZE = 160;
 const cache = new Map<string, string>();
 let renderer: THREE.WebGLRenderer | null = null;
 let scene: THREE.Scene | null = null;
@@ -28,11 +29,66 @@ function setup(): { renderer: THREE.WebGLRenderer; scene: THREE.Scene } {
 
 /** Ảnh (data URL) của nguyên liệu; rỗng nếu không có model hoặc không render được. */
 export function itemIconUrl(id: string): string {
-  const hit = cache.get(id);
+  return snap(id, () => makeIngredient(id), new THREE.Vector3(0.35, 0.75, 1));
+}
+
+/** Ảnh món ăn (data URL) chụp từ model 3D đĩa món trong quán; rỗng nếu món chưa có model. */
+export function dishIconUrl(recipeId: string): string {
+  return snap('dish:' + recipeId, () => {
+    const food = makeDish(recipeId);
+    if (!food) return null;
+    // Đĩa sứ màu ngà viền nâu dưới món (món dạng tô thì thành đĩa lót)
+    const g = new THREE.Group();
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.025, 28), new THREE.MeshLambertMaterial({ color: 0xe8d6ae })); // sứ ngà: món trắng (cơm, bún, chè) vẫn nổi
+    plate.position.y = -0.014;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.195, 0.008, 6, 32), new THREE.MeshLambertMaterial({ color: 0xc9a06a }));
+    rim.rotation.x = Math.PI / 2;
+    g.add(plate, rim, food);
+    return g;
+  }, new THREE.Vector3(0.2, 1.05, 1), 0.72); // nhìn chéo nên khối cầu bao dư nhiều - kéo máy lại gần cho món đầy khung
+}
+
+/** Ảnh 2D (data URL) chụp từ một model 3D bất kỳ, cache theo key; rỗng nếu không dựng / render được. */
+export function modelIconUrl(key: string, make: () => THREE.Object3D | null, fit = 0.8): string {
+  return snap('m:' + key, make, new THREE.Vector3(0.6, 0.7, 1), fit);
+}
+
+/**
+ * Như modelIconUrl nhưng không chụp ngay: chưa có trong cache thì xếp hàng, mỗi lượt rảnh chụp 1 model (bảng vẽ lại sau
+ * sẽ thấy ảnh). Tránh khựng khi mở bảng có hàng chục món (Siêu thị). Trả '' khi chưa chụp xong.
+ */
+export function modelIconLazy(key: string, make: () => THREE.Object3D | null, fit = 0.8): string {
+  const k = 'm:' + key;
+  const hit = cache.get(k);
+  if (hit != null) return hit;
+  if (!pending.has(k)) {
+    pending.set(k, () => snap(k.slice(0), make, new THREE.Vector3(0.6, 0.7, 1), fit, true));
+    pump();
+  }
+  return '';
+}
+const pending = new Map<string, () => void>();
+let pumping = false;
+function pump(): void {
+  if (pumping) return;
+  pumping = true;
+  const step = () => {
+    const next = pending.entries().next();
+    if (next.done) { pumping = false; return; }
+    pending.delete(next.value[0]);
+    next.value[1]();
+    setTimeout(step, 16);
+  };
+  setTimeout(step, 0);
+}
+
+/** Chụp model một lần rồi cache (dir = hướng nhìn từ tâm model ra máy ảnh). */
+function snap(key: string, make: () => THREE.Object3D | null, dirIn: THREE.Vector3, fit = 1.02, _raw = false): string {
+  const hit = cache.get(key);
   if (hit != null) return hit;
   let url = '';
   try {
-    const m = makeIngredient(id);
+    const m = make();
     if (m) {
       const { renderer, scene } = setup();
       scene.add(m);
@@ -40,8 +96,8 @@ export function itemIconUrl(id: string): string {
       const box = new THREE.Box3().setFromObject(m);
       const c = box.getCenter(new THREE.Vector3());
       const r = box.getBoundingSphere(new THREE.Sphere()).radius;
-      const d = (r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.02;
-      const dir = new THREE.Vector3(0.35, 0.75, 1).normalize();
+      const d = (r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))) * fit;
+      const dir = dirIn.clone().normalize();
       camera.position.copy(c).addScaledVector(dir, d);
       camera.lookAt(c);
       renderer.render(scene, camera);
@@ -51,7 +107,7 @@ export function itemIconUrl(id: string): string {
   } catch {
     url = '';
   }
-  cache.set(id, url);
+  cache.set(key, url);
   return url;
 }
 

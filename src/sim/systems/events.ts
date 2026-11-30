@@ -5,7 +5,7 @@ import { addReputation, canAfford, earn, spend } from '../helpers';
 import { activeTables } from '../layout';
 import type { Party } from '../state';
 import { fail, ok, type SimContext, type System } from '../types';
-import type { TableDef } from '../../data';
+import { siteCuisine, type TableDef } from '../../data';
 import { acceptingGuests, spawnParty, spawnTour } from './customers';
 
 /**
@@ -113,7 +113,7 @@ function rollEvent(ctx: SimContext): void {
   const b = content.balance.events;
   if (state.clock.day < b.fromDay || festivalOf(state.clock.day)) return;
   if (rand(state.rng) >= b.chance) return;
-  const pool = events.filter((e) => !e.cuisines || e.cuisines.includes(state.cuisine));
+  const pool = events.filter((e) => !e.cuisines || e.cuisines.includes(siteCuisine(state)));
   const def = pool[weightedIndex(state.rng, pool.map((e) => e.weight))];
   // Giờ ngẫu nhiên trong một ca, cách đầu ca 1 tiếng và trước giờ ngưng nhận khách 1 tiếng
   const shift = content.balance.shifts[randInt(state.rng, 0, content.balance.shifts.length - 1)];

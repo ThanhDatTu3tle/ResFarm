@@ -1,6 +1,6 @@
 import { farmTools, gardenerJobs, type GardenerJob } from '../../data/farmhands';
 import { canPlantNow, isFrozen } from '../calendar';
-import { spend } from '../helpers';
+import { farmUnlocked, spend } from '../helpers';
 import type { FarmerTask, FarmSlot, GardenerState } from '../state';
 import { fail, ok, type SimContext, type System } from '../types';
 import { needsWatering } from './farm';
@@ -17,6 +17,7 @@ import { isAutoSlot, nextWaypoint, perform, taskSpot, walkSpeed, workSpot, workT
 export const gardenerSystem: System = {
   id: 'gardeners',
   update(ctx, dt) {
+    if (!farmUnlocked(ctx)) return;
     if (ctx.state.crew.farmerAway) return;
     for (const g of ctx.state.farm.gardeners) step(ctx, g, dt);
   },

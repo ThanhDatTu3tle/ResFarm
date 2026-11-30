@@ -7,8 +7,12 @@ import { bonusText } from './shop';
 import { coins } from '../format';
 import type { Panel } from './types';
 
+/** Máy ảnh vẽ tay kiểu game: thân kem viền nâu, ống kính cam, đèn flash vàng. */
+const CAMERA_SVG = `<svg viewBox="0 0 40 32" width="38" height="30" aria-hidden="true"><rect x="9" y="4" width="11" height="7" rx="2" fill="#f2c14e" stroke="#5e3416" stroke-width="2.2"/><rect x="2.5" y="8" width="35" height="21" rx="5" fill="#fff3dc" stroke="#5e3416" stroke-width="2.5"/><rect x="2.5" y="8" width="35" height="6" rx="3" fill="#e2703a" opacity=".9"/><circle cx="20" cy="18.5" r="7.5" fill="#b94f22" stroke="#5e3416" stroke-width="2.5"/><circle cx="20" cy="18.5" r="3.6" fill="#4a2a18"/><circle cx="18.4" cy="16.9" r="1.3" fill="#fff"/><circle cx="32" cy="12.5" r="1.6" fill="#fff" stroke="#5e3416" stroke-width="1.2"/></svg>`;
+
 export const restaurantPanel: Panel = {
   id: 'restaurant',
+  modal: true,
   label: 'Quán',
   icon: '🏠',
   render(game) {
@@ -43,6 +47,7 @@ export const restaurantPanel: Panel = {
     // Quán của riêng mình: tên, hạng quán, thú cưng, đồ trang trí đang cất kho
     const tiers = content.room.tiers;
     const tier = tiers[state.restaurant.tier - 1];
+    const cartDef = state.stage === 'cart' ? content.lines.get(state.line).cart : null;
     const pets = state.profile.petsOut.map((id) => content.pets.get(id));
     const upgrade = upgradeCards(game);
     const stored = state.restaurant.props.filter((p) => p.stored);
@@ -54,34 +59,65 @@ export const restaurantPanel: Panel = {
           })
           .join('')}`
       : '';
-    return `
-      <div class="shop-card" data-key="profile">
-        <div class="row"><span class="big">${tier.icon}</span>
-          <div class="grow"><b class="shop-name">${esc(state.profile.name)}</b><div class="muted">Hạng: ${esc(tier.name)}${pets.map((p) => ` · ${p.icon} ${esc(p.name)}`).join('')}</div></div>
-</div>
-        <div class="row shop-actions"><button class="mini"${ui('rename')}>✏️ Đổi tên quán</button><button class="mini"${ui('rename:owner')}>🙋 Tên chủ quán</button><button class="mini"${ui('photo')}>📸 Chụp ảnh quán</button></div>
-      </div>
-      ${upgrade}${storage}
-      <h3>Gian bếp</h3>${kitchenCard(game)}${chefs}
-      <div class="muted">🔔 Món chờ ở quầy ra món: ${atPass.length ? atPass.map((o) => content.recipes.get(o.recipeId).icon).join(' ') : 'không có'}</div>
-      <div class="muted">Đơn đang chờ: ${queued.length ? queued.map((o) => content.recipes.get(o.recipeId).icon).join(' ') : 'không có'}</div>
-      <div class="row"><h3 class="grow">Bàn ăn</h3><button class="mini"${ui('edit')}>🪑 Sắp xếp quán</button></div><div class="chips">${tables}</div>
-      <div class="muted">Khách đang xếp hàng: ${waiting} nhóm</div>
-      <h3>Hôm nay</h3>
-      <div class="stats">
-        <div><span>Doanh thu</span><b>${coins(today.revenue)}</b></div>
-        <div><span>Trong đó tip</span><b>${coins(today.tips)}</b></div>
-        <div><span>Đã chi</span><b>${coins(today.spent)}</b></div>
-        <div><span>Món đã nấu</span><b>${today.dishes}</b></div>
-        <div><span>Khách hài lòng</span><b>${today.guestsServed}</b></div>
-        <div><span>Khách bỏ về</span><b>${today.guestsLost}</b></div>
-      </div>`;
+    // Bố cục 3 cột (dialog rộng): [Quán + Hôm nay] [Nâng hạng + Gian bếp] [Bàn ăn + Quầy + Kho đồ]
+    const pass = atPass.length ? atPass.map((o) => content.recipes.get(o.recipeId).icon).join(' ') : '<span class="muted">trống</span>';
+    const queue = queued.length ? queued.map((o) => content.recipes.get(o.recipeId).icon).join(' ') : '<span class="muted">trống</span>';
+    const stat = (icon: string, label: string, value: string, cls = '') => `<div class="rp-stat ${cls}"><span>${icon} ${label}</span><b>${value}</b></div>`;
+    return `<div class="rp-grid">
+      <section class="rp-col">
+        <div class="rp-box rp-profile" data-key="profile">
+          <div class="rp-id">
+            <div class="grow"><b class="shop-name">${esc(state.profile.name)}</b><div class="muted">${cartDef ? esc(cartDef.name) : `Hạng: ${esc(tier.name)}`}${pets.map((p) => ` · ${p.icon} ${esc(p.name)}`).join('')}</div></div>
+            <button class="mini rp-photo"${ui('photo')} title="Chụp ảnh quán" aria-label="Chụp ảnh quán">${CAMERA_SVG}</button></div>
+          <div class="rp-actions"><button class="mini"${ui('rename')}>Đổi tên quán</button><button class="mini"${ui('edit')}>Sắp xếp quán</button></div>
+        </div>
+        <div class="rp-box" data-key="today"><h4 class="rp-tape">Hôm nay</h4>
+          <div class="rp-stats">
+            ${stat('💰', 'Doanh thu', coins(today.revenue), 'big')}
+            ${stat('💸', 'Đã chi', coins(today.spent))}
+            ${stat('💝', 'Tiền tip', coins(today.tips))}
+            ${stat('🍳', 'Món đã nấu', String(today.dishes))}
+            ${stat('😠', 'Khách bỏ về', String(today.guestsLost), today.guestsLost ? 'bad' : '')}
+          </div></div>
+      </section>
+      <section class="rp-col">
+        <div class="rp-box" data-key="upgrade"><h4 class="rp-tape">Mở rộng quán</h4>${upgrade}</div>
+        <div class="rp-box" data-key="tables"><h4 class="rp-tape">Bàn ăn</h4>
+          <div class="chips">${tables}</div>
+          <div class="rp-line"><span>👥 Đang xếp hàng</span><b>${waiting} nhóm</b></div>
+          <div class="rp-line"><span>🔔 Quầy ra món</span><b>${pass}</b></div>
+          <div class="rp-line"><span>📝 Đơn chờ nấu</span><b>${queue}</b></div>
+        </div>
+      </section>
+      <section class="rp-col">
+        <div class="rp-box" data-key="kitchen"><h4 class="rp-tape">Gian bếp</h4>${kitchenCard(game)}<div class="rp-chefs">${chefs}</div></div>
+        ${stored.length ? `<div class="rp-box" data-key="storage">${storage.replace('<h3>Kho đồ trang trí</h3>', '<h4 class="rp-tape">Kho đồ trang trí</h4>')}</div>` : ''}
+      </section>
+    </div>`;
   },
 };
+
+/**
+ * Giai đoạn xe đẩy: thẻ "Lên quán" - đủ cấp + tiền thuê mặt bằng thì dọn từ xe đẩy vào quán (mặt bằng, thực đơn đầy đủ,
+ * nâng hạng, thuê thêm người). Phải đợi khách về hết mới dọn được.
+ */
+function openShopCard(game: Game): string {
+  const { state, content } = game;
+  const line = content.lines.get(state.line);
+  const shop = content.cuisines.get(line.shop.cuisine);
+  const ready = state.level >= line.shopLevel;
+  const busy = state.restaurant.parties.length > 0;
+  const btn = !ready ? `🔒 Cấp ${line.shopLevel}` : busy ? 'Đợi khách về' : coins(line.shopCost);
+  return `<div class="card upgrade-card" data-key="open-shop"><div class="row"><span class="big">🏠</span>
+      <div class="grow"><b>Lên quán: ${esc(line.shop.name)}</b>
+        <div class="muted">Đang bán ${line.cart.icon} ${esc(line.cart.name)} bên lề đường. Đủ cấp ${line.shopLevel} và có ${coins(line.shopCost)} tiền thuê mặt bằng là dọn vào quán: ${esc(shop.blurb)}</div></div>
+      <button${cmd({ type: 'line/openShop' })}${ready && !busy && state.money >= line.shopCost ? '' : ' disabled'}>${btn}</button></div></div>`;
+}
 
 /** Hạng bếp hiện tại + nút nâng hạng (bếp + quầy line). */
 function kitchenCard(game: Game): string {
   const { state, content, ctx } = game;
+  if (state.stage === 'cart') return `<div class="muted">${content.lines.get(state.line).cart.icon} Bếp xe đẩy: ${state.restaurant.staff.length} người đứng bếp. Lên quán mới mở rộng bếp được.</div>`;
   const tiers = content.balance.kitchen.tiers;
   const cur = kitchenTierOf(ctx);
   const next = tiers[state.restaurant.kitchenTier];
@@ -107,6 +143,7 @@ function cachedKit(game: Game): FullKitPlan | null {
 /** Thẻ nâng hạng quán: nâng thường + gói "nâng hạng + trang bị đủ bàn" giảm giá (dùng ở bảng Quán và Siêu thị). */
 export function upgradeCards(game: Game): string {
   const { state, content } = game;
+  if (state.stage === 'cart') return openShopCard(game);
   const next = content.room.tiers[state.restaurant.tier];
   if (!next) return '<div class="muted">🏆 Quán đã lên hạng cao nhất.</div>';
   const unlocked = state.level >= next.level;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { guideHtml } from './tutorial';
-import type { Content, CuisineId } from '../data';
+import { DEFAULT_LINE, type Content, type CountryId, type CuisineId, type ShopLineDef } from '../data';
 import { esc } from './dom';
 import { animatePerson, makeBush, makeTree } from './three/models';
 import { makeShopfront, shopkeeper } from './three/cuisine';
@@ -37,7 +37,7 @@ const FLAGS: Record<CuisineId, string> = {
   oc: '<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#faf3e6"/><path d="M0 0h5v20H0zM10 0h5v20h-5zM20 0h5v20h-5z" fill="#e2473c"/><circle cx="15" cy="10" r="7" fill="#fff6e0" stroke="#c9762c" stroke-width="1.4"/><path d="M15 4.5a5.5 5.5 0 0 1 0 11a3.6 3.6 0 0 1 0-7.2a2 2 0 0 1 0 4" fill="none" stroke="#c9762c" stroke-width="1.3"/></svg>',
 };
 
-export function showTitle(root: HTMLElement, content: Content, opts: { hasSave: boolean; onStart: (cuisine: CuisineId | null, owner?: OwnerProfile, shopName?: string) => void }): void {
+export function showTitle(root: HTMLElement, content: Content, opts: { hasSave: boolean; onStart: (cuisine: CuisineId | null, owner?: OwnerProfile, shopName?: string, start?: { line: string; cart: boolean }) => void }): void {
   root.innerHTML = `<div id="title">
     <canvas id="title-scene"></canvas>
     <div class="title-ui"></div>
@@ -110,16 +110,25 @@ export function showTitle(root: HTMLElement, content: Content, opts: { hasSave: 
 
   // ---------- Trạng thái + giao diện ----------
   let step: Step = 'menu';
+  /** Bấm mở quán mà chưa đặt tên chủ: ô tên đỏ + nhắc. */
+  let nameError = false;
   let focus: CuisineId = 'vn';
+  /** Dòng quán đang chọn (quốc gia → dòng quán); quán 3D được chọn theo phong cách quán của dòng đó. */
+  let lineId = DEFAULT_LINE[focus];
+  const lineDef = (): ShopLineDef => content.lines.get(lineId);
+  /** Bắt đầu bằng xe đẩy khi dòng đó đã có cảnh xe đẩy. */
+  const startsCart = () => !!lineDef().cart.ready;
+  /** Tên chỗ bán lúc mở ván: xe đẩy hoặc quán. */
+  const startName = () => (startsCart() ? lineDef().cart.name : content.cuisines.get(focus).name);
   /** Trang hướng dẫn đang mở (null = đóng). */
   let guide: number | null = null;
   // ?pick=oc: mở thẳng bước chọn quán (quay về từ màn xem trước - "Chọn quán khác"; bản dev dùng để chụp giao diện)
   // ?choose=oc: quay về từ xem trước - "Chọn quán này": sang luôn bước chọn chủ quán
   const query = new URLSearchParams(location.search);
   const pick = query.get('pick');
-  if (pick && content.cuisines.has(pick)) [step, focus] = ['pick', pick as CuisineId];
+  if (pick && content.cuisines.has(pick)) [step, focus, lineId] = ['pick', pick as CuisineId, DEFAULT_LINE[pick as CuisineId]];
   const choose = query.get('choose');
-  if (choose && content.cuisines.has(choose)) [step, focus, pickedOwner] = ['owner', choose as CuisineId, true];
+  if (choose && content.cuisines.has(choose)) [step, focus, pickedOwner, lineId] = ['owner', choose as CuisineId, true, DEFAULT_LINE[choose as CuisineId]];
   // Bỏ tham số khỏi thanh địa chỉ (tải lại trang thì về màn đầu như thường)
   if (!import.meta.env.DEV && (pick || choose)) history.replaceState(null, '', location.pathname);
   // Chỉ bản dev: ?owner=f35 mở thẳng bước chọn chủ quán (m / f + tuổi; kèm ?pick=oc để chọn quán)
@@ -137,15 +146,24 @@ export function showTitle(root: HTMLElement, content: Content, opts: { hasSave: 
   const camPos = new THREE.Vector3(0, 7, 21);
   const camLook = new THREE.Vector3(0, 2, 0);
 
-  const card = (id: CuisineId) => {
-    const c = content.cuisines.get(id);
-    const dishes = c.showcase.map((r) => content.recipes.get(r));
-    return `<button class="cuisine-card${focus === id ? ' on' : ''}" data-title="focus:${id}" style="--accent:${c.accent}">
-      <div class="cc-head"><span class="flag">${FLAGS[id]}</span><b>${esc(c.name)}</b></div>
-      <p>${esc(c.blurb)}</p>
+  /** Thẻ dòng quán: xe đẩy → quán; dòng chưa có cảnh xe đẩy thì vào thẳng quán. */
+  const lineCard = (l: ShopLineDef) => {
+    const c = content.cuisines.get(l.shop.cuisine);
+    const dishes = (l.cart.ready ? l.cart.menu : c.showcase).map((r) => content.recipes.get(r));
+    const path = l.cart.ready
+      ? `<div class="cc-path"><span>${l.cart.icon} ${esc(l.cart.name)}</span><em>cấp ${l.shopLevel} →</em><span>🏠 ${esc(l.shop.name)}</span></div><p>${esc(l.cart.blurb)}</p>`
+      : `<div class="cc-path"><span class="muted">${l.cart.icon} ${esc(l.cart.name)} · sắp có</span><em>→</em><span>🏠 ${esc(l.shop.name)}</span></div><p>${esc(c.blurb)}</p>`;
+    return `<button class="cuisine-card${lineId === l.id ? ' on' : ''}" data-title="line:${l.id}" style="--accent:${c.accent}">
+      <div class="cc-head"><span class="flag">${FLAGS[l.shop.cuisine]}</span><b>${esc(l.cart.ready ? l.cart.name : l.shop.name)}</b></div>
+      ${path}
       <div class="cc-dishes">${dishes.map((d) => `<span title="${esc(d.name)}">${d.icon}</span>`).join('')}</div>
     </button>`;
   };
+  const countryTabs = () =>
+    `<div class="country-tabs">${content.countries
+      .all()
+      .map((k) => `<button class="chip${lineDef().country === k.id ? ' on' : ''}" data-title="country:${k.id}"><span class="flag">${FLAGS[k.id as CuisineId]}</span> ${esc(k.name)}</button>`)
+      .join('')}</div>`;
 
   const render = () => {
     const c = content.cuisines.get(focus);
@@ -163,14 +181,15 @@ export function showTitle(root: HTMLElement, content: Content, opts: { hasSave: 
       const female = owner.gender === 'female';
       uiEl.innerHTML = `<div class="pick-head"><button class="mini" data-title="back" aria-label="Quay lại">←</button><h2>Chọn ${female ? 'bà' : 'ông'} chủ quán</h2></div>
         <div class="owner-card">
-          <p class="muted">Bạn vào vai chủ ${esc(c.name)}: đi quanh quán, ra chợ, ra vườn trông coi mọi việc.</p>
+          <p class="muted">${startsCart() ? `Bạn khởi nghiệp với ${esc(lineDef().cart.name)} bên lề đường - chăm chỉ lên cấp ${lineDef().shopLevel} là có tiền thuê mặt bằng, mở ${esc(lineDef().shop.name)}.` : `Bạn vào vai chủ ${esc(c.name)}: đi quanh quán, ra chợ, ra vườn trông coi mọi việc.`}</p>
           <div class="owner-gender">
             <button class="${female ? '' : 'on'}" data-title="gender:male">👨 Ông chủ</button>
             <button class="${female ? 'on' : ''}" data-title="gender:female">👩 Bà chủ</button>
           </div>
-          <label class="owner-name"><span>Tên</span>
-            <input type="text" maxlength="${OWNER_NAME_MAX}" value="${esc(owner.name)}" placeholder="${female ? 'Bà chủ' : 'Ông chủ'}" data-name-input autocomplete="off" enterkeyhint="done">
+          <label class="owner-name${nameError ? ' invalid' : ''}"><span>Tên</span>
+            <input type="text" maxlength="${OWNER_NAME_MAX}" value="${esc(owner.name)}" placeholder="Đặt tên ${female ? 'bà' : 'ông'} chủ…" data-name-input autocomplete="off" enterkeyhint="done">
           </label>
+          <p class="owner-name-note${nameError ? ' bad-text' : ' muted'}" data-name-note>${nameError ? '⚠️ Bạn quên đặt tên rồi!' : 'Tên hiện trên đầu nhân vật.'} Tên chỉ đặt được một lần, vào game không đổi lại được.</p>
           <label class="owner-age"><span>Tuổi <b data-age>${owner.age}</b> · <em data-age-label>${ageLabel(owner.age)}</em></span>
             <input type="range" min="${OWNER_AGE.min}" max="${OWNER_AGE.max}" step="1" value="${owner.age}" data-age-input>
             <span class="owner-age-marks"><i>25</i><i>35</i><i>50</i></span>
@@ -179,15 +198,16 @@ export function showTitle(root: HTMLElement, content: Content, opts: { hasSave: 
           <div class="owner-pick"><span>Quần áo</span><div class="owner-chips">${OWNER_OUTFITS.filter((o) => o.for.includes(owner.gender)).map((o) => `<button class="chip${owner.outfit === o.id ? ' on' : ''}" data-title="outfit:${o.id}">${esc(o.name)}</button>`).join('')}</div></div>
         </div>
         <div class="pick-foot"><span class="muted">Mỗi ván mới chọn lại được.</span>
-          <button class="primary big" data-title="start" style="--accent:${c.accent}"><span class="flag">${FLAGS[focus]}</span> Mở ${esc(c.name)}</button></div>
-        ${step === 'confirm' ? confirmHtml(c.name) : ''}`;
+          <button class="primary big" data-title="start" style="--accent:${c.accent}"><span class="flag">${FLAGS[focus]}</span> Mở ${esc(startName())}</button></div>
+        ${step === 'confirm' ? confirmHtml(startName()) : ''}`;
     } else {
-      uiEl.innerHTML = `<div class="pick-head"><button class="mini" data-title="back" aria-label="Quay lại">←</button><h2>Chọn phong cách quán</h2></div>
-        <div class="cuisine-cards">${ORDER.map(card).join('')}</div>
+      uiEl.innerHTML = `<div class="pick-head"><button class="mini" data-title="back" aria-label="Quay lại">←</button><h2>Chọn quốc gia, chọn nghề</h2></div>
+        ${countryTabs()}
+        <div class="cuisine-cards">${content.lines.all().filter((l) => l.country === lineDef().country).map(lineCard).join('')}</div>
         <div class="pick-foot"><label class="owner-name shop-name-field"><span>🏠 Tên quán</span>
             <input type="text" maxlength="24" value="${esc(shopName)}" placeholder="${esc(DEFAULT_SHOP_NAME)}" data-shop-input autocomplete="off" enterkeyhint="done"></label>
           <button class="big preview-btn" data-title="preview" title="Vào xem thử bên trong quán đang có khách">👀 Xem trước</button>
-          <button class="primary big" data-title="owner" style="--accent:${c.accent}"><span class="flag">${FLAGS[focus]}</span> Chọn ${esc(c.name)} →</button></div>`;
+          <button class="primary big" data-title="owner" style="--accent:${c.accent}"><span class="flag">${FLAGS[focus]}</span> Chọn ${esc(startName())} →</button></div>`;
     }
   };
   const confirmHtml = (name: string) => `<div class="backdrop"><div class="dialog"><h2>Bắt đầu ván mới?</h2>
@@ -204,6 +224,13 @@ export function showTitle(root: HTMLElement, content: Content, opts: { hasSave: 
     }
     if (el.matches('[data-name-input]')) {
       owner = { ...owner, name: el.value.slice(0, OWNER_NAME_MAX) };
+      // Gõ tên rồi thì tắt cảnh báo (không vẽ lại để giữ con trỏ)
+      if (nameError && owner.name.trim()) {
+        nameError = false;
+        el.closest('.owner-name')?.classList.remove('invalid');
+        const note = uiEl.querySelector('[data-name-note]');
+        if (note) { note.className = 'owner-name-note muted'; note.textContent = 'Tên hiện trên đầu nhân vật. Tên chỉ đặt được một lần, vào game không đổi lại được.'; }
+      }
       return;
     }
     if (!el.matches('[data-age-input]')) return;
@@ -216,6 +243,7 @@ export function showTitle(root: HTMLElement, content: Content, opts: { hasSave: 
   const setFocus = (id: CuisineId) => {
     if (focus === id && step !== 'menu') return;
     focus = id;
+    if (lineDef().shop.cuisine !== id) lineId = DEFAULT_LINE[id];
     shops.find((s) => s.id === id)!.focusAt = clock.elapsedTime;
     render();
   };
@@ -263,7 +291,25 @@ export function showTitle(root: HTMLElement, content: Content, opts: { hasSave: 
       pickedOwner = false;
     }
     else if (action === 'focus') return setFocus(arg as CuisineId);
+    else if (action === 'line' && content.lines.has(arg)) {
+      lineId = arg;
+      return setFocus(lineDef().shop.cuisine);
+    } else if (action === 'country') {
+      const first = content.lines.all().find((l) => l.country === (arg as CountryId));
+      if (first) lineId = first.id;
+      focus = lineDef().shop.cuisine;
+      shops.find((x) => x.id === focus)!.focusAt = clock.elapsedTime;
+    }
     else if (action === 'start') {
+      // Bắt buộc đặt tên chủ quán (chỉ đặt một lần, vào game không đổi được)
+      if (!owner.name.trim()) {
+        nameError = true;
+        render();
+        const input = uiEl.querySelector<HTMLInputElement>('[data-name-input]');
+        input?.focus();
+        input?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        return;
+      }
       if (opts.hasSave) step = 'confirm';
       else return finish(focus);
     } else if (action === 'cancel') step = 'owner';
@@ -282,6 +328,7 @@ export function showTitle(root: HTMLElement, content: Content, opts: { hasSave: 
     if (!id) return;
     if (step === 'menu') step = 'pick';
     focus = id;
+    if (lineDef().shop.cuisine !== id) lineId = DEFAULT_LINE[id];
     shops.find((s) => s.id === id)!.focusAt = clock.elapsedTime;
     render();
   });
@@ -350,6 +397,6 @@ export function showTitle(root: HTMLElement, content: Content, opts: { hasSave: 
     pass.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
-    opts.onStart(cuisine, cuisine ? cleanOwner(owner) : undefined, cuisine ? shopName.replace(/s+/g, ' ').trim() || undefined : undefined);
+    opts.onStart(cuisine, cuisine ? cleanOwner(owner) : undefined, cuisine ? shopName.replace(/s+/g, ' ').trim() || undefined : undefined, cuisine ? { line: lineId, cart: startsCart() } : undefined);
   }
 }

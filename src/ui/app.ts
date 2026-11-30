@@ -6,7 +6,7 @@ import { bribeOf, defOf, policePending, seizableTable } from '../sim/systems/eve
 import { addItem, canAfford } from '../sim/helpers';
 import { clockText } from './format';
 import { guideHtml } from './tutorial';
-import { coachHtml } from './coach';
+import { coachHtml, featureTipHtml } from './coach';
 import { billDue } from '../sim/systems/crew';
 import { tutorialJump } from '../sim/systems/tutorial';
 import { seedTakeoutDemo } from '../sim/systems/takeout';
@@ -29,6 +29,7 @@ import { Sound } from './audio';
 import { calendarHtml } from './calendar';
 import { billHtml, buyHtml, lowStock, mealHtml, moneyText, periodSummaryHtml, renameHtml, tomorrowFestivalHtml, OFF_BAR, hudHtml, questHtml, serviceAlerts, serviceHtml, settingsHtml, SPEEDS } from './hud';
 import { memberOf, reviveCostOf } from '../sim/systems/crew';
+import { farmUnlocked } from '../sim/helpers';
 import { farmerBlocked } from '../sim/systems/farmer';
 import { autoServeCommands, needOf } from '../sim/systems/service';
 import { resale } from '../sim/systems/home';
@@ -57,7 +58,7 @@ const AUTOSAVE_SECONDS = 10;
  * opts.cuisine có giá trị = Ván mới với phong cách quán đó (ghi đè save cũ); không có = chơi tiếp từ save.
  * Màn hình mở đầu (title.ts) gọi hàm này sau khi người chơi chọn.
  */
-export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?: OwnerProfile; shopName?: string; content?: Content; preview?: CuisineId } = {}): void {
+export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?: OwnerProfile; shopName?: string; content?: Content; preview?: CuisineId; line?: string; cart?: boolean } = {}): void {
   const content = opts.content ?? createContent();
 
   // Tham số URL để thử nhanh: ?fresh (bỏ qua save, không ghi save) · ?seed=7 · ?ff=300 (tua 300 phút game)
@@ -75,7 +76,10 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
   const cuisine = opts.cuisine ?? preview ?? (paramCuisine && content.cuisines.has(paramCuisine) ? (paramCuisine as CuisineId) : 'vn');
   // Ván mới từ màn mở đầu: ngày 1 là ngày hướng dẫn (ván tạm ?fresh thì chỉ khi có ?tutorial)
   const tutorial = !preview && !visit && (!!opts.cuisine || params.has('tutorial'));
-  const game = new Game(content, saved ? { state: saved } : { seed: params.has('seed') ? Number(params.get('seed')) : preview ? 11 : undefined, cuisine, tutorial, owner: opts.owner ?? paramOwner(params) });
+  // ?cart (bản dev): ván mới bắt đầu bằng xe đẩy của dòng quán (?line=vn_pho)
+  const cart = opts.cart ?? (import.meta.env.DEV && params.has('cart'));
+  const line = opts.line ?? params.get('line') ?? undefined;
+  const game = new Game(content, saved ? { state: saved } : { seed: params.has('seed') ? Number(params.get('seed')) : preview ? 11 : undefined, cuisine, tutorial, owner: opts.owner ?? paramOwner(params), line, cart });
   // Ván mới: tên quán người chơi đặt ở bước chọn quán (trống / sai thì giữ tên mặc định)
   if (!saved && opts.shopName) game.dispatch({ type: 'profile/rename', name: opts.shopName });
   // Giờ trong ngày theo người đi thăm (?at=phút) - chỉ để vẽ trời / đèn; mùa / năm giữ theo bản chụp của chủ quán
@@ -194,8 +198,10 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
   const stage = new Stage($('scene') as HTMLCanvasElement, game, areas);
   if (visit) stage.clockMinute = Number.isFinite(visitAt) && visitAt >= 0 && visitAt < 24 * 60 ? visitAt : 10 * 60;
   const ui: UiState = {
-    area: areas.find((a) => a.id === params.get('area'))?.id ?? 'restaurant',
+    area: areas.find((a) => a.id === params.get('area') && (farmUnlocked(game.ctx) || (a.id !== 'farm' && a.id !== 'greenhouse')))?.id ?? 'restaurant',
     drawer: panels.find((p) => p.id === params.get('tab'))?.id ?? null,
+    // Chỉ bản dev: ?menutab=learn mở sẵn tab Món chưa học
+    menuTab: import.meta.env.DEV && params.get('menutab') === 'learn' ? 'learn' : 'have',
     speed: params.has('speed') && SPEEDS.includes(Number(params.get('speed'))) ? Number(params.get('speed')) : 1,
     // Chỉ bản dev: ?slot=field-0 (kèm ?focus=field&tab=farm) chọn sẵn một ô như vừa bấm ô đó trên cảnh
     selectedSlot: import.meta.env.DEV ? params.get('slot') : null,
@@ -230,10 +236,15 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
   setTimeout(() => idle(() => void stage.warmUp()), 800);
 
   /** Thông báo nổi; `pic` = HTML ảnh nhỏ đứng trước chữ (chân dung khách quen). */
-  const toast = (text: string, kind = '', pic = '', ms = 2600) => {
+  const toast = (text: string, kind = '', pic = '', ms = 2600, uiAction = '') => {
     const el = document.createElement('div');
-    el.className = `toast ${kind}${pic ? ' with-pic' : ''}`;
+    el.className = `toast ${kind}${pic ? ' with-pic' : ''}${uiAction ? ' tap' : ''}`;
     el.innerHTML = pic + `<span>${esc(text)}</span>`;
+    // Bấm được: chạy như nút data-ui (vd mở bảng Nhân viên để bồi dưỡng), bấm xong thì tắt
+    if (uiAction) {
+      el.dataset.ui = uiAction;
+      el.addEventListener('click', () => setTimeout(() => el.remove(), 0));
+    }
     // Khách quen ghé / về: góc trái dưới thẻ nhiệm vụ (bên phải đã có đồng hồ + cột nút)
     $(kind.includes('regular') ? 'toasts-left' : 'toasts').appendChild(el);
     setTimeout(() => el.remove(), ms);
@@ -397,7 +408,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
   game.bus.on('day/ended', () => sound.play('dayEnd'));
   game.bus.on('crew/fainted', (e) => {
     const m = memberOf(game.ctx, e.who);
-    toast(`😵 ${m?.name ?? 'Nhân viên'} kiệt sức xỉu rồi! Bồi dưỡng ${reviveCostOf(game.ctx)} xu ở bảng Nhân viên, hoặc đợi giờ nghỉ ra chợ ăn.`, 'bad', '', 4200);
+    toast(`😵 ${m?.name ?? 'Nhân viên'} kiệt sức xỉu rồi! Bấm vào đây để bồi dưỡng ${reviveCostOf(game.ctx)} xu, hoặc đợi giờ nghỉ ra chợ ăn.`, 'bad', '', 6000, 'openDrawer:crew');
     sound.play('sad');
   });
   game.bus.on('crew/left', (e) => {
@@ -551,6 +562,20 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     void fade?.offsetWidth;
     fade?.classList.add('on');
   };
+  // Xe đẩy lên quán: màn mờ dần → dựng lại cảnh (vỉa hè → quán có mặt bằng) → pháo hoa, kèn, chúc mừng
+  game.bus.on('line/shopOpened', (e) => {
+    ui.drawer = null;
+    const line = content.lines.get(e.line);
+    const veil = root.querySelector<HTMLElement>('#upgrade-veil') ?? root.appendChild(Object.assign(document.createElement('div'), { id: 'upgrade-veil' }));
+    veil.classList.add('on');
+    setTimeout(() => {
+      rebuildRestaurant();
+      veil.classList.remove('on');
+      toast(`🏠 Chúc mừng! Từ ${line.cart.name} giờ đã có ${line.shop.name}!`, 'good');
+      sound.play('fanfare');
+      restaurant.celebrateUpgrade(() => setTimeout(() => sound.play('firework'), 600));
+    }, 600);
+  });
   game.bus.on('restaurant/upgraded', (e) => {
     const tier = content.room.tiers[e.tier - 1];
     // Chuyển cảnh lên hạng: đóng bảng, camera lướt vào lô đất vừa dọn → màn sáng dần lên → dựng quán mới đúng góc đó
@@ -614,8 +639,40 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
 
   // ---------- Vẽ DOM ----------
   let lastDrawer: string | null = null;
+  let farmWasOpen = farmUnlocked(game.ctx);
+  /** Bản sao đứng yên đúng chỗ của một phần tử sắp mất, chạy hiệu ứng mờ + thu nhỏ rồi tự xoá. */
+  const ghostOut = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const g = el.cloneNode(true) as HTMLElement;
+    g.removeAttribute('data-key');
+    g.querySelectorAll('[data-ui],[data-cmd]').forEach((n) => { n.removeAttribute('data-ui'); n.removeAttribute('data-cmd'); });
+    g.classList.add('ghost-out');
+    Object.assign(g.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0', zIndex: '60', pointerEvents: 'none' });
+    document.body.appendChild(g);
+    setTimeout(() => g.remove(), 220);
+  };
+  // Hộp thoại (.backdrop) bị gỡ khỏi trang: cũng mờ dần thay vì mất ngay
+  new MutationObserver((list) => {
+    for (const m of list) for (const n of m.removedNodes) {
+      if (n instanceof HTMLElement && n.classList.contains('backdrop') && !n.classList.contains('ghost-out')) {
+        const g = n.cloneNode(true) as HTMLElement;
+        g.classList.add('ghost-out');
+        g.style.pointerEvents = 'none';
+        g.querySelectorAll('[data-ui],[data-cmd]').forEach((x) => { x.removeAttribute('data-ui'); x.removeAttribute('data-cmd'); });
+        document.body.appendChild(g);
+        setTimeout(() => g.remove(), 220);
+      }
+    }
+  }).observe(root, { childList: true, subtree: true });
   const renderDom = () => {
     const { state } = game;
+    // Vừa đủ cấp + hạng quán: mở khoá nông trại
+    if (!farmWasOpen && farmUnlocked(game.ctx)) {
+      farmWasOpen = true;
+      toast('🌾 Mở khoá Nông trại! Bác nông dân đã tới - bấm nút bên trái thanh dưới để sang trồng rau, nuôi gà.', 'good', '', 6000);
+      sound.play('fanfare');
+    }
     // Đóng bảng Nông trại (hoặc chuyển bảng khác) thì camera lướt về góc nhìn cả nông trại
     if (lastDrawer === 'farm' && ui.drawer !== 'farm' && (ui.area === 'farm' || ui.area === 'greenhouse')) {
       stage.unfocus();
@@ -639,7 +696,9 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     morph($('service'), ui.area === 'restaurant' && !ui.editLayout ? serviceHtml(game) : '');
 
     // Thanh chế độ sắp xếp bàn + nút chuyển khu hai bên
-    const navAreas = areas.filter((a) => a.id !== 'stall' || ui.area === 'stall');
+    // Nông trại còn khoá (cấp + hạng quán chưa đủ): bỏ nút sang Nông trại / Nhà kính
+    const farmOpen = farmUnlocked(game.ctx);
+    const navAreas = areas.filter((a) => (a.id !== 'stall' || ui.area === 'stall') && (farmOpen || (a.id !== 'farm' && a.id !== 'greenhouse')));
     const index = navAreas.findIndex((a) => a.id === ui.area);
     const prev = navAreas[index - 1];
     const next = navAreas[index + 1];
@@ -672,11 +731,16 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     // Nút chuyển khu nằm ngay trên thanh công cụ: theo chiều cao thật của thanh (màn hẹp thanh xuống 2 hàng)
     root.style.setProperty('--tools-h', `${$('tools').offsetHeight || 40}px`);
     const panel = panels.find((p) => p.id === ui.drawer);
+    // Đóng bảng: để lại "bóng" của bảng cũ mờ dần rồi mới mất (không biến mất cái bụp)
+    if (!panel && $('drawer').classList.contains('open')) ghostOut($('drawer'));
     $('drawer').classList.toggle('open', !!panel);
+    document.body.classList.toggle('drawer-open', !!panel);
+    $('drawer').classList.toggle('modal', !!panel?.modal);
+    if ($('drawer').dataset.panel !== (panel?.id ?? '')) $('drawer').dataset.panel = panel?.id ?? '';
     morph(
       $('drawer'),
       panel
-        ? `<div class="drawer-head" data-key="h-${panel.id}"><b>${panel.icon} ${esc(panel.label)}</b><button class="x-close"${uiAttr('drawer:')} aria-label="Đóng">✕</button></div>
+        ? `<div class="drawer-head" data-key="h-${panel.id}">${panel.modal ? `<b class="plank">${esc(panel.label)}</b>` : `<b>${panel.icon} ${esc(panel.label)}</b>`}<button class="x-close"${uiAttr('drawer:')} aria-label="Đóng">✕</button></div>
            <div id="panel" data-key="${panel.id}">${panel.render(game, ui)}</div>`
         : '',
     );
@@ -684,7 +748,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     const today = state.stats.today;
     morph($('bill'), billHtml(game));
     morph($('meal'), mealHtml(game, ui));
-    morph($('coach'), coachHtml(game, ui));
+    morph($('coach'), coachHtml(game, ui) || featureTipHtml(game, ui));
     morph($('buy'), ui.area === 'stall' ? buyHtml(game, ui) : '');
     stall.selected = ui.area === 'stall' ? ui.buyItem : null;
     morph(
@@ -742,7 +806,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       const name = extra ? content.tableKinds.get(extra.kind).name : content.tables.has(id) ? content.tables.get(id).name : id;
       return `<button class="mini"${cmd({ type: 'table/unstore', tableId: id })}>↩ Bày ${esc(name)}</button>`;
     }).join('');
-    return `<b data-key="edit">🪑 Đang sắp xếp quán</b><span>Kéo bàn ghế, đồ trang trí tới chỗ mới; bấm một món để xoay / cất. Bàn có khách và quầy trước bếp không dời được.</span>
+    return `<b data-key="edit">🪑 Đang sắp xếp quán</b><span>Kéo bàn ghế, đồ trang trí tới chỗ mới; bấm một món để xoay / cất. Bàn có khách và quầy trước bếp không dời được.${state.restaurant.helpers.length ? ' <b>Kéo nhân viên</b> để giao khu phục vụ.' : ''}</span>
       <div class="btns">${stored}<button class="mini"${cmd({ type: 'layout/reset' })}>↺ Bàn về mặc định</button>${done}</div>`;
   };
 
@@ -762,6 +826,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
 
   // ---------- Tương tác ----------
   const setArea = (id: string) => {
+    if ((id === 'farm' || id === 'greenhouse') && !farmUnlocked(game.ctx)) id = 'restaurant';
     if (id === ui.area) return;
     ui.area = id;
     ui.selectedSlot = null;
@@ -960,6 +1025,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     const [action, ...rest] = uiEl.dataset.ui!.split(':');
     const arg = rest.join(':');
     if (action === 'area') setArea(arg);
+    else if (action === 'openDrawer') ui.drawer = arg;
     else if (action === 'drawer') {
       ui.drawer = ui.drawer === arg || !arg ? null : arg;
       if (ui.drawer === 'farm') ui.farmFocus = null; // mở từ nút: xem cả nông trại
@@ -977,6 +1043,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       }
       if (ui.decorPreview && ui.area !== 'restaurant') setArea('restaurant');
     }
+    else if (action === 'menuTab') ui.menuTab = arg === 'learn' ? 'learn' : 'have';
     else if (action === 'itemTip') ui.itemTip = ui.itemTip === arg ? null : arg;
     else if (action === 'speed') ui.speed = Number(arg);
     else if (action === 'settings') ui.settings = arg === 'close' ? false : !ui.settings;
@@ -1073,7 +1140,14 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     }
     else if (action === 'slot') ui.selectedSlot = ui.selectedSlot === arg ? null : arg;
     else if (action === 'stall') ui.selectedStall = arg || null;
-    else if (action === 'edit') {
+    else if (action === 'tipTry') {
+      // Thẻ mẹo: đánh dấu đã xem rồi bật luôn chế độ sắp xếp để người chơi kéo thử
+      run({ type: 'tip/seen', id: arg });
+      setArea('restaurant');
+      ui.editLayout = true;
+      ui.editSelected = null;
+      ui.drawer = null;
+    } else if (action === 'edit') {
       const on = !ui.editLayout;
       setArea('restaurant');
       ui.editLayout = on;
@@ -1367,6 +1441,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
   let last = performance.now();
   let domTimer = 0;
   let saveTimer = 0;
+  let sceneAcc = 0;
   const frame = (now: number) => {
     // Giới hạn dt: tab bị ẩn thì game tạm dừng thay vì tua một mạch.
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
@@ -1381,7 +1456,13 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     stage.env.selectedSlot = ui.selectedSlot;
     stage.env.editLayout = ui.editLayout;
     stage.env.editSelected = ui.editSelected;
-    stage.render(dt, speed);
+    // Dialog lớn che gần hết màn hình: cảnh 3D phía sau chỉ vẽ ~15 khung/giây (đỡ giật khi cuộn / bấm trong dialog)
+    const covered = !!panels.find((p) => p.id === ui.drawer)?.modal || ui.settings || ui.calendar != null || friends.open || ui.questOpen;
+    sceneAcc += dt;
+    if (!covered || sceneAcc >= 1 / 15) {
+      stage.render(sceneAcc, speed);
+      sceneAcc = 0;
+    }
     sound.setRain(ui.area === 'restaurant' ? stage.env.rain * 0.4 : stage.env.rain);
 
     // Tiền: số trên HUD chạy dần tới giá trị thật, có chữ +/- nổi lên khi đổi
@@ -1507,7 +1588,9 @@ function tierUp(game: Game, n: number): void {
   Object.assign(state, { money: 9_999_999, level: Math.max(state.level, tier.level) });
   state.restaurant.lots = { cleared: Math.max(state.restaurant.lots?.cleared ?? 0, tier.id - 1) };
   while (state.restaurant.tier < tier.id && game.dispatch({ type: 'restaurant/upgrade' }).ok);
-  while (game.dispatch({ type: 'kitchen/upgrade' }).ok);
+  // Bếp giữ nguyên hạng (Bếp nhỏ) như người chơi thật; muốn nâng bếp thì thêm ?ktier=2 / 3
+  const ktier = Number(new URLSearchParams(location.search).get('ktier')) || 1;
+  while (state.restaurant.kitchenTier < ktier && game.dispatch({ type: 'kitchen/upgrade' }).ok);
   while (game.dispatch({ type: 'chef/hire' }).ok);
   while (game.dispatch({ type: 'helper/hire' }).ok);
   state.money = 500;

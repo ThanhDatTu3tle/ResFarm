@@ -167,10 +167,10 @@ export class Curbside {
     for (let k = 0; k < 3; k++) {
       const x = sideX * (halfW + 2.5 + k * 8);
       const pole = group(r, { p: [x, 0, edge] });
-      mesh(pole, G.cyl(0.1, 0.14, 7.2, 10), 0xb9b6ae, { p: [0, 3.6, 0] });
-      for (const y of [6.5, 5.9]) mesh(pole, G.box(1.5, 0.1, 0.1), 0x8a8780, { p: [0, y, 0] }); // xà ngang
-      for (const sx of [-0.6, -0.2, 0.2, 0.6]) mesh(pole, G.cyl(0.035, 0.035, 0.1, 6), 0xf0eee8, { p: [sx, 6.6, 0], cast: false }); // sứ cách điện
-      mesh(pole, G.cyl(0.2, 0.2, 0.55, 10), 0x9a9890, { p: [0.3, 5.2, 0] }); // biến áp
+      mesh(pole, G.cyl(0.1, 0.14, 7.2 + POLE_UP, 10), 0xb9b6ae, { p: [0, (7.2 + POLE_UP) / 2, 0] });
+      for (const y of [6.5 + POLE_UP, 5.9 + POLE_UP]) mesh(pole, G.box(1.5, 0.1, 0.1), 0x8a8780, { p: [0, y, 0] }); // xà ngang
+      for (const sx of [-0.6, -0.2, 0.2, 0.6]) mesh(pole, G.cyl(0.035, 0.035, 0.1, 6), 0xf0eee8, { p: [sx, 6.6 + POLE_UP, 0], cast: false }); // sứ cách điện
+      mesh(pole, G.cyl(0.2, 0.2, 0.55, 10), 0x9a9890, { p: [0.3, 5.2 + POLE_UP, 0] }); // biến áp
       mesh(pole, G.box(0.28, 0.4, 0.16), 0xe6e4de, { p: [0, 2.3, -0.16] }); // hộp điện + biển số cột
       mesh(pole, G.box(0.14, 0.7, 0.02), 0xf2f0ea, { p: [0, 1.6, 0.14], cast: false });
       for (let k = 0; k < 4; k++) mesh(pole, G.box(0.08, 0.06, 0.03), 0x3a3f52, { p: [0, 1.85 - k * 0.15, 0.155], cast: false });
@@ -185,15 +185,15 @@ export class Curbside {
         pole.add(stop);
         mesh(pole, G.box(0.45, 0.06, 0.06), 0x8a8780, { p: [sideX * -0.28, 4.0, 0.05] });
       }
-      tops[sideX < 0 ? 0 : 1].push(new THREE.Vector3(x, 6.6, edge));
+      tops[sideX < 0 ? 0 : 1].push(new THREE.Vector3(x, 6.6 + POLE_UP, edge));
     }
     // Cổng torii đỏ ở lối xe máy vào bãi
     const aisle = -halfW - MOTO_X1 - 3.9;
     const torii = kr ? makeHanokGate() : makeTorii();
     torii.position.set(aisle, 0, frontZ + 0.25);
     r.add(torii);
-    // Hàng cây đào ven đường hai bên quán (xen giữa các cột điện)
-    for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) {
+    // Hàng cây đào ven đường bên trái quán (xen giữa các cột điện); bên phải là dãy đất hoang - cây che mất tầm nhìn nên bỏ
+    for (const sx of [-1]) for (let k = 0; k < 3; k++) {
       const t = makeSakura(k * 3 + (sx > 0 ? 1 : 0));
       t.position.set(sx * (halfW + 6.5 + k * 8), 0, edge + 0.05);
       r.add(t);
@@ -227,9 +227,10 @@ export class Curbside {
     const tops: THREE.Vector3[] = [];
     for (const [i, x] of xs.entries()) {
       const pole = makeVietPole(i);
+      pole.scale.setScalar(VIET_POLE_SCALE); // cột cao ~12.5 m
       pole.position.set(x, 0, edge);
       r.add(pole);
-      tops.push(new THREE.Vector3(x, 6.3, edge));
+      tops.push(new THREE.Vector3(x, 6.3 * VIET_POLE_SCALE, edge));
     }
     tops.sort((a, b) => a.x - b.x);
     const wireMat = new THREE.LineBasicMaterial({ color: 0x1e1e1e });
@@ -240,8 +241,8 @@ export class Curbside {
       const b = tops[i + 1];
       // 9 sợi, mỗi sợi một độ cao / độ võng / lệch trước sau khác nhau
       for (let w = 0; w < 9; w++) {
-        const y0 = 5.1 + rnd() * 1.4;
-        const y1 = 5.1 + rnd() * 1.4;
+        const y0 = (5.1 + rnd() * 1.4) * VIET_POLE_SCALE;
+        const y1 = (5.1 + rnd() * 1.4) * VIET_POLE_SCALE;
         const sag = 0.25 + rnd() * 0.75;
         const dz = (rnd() - 0.5) * 0.5;
         const pts = Array.from({ length: 17 }, (_, k) => {
@@ -727,6 +728,11 @@ export function makeHanokGate(): THREE.Group {
   }
   return g;
 }
+
+/** Phóng to cột điện kiểu Việt (cả dây) cho cao hơn nhà phố. */
+const VIET_POLE_SCALE = 2.1;
+/** Cột điện phố Nhật / Hàn cao thêm (m) để dây điện vắt ngang không che quán. */
+const POLE_UP = 1.6;
 
 /** Cột điện bê tông kiểu Việt Nam (gốc ở chân cột, cao ~7 m). */
 export function makeVietPole(seed: number): THREE.Group {

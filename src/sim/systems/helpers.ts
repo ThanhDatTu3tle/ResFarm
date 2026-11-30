@@ -63,6 +63,11 @@ export const helperSystem: System = {
       ctx.state.restaurant.helpers = ctx.state.restaurant.helpers.filter((x) => x !== h);
       return ok();
     },
+    'tip/seen'(ctx, cmd) {
+      const r = ctx.state.restaurant;
+      r.seenTips = [...new Set([...(r.seenTips ?? []), cmd.id])];
+      return ok();
+    },
     'helper/setZone'(ctx, cmd) {
       const h = find(ctx, cmd.helperId);
       if (!h) return fail('Không có nhân viên này.');

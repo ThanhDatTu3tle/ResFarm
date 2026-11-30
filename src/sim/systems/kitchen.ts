@@ -89,6 +89,7 @@ function chef(ctx: SimContext, id: string) {
 
 export const kitchenCommands = {
   'kitchen/upgrade'(ctx: SimContext) {
+    if (ctx.state.stage === 'cart') return fail('Đang bán xe đẩy - lên quán trước đã.');
     const r = ctx.state.restaurant;
     const next = ctx.content.balance.kitchen.tiers[r.kitchenTier];
     if (!next) return fail('Bếp đã ở hạng cao nhất.');

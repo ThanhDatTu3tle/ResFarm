@@ -80,8 +80,8 @@ export function calendarHtml(game: Game, ui: UiState): string {
   const next = upcoming(game).slice(0, 6);
 
   return `<div class="backdrop" data-key="calendar"${uiAttr('calendar:close')}>
-    <div class="dialog calendar" role="dialog" aria-label="Lịch"${uiAttr('noop')}>
-      <div class="dialog-head"><h2>📅 Lịch · Năm ${c.year}</h2><button class="x-close"${uiAttr('calendar:close')} aria-label="Đóng">✕</button></div>
+    <div class="dlg-frame calendar-frame"${uiAttr('noop')}><div class="dialog-head"><h2 class="plank">Lịch · Năm ${c.year}</h2></div><button class="x-close dlg-x"${uiAttr('calendar:close')} aria-label="Đóng">✕</button>
+    <div class="dialog calendar" role="dialog" aria-label="Lịch">
       <p class="cal-today">Hôm nay: <b>${weekdays[today.weekday].name}, ngày ${today.dayOfSeason} mùa ${esc(seasons[today.season].name)}, năm ${today.year}</b></p>
       <div class="cal-strip">${strip}</div>
       <div class="cal-nav">
@@ -93,6 +93,6 @@ export function calendarHtml(game: Game, ui: UiState): string {
       <p class="muted cal-note">${esc(SEASON_NOTE[season.id] ?? '')}</p>
       <h3>Sắp tới</h3>
       <ul class="cal-next">${next.length ? next.map((u) => `<li title="${esc(u.note ?? '')}"><span class="cal-ico">${u.icon}</span><span><b>${esc(u.text)}</b>${u.note ? `<small>${esc(u.note)}</small>` : ''}</span><em>${when(u.inDays)}</em></li>`).join('') : '<li class="muted">Chưa có gì đặc biệt.</li>'}</ul>
-    </div>
+    </div></div>
   </div>`;
 }

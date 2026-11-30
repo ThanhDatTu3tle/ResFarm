@@ -7,7 +7,7 @@ import type { RecipeDef } from '../data';
 import { calendarOf } from '../sim/calendar';
 import { readyOrders } from '../sim/systems/service';
 import type { Game } from '../sim/game';
-import { xpForLevel } from '../sim/helpers';
+import { farmUnlocked, xpForLevel } from '../sim/helpers';
 import { cmd, esc, ui as uiAttr } from './dom';
 import { currentQuest } from '../sim/systems/quests';
 import { questChapters } from '../data/quests';
@@ -186,7 +186,9 @@ function trophyButton(game: Game, ui: UiState): string {
 }
 
 function sideButtons(game: Game, ui: UiState): string {
-  return SIDE_PANELS.map((id) => panels.find((p) => p.id === id)!)
+  // Nông trại còn khoá: ẩn nút Nông trại + Người làm vườn
+  return SIDE_PANELS.filter((id) => farmUnlocked(game.ctx) || (id !== 'farm' && id !== 'farmhands'))
+    .map((id) => panels.find((p) => p.id === id)!)
     .map((p) => {
       const badge = p.badge?.(game) ?? 0;
       return `<button class="round${ui.drawer === p.id ? ' on' : ''}" data-key="side-${p.id}"${uiAttr(`drawer:${p.id}`)} title="${esc(p.label)}" aria-label="${esc(p.label)}">${p.icon}${badge ? `<span class="badge">${badge}</span>` : ''}</button>`;
@@ -316,8 +318,8 @@ export function settingsHtml(ui: UiState, prefs: { music: boolean; sfx: boolean 
       <span>${icon} ${label}</span><i class="switch"><i></i></i>
     </button>`;
   return `<div class="backdrop" data-key="settings"${uiAttr('settings:close')}>
-    <div class="dialog settings" role="dialog" aria-label="Cài đặt"${uiAttr('noop')}>
-      <div class="dialog-head"><h2>⚙️ Cài đặt</h2><button class="x-close"${uiAttr('settings:close')} aria-label="Đóng">✕</button></div>
+    <div class="dlg-frame settings-frame"${uiAttr('noop')}><div class="dialog-head"><h2 class="plank">Cài đặt</h2></div><button class="x-close dlg-x"${uiAttr('settings:close')} aria-label="Đóng">✕</button>
+    <div class="dialog settings" role="dialog" aria-label="Cài đặt">
       <p class="muted">Game tạm dừng trong lúc mở bảng này.</p>
 
       <section>
@@ -325,22 +327,21 @@ export function settingsHtml(ui: UiState, prefs: { music: boolean; sfx: boolean 
         <div class="segmented">${SPEEDS.map((s) => `<button class="${ui.speed === s ? 'on' : ''}"${uiAttr(`speed:${s}`)}>${s === 0 ? '⏸ Dừng' : `▶ x${s}`}</button>`).join('')}</div>
       </section>
 
-      <section>
-        <button class="wide"${uiAttr('guide:0')}>📘 Hướng dẫn chơi</button>
+      <section class="settings-row3">
+        <button${uiAttr('guide:0')}>📘 Hướng dẫn chơi</button>
+        <button${uiAttr('home')}>🏠 Màn hình chính</button>
+        <button class="primary"${uiAttr('settings:close')}>Tiếp tục chơi</button>
       </section>
 
       <section>
         <h3>Âm thanh</h3>
-        ${toggle('music', prefs.music, '🎵', 'Nhạc nền')}
-        ${toggle('sfx', prefs.sfx, '🔊', 'Hiệu ứng âm thanh')}
+        <div class="settings-row">${toggle('music', prefs.music, '🎵', 'Nhạc nền')}${toggle('sfx', prefs.sfx, '🔊', 'Hiệu ứng âm thanh')}</div>
       </section>
 
 
       <section>
         <h3>Màn hình</h3>
-        ${toggle('crayon', crayonEnabled(), '🖍️', 'Nét vẽ tay (màu sáp)')}
-        ${cuisine === 'kr' ? toggle('hoods', hoodsEnabled(), '🔥', 'Ống hút khói trên bàn nướng') : ''}
-        <button class="wide"${uiAttr('fullscreen')}>⛶ Bật/tắt toàn màn hình</button>
+        <div class="settings-row">${toggle('crayon', crayonEnabled(), '🖍️', 'Nét vẽ tay (màu sáp)')}${cuisine === 'kr' ? toggle('hoods', hoodsEnabled(), '🔥', 'Ống hút khói trên bàn nướng') : ''}<button${uiAttr('fullscreen')}>⛶ Toàn màn hình</button></div>
       </section>
 
       <section>
@@ -348,11 +349,7 @@ export function settingsHtml(ui: UiState, prefs: { music: boolean; sfx: boolean 
         <ul class="guide">${GUIDE.map(([icon, text]) => `<li><span>${icon}</span><p>${esc(text)}</p></li>`).join('')}</ul>
       </section>
 
-      <div class="dialog-foot">
-        <button${uiAttr('home')}>🏠 Màn hình chính</button>
-        <button class="primary"${uiAttr('settings:close')}>Tiếp tục chơi</button>
-      </div>
-    </div>
+    </div></div>
   </div>`;
 }
 
@@ -381,12 +378,12 @@ export function questHtml(game: Game, ui: UiState): string {
     })
     .join('');
   return `<div class="backdrop" data-key="questdlg"${uiAttr('quest:close')}>
-    <div class="dialog quest-dialog" role="dialog" aria-label="Nhiệm vụ"${uiAttr('noop')}>
-      <div class="dialog-head"><h2>🎯 Nhiệm vụ</h2><button class="x-close"${uiAttr('quest:close')} aria-label="Đóng">✕</button></div>
+    <div class="dlg-frame quest-dialog-frame"${uiAttr('noop')}><div class="dialog-head"><h2 class="plank">Nhiệm vụ</h2></div><button class="x-close dlg-x"${uiAttr('quest:close')} aria-label="Đóng">✕</button>
+    <div class="dialog quest-dialog" role="dialog" aria-label="Nhiệm vụ">
       ${current}
       <h3>Cả chuỗi nhiệm vụ</h3>
       <ul class="quest-list">${list}</ul>
-    </div>
+    </div></div>
   </div>`;
 }
 

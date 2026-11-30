@@ -187,8 +187,8 @@ export class Stage {
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     Object.assign(this.sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 60 });
-    this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.03;
+    this.sun.shadow.bias = -0.0008;
+    this.sun.shadow.normalBias = 0.07; // đủ lớn để tường cao + nắng xiên không bị sọc gợn (shadow acne)
     this.scene.add(this.hemi, this.sun, this.sun.target);
 
     // Mây
