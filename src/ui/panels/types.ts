@@ -49,8 +49,14 @@ export interface UiState {
    * để phối màu; chưa mua, chỉ tô lại màu; đóng bảng là thôi.
    */
   decorPreview?: Partial<Record<string, string>> | null;
+  /** Đang ở màn xem trước nội thất toàn quán (ẩn HUD + bảng Siêu thị, chỉ còn cảnh 3D và thanh xem trước). */
+  decorView?: boolean;
   /** Tab đang xem ở dialog Thực đơn: món đang có / món chưa học. */
   menuTab?: 'have' | 'learn';
+  /** Tab đang mở ở dialog Siêu thị (đồ trang trí, thú cưng, bàn, sàn / tường / bàn ghế, thiết bị, nâng hạng). */
+  shopTab?: string;
+  /** Tab đang mở ở dialog Kho (một nhóm nguyên liệu, hoặc 'gifts' = quà / đồ trang trí cất kho). */
+  invTab?: string;
 }
 
 /**

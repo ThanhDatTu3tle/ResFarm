@@ -62,7 +62,7 @@ export function modelIconLazy(key: string, make: () => THREE.Object3D | null, fi
   const hit = cache.get(k);
   if (hit != null) return hit;
   if (!pending.has(k)) {
-    pending.set(k, () => snap(k.slice(0), make, new THREE.Vector3(0.6, 0.7, 1), fit, true));
+    pending.set(k, () => snap(k, make, new THREE.Vector3(0.6, 0.7, 1), fit));
     pump();
   }
   return '';
@@ -83,7 +83,19 @@ function pump(): void {
 }
 
 /** Chụp model một lần rồi cache (dir = hướng nhìn từ tâm model ra máy ảnh). */
-function snap(key: string, make: () => THREE.Object3D | null, dirIn: THREE.Vector3, fit = 1.02, _raw = false): string {
+const retries = new Map<string, number>();
+/** Canvas WebGL không có điểm ảnh nào (trong suốt hết). */
+function blank(src: HTMLCanvasElement): boolean {
+  const c = document.createElement('canvas');
+  c.width = c.height = 16;
+  const g = c.getContext('2d')!;
+  g.drawImage(src, 0, 0, 16, 16);
+  const d = g.getImageData(0, 0, 16, 16).data;
+  for (let i = 3; i < d.length; i += 4) if (d[i] > 8) return false;
+  return true;
+}
+
+function snap(key: string, make: () => THREE.Object3D | null, dirIn: THREE.Vector3, fit = 1.02): string {
   const hit = cache.get(key);
   if (hit != null) return hit;
   let url = '';
@@ -100,12 +112,23 @@ function snap(key: string, make: () => THREE.Object3D | null, dirIn: THREE.Vecto
       const dir = dirIn.clone().normalize();
       camera.position.copy(c).addScaledVector(dir, d);
       camera.lookAt(c);
+      const gl = renderer.getContext();
+      if (gl.isContextLost()) throw new Error('lost');
       renderer.render(scene, camera);
+      // Ảnh trắng trơn (WebGL bị mất / chưa vẽ kịp - hay gặp trên điện thoại): không giữ, lần sau chụp lại
+      if (blank(renderer.domElement)) throw new Error('blank');
       url = outlined(renderer.domElement);
       scene.remove(m);
     }
-  } catch {
+  } catch (e) {
     url = '';
+    if (scene) for (const o of [...scene.children]) if (!(o instanceof THREE.Light)) scene.remove(o);
+    if (e instanceof Error && (e.message === 'lost' || e.message === 'blank')) {
+      const n = (retries.get(key) ?? 0) + 1;
+      retries.set(key, n);
+      if (e.message === 'lost') { renderer?.dispose(); renderer = null; scene = null; }
+      if (n < 4) return ''; // chưa cache: lần vẽ bảng sau thử lại
+    }
   }
   cache.set(key, url);
   return url;

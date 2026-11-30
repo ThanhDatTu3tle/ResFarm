@@ -84,7 +84,6 @@ export const contractsPanel: Panel = {
   },
   render(game: Game, ui) {
     const { state, content, ctx } = game;
-    const due = content.balance.contracts.due;
     const blocked = shipperBlocked(ctx);
     const s = state.restaurant.shipper;
     const shipperLine = s.trip
@@ -122,7 +121,7 @@ export const contractsPanel: Panel = {
         </div>`;
       })
       .join('');
-    return `${takeoutHtml(game)}<h3 class="section">📦 Đơn hàng nguyên liệu</h3><div class="card shipper-line">${shipperLine}</div><p class="muted">Khách ngoài đặt hàng mỗi sáng. Gom đủ hàng trong kho (tự trồng, nuôi hoặc mua ở chợ) rồi bấm giao trước ${clockText(due)}: anh shipper chở đi (15–40 phút), giao xong nhận thưởng cao hơn giá chợ. Mỗi lần chỉ giao được một đơn. Quá giờ thì đơn hết hạn, không bị phạt.</p>
+    return `${takeoutHtml(game)}<h3 class="section">📦 Đơn hàng nguyên liệu</h3><div class="card shipper-line">${shipperLine}</div>
       ${list || '<p class="muted">Hôm nay chưa có đơn nào - sáng mai ghé lại nhé.</p>'}`;
   },
 };
