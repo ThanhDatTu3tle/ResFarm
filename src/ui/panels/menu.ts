@@ -1,10 +1,10 @@
-import { itemIcon } from '../three/itemicons';
+import { dishIconUrl, itemIcon } from '../three/itemicons';
 import { recipesFor, type RecipeDef } from '../../data';
 import type { Game } from '../../sim/game';
 import { craftableCount, stockOf } from '../../sim/helpers';
 import { cmd, esc, ui as uiAttr } from '../dom';
 import { itemTipHtml } from '../sources';
-import { coins, duration, qty } from '../format';
+import { coins, qty } from '../format';
 import type { Panel, UiState } from './types';
 import { isSeasonalDish, seasonalPrice, seasonNames } from '../../sim/calendar';
 
@@ -21,7 +21,7 @@ function ingredients(game: Game, recipe: RecipeDef, ui: UiState): string {
     })
     .join('');
   const tipItem = ui.itemTip?.startsWith(prefix) ? ui.itemTip.slice(prefix.length) : null;
-  return `<div class="chips">${chips}</div>${tipItem && game.content.items.has(tipItem) ? itemTipHtml(game, tipItem) : ''}`;
+  return `<div class="dc-ings"><div class="chips">${chips}</div>${tipItem && game.content.items.has(tipItem) ? itemTipHtml(game, tipItem) : ''}</div>`;
 }
 
 export const menuPanel: Panel = {
@@ -33,44 +33,62 @@ export const menuPanel: Panel = {
     const { state, content, ctx } = game;
     return state.menu.active.filter((id) => craftableCount(ctx, content.recipes.get(id).ingredients) < content.balance.lowStockPortions).length;
   },
+  modal: true,
   render(game, ui) {
     const { state, content, ctx } = game;
     const recipes = recipesFor(content, state.cuisine);
+    // Món đang bán sắp hết nguyên liệu lên đầu (ít phần nhất trước), khỏi phải lướt tìm; còn lại giữ thứ tự cũ
+    const lowRank = (r: RecipeDef) => {
+      const n = state.menu.active.includes(r.id) ? craftableCount(ctx, r.ingredients) : Infinity;
+      return n < content.balance.lowStockPortions ? n : Infinity;
+    };
+    const have = recipes.filter((r) => state.menu.unlocked.includes(r.id)).sort((a, b) => (lowRank(a) === lowRank(b) ? 0 : lowRank(a) < lowRank(b) ? -1 : 1));
+    // Món chưa học: học được ngay lên trước, rồi theo cấp
+    const learn = recipes.filter((r) => !state.menu.unlocked.includes(r.id)).sort((a, b) => a.unlock.level - b.unlock.level);
+    const tab = ui.menuTab === 'learn' && learn.length ? 'learn' : 'have';
 
-    const unlocked = recipes
-      .filter((r) => state.menu.unlocked.includes(r.id))
-      .map((r) => {
-        const active = state.menu.active.includes(r.id);
-        const can = craftableCount(ctx, r.ingredients);
-        const low = active && can < content.balance.lowStockPortions;
-        return `<div class="card ${active ? '' : 'off'}${low ? ' low-stock' : ''}" data-key="${r.id}">${low ? `<div class="low-note">⚠️ ${can ? 'Sắp hết nguyên liệu' : 'Hết nguyên liệu'} - thiếu: ${missingText(game, r)}</div>` : ''}
-          <div class="row"><span class="big">${r.icon}</span>
-            <div class="grow"><b>${esc(r.name)}</b>
-              ${seasonBadge(game, r)}<div class="muted">${priceText(game, r)} · nấu ${duration(r.cookTime)} · còn nấu được <b class="${can ? '' : 'bad-text'}">${qty(can)}</b> phần</div></div>
-            <button class="${active ? 'on' : ''}"${cmd({ type: 'menu/setActive', recipeId: r.id, active: !active })}>${active ? 'Đang bán' : 'Tạm ngưng'}</button>
-          </div>
-          ${ingredients(game, r, ui)}</div>`;
-      })
-      .join('');
-
-    const locked = recipes
-      .filter((r) => !state.menu.unlocked.includes(r.id))
-      .map((r) => {
-        const levelOk = state.level >= r.unlock.level;
-        const canBuy = levelOk && state.money >= r.unlock.cost;
-        return `<div class="card locked" data-key="${r.id}">
-          <div class="row"><span class="big">${r.icon}</span>
-            <div class="grow"><b>${esc(r.name)}</b>
-              ${seasonBadge(game, r)}<div class="muted">Bán ${priceText(game, r)} · nấu ${duration(r.cookTime)}</div></div>
-            <button${cmd({ type: 'menu/unlock', recipeId: r.id })}${canBuy ? '' : ' disabled'}>${levelOk ? `Học món · ${coins(r.unlock.cost)}` : `🔒 Cấp ${r.unlock.level}`}</button>
-          </div>
-          ${ingredients(game, r, ui)}</div>`;
-      })
-      .join('');
-
-    return `<h3>Món đang có</h3>${unlocked}${locked ? `<h3>Món chưa học</h3>${locked}` : ''}`;
+    const haveCard = (r: RecipeDef) => {
+      const active = state.menu.active.includes(r.id);
+      const can = craftableCount(ctx, r.ingredients);
+      const low = active && can < content.balance.lowStockPortions;
+      return `<div class="dish-card ${active ? '' : 'off'}${low ? ' low-stock' : ''}${ui.itemTip?.startsWith(`m-${r.id}:`) ? ' tip-open' : ''}" data-key="${r.id}">
+        ${dishTop(game, r, active ? '' : 'Tạm ngưng', `<span class="${can ? '' : 'bad-text'}" title="Còn nấu được">🍽 <b>${qty(can)}</b> phần</span>`)}
+        ${low ? `<div class="low-note">⚠️ Thiếu: ${missingText(game, r)}</div>` : ''}
+        ${ingredients(game, r, ui)}
+        <button class="dc-btn ${active ? 'on' : ''}"${cmd({ type: 'menu/setActive', recipeId: r.id, active: !active })}>${active ? 'Đang bán' : 'Bán lại'}</button>
+      </div>`;
+    };
+    const learnCard = (r: RecipeDef) => {
+      const levelOk = state.level >= r.unlock.level;
+      const canBuy = levelOk && state.money >= r.unlock.cost;
+      return `<div class="dish-card locked${levelOk ? '' : ' far'}${ui.itemTip?.startsWith(`m-${r.id}:`) ? ' tip-open' : ''}" data-key="${r.id}">
+        ${dishTop(game, r, levelOk ? '' : `🔒 Cấp ${r.unlock.level}`, '')}
+        ${ingredients(game, r, ui)}
+        <button class="dc-btn"${cmd({ type: 'menu/unlock', recipeId: r.id })}${canBuy ? '' : ' disabled'}>${levelOk ? `Học món · ${coins(r.unlock.cost)}` : `🔒 Cấp ${r.unlock.level}`}</button>
+      </div>`;
+    };
+    const ready = learn.filter((r) => state.level >= r.unlock.level).length;
+    const tabs = `<div class="menu-tabs">
+      <button class="${tab === 'have' ? 'on' : ''}"${uiAttr('menuTab:have')}>Món đang có<span class="tab-count">${have.length}</span></button>
+      <button class="${tab === 'learn' ? 'on' : ''}"${uiAttr('menuTab:learn')}${learn.length ? '' : ' disabled'}>Món chưa học<span class="tab-count" title="${ready} món đủ cấp để học">${learn.length}</span></button>
+    </div>`;
+    const list = tab === 'have' ? have.map(haveCard) : learn.map(learnCard);
+    // Lưới 4 thẻ mỗi hàng (đọc từ trái sang phải), nhiều món thì cuộn dọc
+    return tabs + `<div class="dish-row" data-key="row-${tab}"><div class="dish-page">${list.join('') || '<p class="muted">Chưa có món nào.</p>'}</div></div>`;
   },
 };
+
+/**
+ * Đầu thẻ món: ảnh món to (chụp từ model 3D trong quán, chưa có model thì emoji) bên trái, cột phải là giá bán (nhãn
+ * như mác giá), thời gian nấu, thông tin thêm; dưới là tên món + nhãn mùa.
+ */
+function dishTop(game: Game, r: RecipeDef, stamp: string, extra: string): string {
+  const url = dishIconUrl(r.id);
+  const pic = url ? `<img src="${url}" alt="">` : `<span class="dc-emoji">${r.icon}</span>`;
+  return `<div class="dc-top"><div class="dc-pic">${pic}${stamp ? `<span class="dc-stamp">${stamp}</span>` : ''}</div>
+      <div class="dc-side"><div class="dc-price">${priceText(game, r)}</div>${extra ? `<div class="dc-extra">${extra}</div>` : ''}${seasonBadge(game, r)}</div></div>
+    <div class="dc-name dc-tape">${esc(r.name)}</div>`;
+}
 
 /** Nhãn món hợp mùa: đúng mùa thì nổi bật (bán đắt hơn), khác mùa thì ghi mùa của món. */
 function seasonBadge(game: Game, r: RecipeDef): string {

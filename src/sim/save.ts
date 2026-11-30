@@ -1,5 +1,5 @@
 import { farmTools } from '../data/farmhands';
-import { decorFor, defaultDecor, roomFor, type Content } from '../data';
+import { DEFAULT_LINE, decorFor, defaultDecor, roomFor, type Content, type CuisineId } from '../data';
 import { EventBus } from '../core/events';
 import { canPlaceTable } from './layout';
 import { resolveOverlaps } from './systems/home';
@@ -121,6 +121,8 @@ const migrations: Record<number, (old: any) => any> = {
   26: (s) => ({ ...s, crew: { ...(s.crew as object), revives: 0, dinnerAte: null, hungry: [] }, version: 27 }),
   // Giai đoạn 18: đơn giao tận nơi + shipper thuê thêm
   27: (s) => ({ ...s, takeout: { orders: [], nextCall: 0 }, restaurant: { ...(s.restaurant as object), couriers: [] }, version: 28 }),
+  // Giai đoạn 0 (lộ trình xe đẩy → quán): quốc gia + dòng quán + giai đoạn; ván cũ đã có quán nên ở sẵn giai đoạn quán
+  28: (s) => ({ ...s, line: DEFAULT_LINE[s.cuisine as CuisineId] ?? 'vn_pho', stage: 'shop', version: 29 }),
 };
 
 export function serialize(state: GameState): string {
@@ -170,6 +172,9 @@ export function deserialize(raw: string | null, content: Content): GameState | n
 function reconcile(state: GameState, content: Content): GameState {
   for (const id of Object.keys(state.inventory)) if (!content.items.has(id)) delete state.inventory[id];
   if (!content.cuisines.has(state.cuisine)) state.cuisine = 'vn';
+  // Dòng quán phải có thật và khớp phong cách quán đang chơi; giai đoạn xe đẩy chưa làm nên luôn là quán
+  if (!content.lines.has(state.line) || content.lines.get(state.line).shop.cuisine !== state.cuisine) state.line = DEFAULT_LINE[state.cuisine];
+  if (state.stage !== 'shop' && !(state.stage === 'cart' && content.lines.get(state.line).cart.ready)) state.stage = 'shop';
   state.owner = cleanOwner(state.owner);
   state.menu.unlocked = state.menu.unlocked.filter((id) => content.recipes.has(id) && content.recipes.get(id).cuisine === state.cuisine);
   state.menu.active = state.menu.active.filter((id) => state.menu.unlocked.includes(id));

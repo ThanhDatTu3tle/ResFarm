@@ -75,6 +75,7 @@ function takeoutHtml(game: Game): string {
 
 export const contractsPanel: Panel = {
   id: 'contracts',
+  modal: true,
   label: 'Đơn hàng',
   icon: '📋',
   // Số đơn còn mở trong ngày (để người chơi biết có đơn đang chờ)

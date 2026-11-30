@@ -21,6 +21,9 @@ import { nextWaypoint as walkWaypoint } from '../src/sim/pathing';
 import { ownerName, type FarmSlot, type Party } from '../src/sim/state';
 
 const content = createContent();
+/** Mốc mở nông trại thật (cấp 20 + hạng 3); các test cũ chạy với nông trại mở sẵn, test riêng kiểm tra lúc khoá. */
+const FARM_UNLOCK = { ...content.balance.farmUnlock };
+(content.balance as { farmUnlock: { level: number; tier: number } }).farmUnlock = { level: 1, tier: 1 };
 const newGame = (seed = 42, cuisine?: CuisineId) => new Game(content, { seed, cuisine });
 
 /** Người chơi chăm chỉ: mỗi phút game bấm hết những việc phục vụ đang cần. */
@@ -877,6 +880,52 @@ describe('ao nhiều loại', () => {
     expect(game.dispatch({ type: 'farm/upgradeSlot', slotId: 'pond-0' }).ok).toBe(false); // đã tối đa
   });
 
+  it('quốc gia + dòng quán: ván mới có dòng quán theo phong cách quán; save cũ (v28) tự gán dòng quán, ở giai đoạn quán', async () => {
+    const { countryOf, lineOf } = await import('../src/sim/helpers');
+    const expectCountry = { vn: 'vn', oc: 'vn', jp: 'jp', kr: 'kr' } as const;
+    for (const c of ['vn', 'oc', 'jp', 'kr'] as const) {
+      const game = newGame(42, c);
+      expect(game.state.stage).toBe('shop');
+      expect(lineOf(game.ctx).shop.cuisine).toBe(c);
+      expect(countryOf(game.ctx)).toBe(expectCountry[c]);
+      const old = JSON.parse(serialize(game.state));
+      old.version = 28;
+      delete old.line;
+      delete old.stage;
+      const loaded = deserialize(JSON.stringify(old), content)!;
+      expect(loaded.line).toBe(game.state.line);
+      expect(loaded.stage).toBe('shop');
+    }
+  });
+
+  it('giai đoạn xe đẩy (hủ tiếu gõ): mặt bằng vỉa hè, chỉ bán món của xe, chưa nâng hạng được; đủ cấp + tiền thì lên quán', () => {
+    const game = new Game(content, { seed: 7, cuisine: 'vn', line: 'vn_pho', cart: true });
+    const { state, ctx } = game;
+    expect(state.stage).toBe('cart');
+    expect(state.menu.unlocked).toEqual(['hu_tieu_go']);
+    expect(roomOf(ctx).pass).toEqual(roomOf(new Game(content, { seed: 7, cuisine: 'oc' }).ctx).pass); // vỉa hè như quán ốc
+    expect(game.dispatch({ type: 'menu/unlock', recipeId: 'pho' }).ok).toBe(false);
+    Object.assign(state, { money: 1e5, level: 20 });
+    expect(game.dispatch({ type: 'restaurant/upgrade' }).ok).toBe(false);
+    expect(game.dispatch({ type: 'kitchen/upgrade' }).ok).toBe(false);
+    expect(game.dispatch({ type: 'menu/unlock', recipeId: 'hu_tieu' }).ok).toBe(true);
+    // Chạy một ngày ở xe đẩy: khách vẫn tới ăn
+    runDay(game);
+    expect(state.stats.total.guestsServed).toBeGreaterThan(0);
+    state.level = 3;
+    state.restaurant.parties = [];
+    expect(game.dispatch({ type: 'line/openShop' }).ok).toBe(false); // chưa đủ cấp
+    state.level = 4;
+    const money = state.money;
+    expect(game.dispatch({ type: 'line/openShop' }).ok).toBe(true);
+    expect(state.stage).toBe('shop');
+    expect(state.money).toBe(money - 800);
+    expect(state.menu.unlocked).toEqual(expect.arrayContaining(['hu_tieu_go', 'hu_tieu', 'egg_rice', 'stir_cabbage']));
+    expect(roomOf(ctx).plan).toBe('front'); // mặt bằng Quán Việt
+    const back = deserialize(serialize(state), content)!;
+    expect(back.stage).toBe('shop');
+  });
+
   it('save cũ (v25): ao bậc 2 được bù thành 5 ô nuôi cùng bậc', () => {
     const game = quietGame();
     const old = JSON.parse(serialize(game.state));
@@ -1256,6 +1305,21 @@ describe('nhân viên phục vụ thuê thêm', () => {
     expect(joined).toBe(0);
   });
 
+  it('nhân viên chưa có khu: rảnh thì tản ra đứng mỗi người một chỗ, không túm tụm', () => {
+    const game = quietGame();
+    Object.assign(game.state, { money: 1e6, level: 20 });
+    game.state.restaurant.lots = { cleared: 4 };
+    while (game.dispatch({ type: 'restaurant/upgrade' }).ok);
+    while (game.dispatch({ type: 'helper/hire' }).ok);
+    const hs = game.state.restaurant.helpers;
+    expect(hs.length).toBeGreaterThanOrEqual(3);
+    for (let i = 0; i < 60; i++) game.tick(0.5);
+    for (let i = 0; i < hs.length; i++)
+      for (let j = i + 1; j < hs.length; j++) expect(Math.hypot(hs[i].x - hs[j].x, hs[i].y - hs[j].y)).toBeGreaterThan(40);
+    expect(game.dispatch({ type: 'tip/seen', id: 'zones' }).ok).toBe(true);
+    expect(game.state.restaurant.seenTips).toEqual(['zones']);
+  });
+
   it('khu phục vụ: chỉ lo bàn trong vòng 2,5 m; khu quá 6 bàn thì không nhận', () => {
     const game = quietGame();
     Object.assign(game.state, { money: 1e6, level: 20 });
@@ -1389,7 +1453,7 @@ describe('nhân viên phục vụ thuê thêm', () => {
     expect(Math.max(...sickDays)).toBe(1);
     expect(sickDays.some((n) => n === 1)).toBe(true);
     expect(sickDays.some((n) => n === 0)).toBe(true);
-  });
+  }, 30000); // mô phỏng 30 ngày - máy chậm dễ quá 5 s
 
   it('giai đoạn 15: công an khu vực (chỉ quán ốc) - bồi dưỡng theo hạng quán hoặc mất một bàn đôi; save v22 lên v23', async () => {
     const { bribeOf, policePending, seizableTable } = await import('../src/sim/systems/events');
@@ -2908,5 +2972,31 @@ describe('giờ nghỉ và đóng cửa', () => {
     p.walking = 0;
     game.tick(1);
     expect(game.state.restaurant.parties.find((x) => x.id === p.id)).toBeUndefined();
+  });
+});
+
+describe('nông trại khoá tới cấp 20 + quán hạng 3', () => {
+  it('chưa mở: bác nông dân không làm, không trong đội, nhiệm vụ nông trại bị bỏ qua; đủ mốc thì mở', async () => {
+    const { farmUnlocked } = await import('../src/sim/helpers');
+    const { crewMembers } = await import('../src/sim/systems/crew');
+    const b = content.balance as { farmUnlock: { level: number; tier: number } };
+    const saved = b.farmUnlock;
+    b.farmUnlock = FARM_UNLOCK;
+    try {
+      const game = new Game(content, { seed: 3 });
+      expect(farmUnlocked(game.ctx)).toBe(false);
+      expect(crewMembers(game.ctx).some((m) => m.who === 'farmer')).toBe(false);
+      // Nhiệm vụ đang làm là loại nông trại thì tự sang nhiệm vụ kế
+      const farmIdx = content.quests.findIndex((q) => q.goal.kind === 'harvest');
+      game.state.quests.index = farmIdx;
+      game.tick(0.5);
+      expect(content.quests[game.state.quests.index]?.goal.kind).not.toBe('harvest');
+      Object.assign(game.state, { level: FARM_UNLOCK.level });
+      game.state.restaurant.tier = FARM_UNLOCK.tier;
+      expect(farmUnlocked(game.ctx)).toBe(true);
+      expect(crewMembers(game.ctx).some((m) => m.who === 'farmer')).toBe(true);
+    } finally {
+      b.farmUnlock = saved;
+    }
   });
 });

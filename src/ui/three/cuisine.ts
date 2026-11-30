@@ -51,6 +51,9 @@ function glowMat(color: number, base = 0.25): THREE.MeshToonMaterial {
 }
 
 /** Đèn lồng giấy Nhật (chōchin): thân đỏ, hai vành đen. */
+/** Tường quán cao thêm 0.7 m: đèn treo, quạt trần treo cao lên theo. */
+const HANG_UP = 0.7;
+
 function chochin(parent: THREE.Object3D, x: number, y: number, z: number, s = 1, color = 0xd9433a): THREE.Group {
   const g = group(parent, { p: [x, y, z], s });
   mesh(g, G.sphere(0.22, 14, 10), glowMat(color), { s: [1, 1.35, 1], cast: false });
@@ -290,7 +293,7 @@ export function decorateInterior(cuisine: CuisineId, r: THREE.Object3D, d: Inter
   } else if (cuisine === 'jp') {
     // Rèm noren trước gian bếp, mèo thần tài, thẻ gỗ ghi món trên tường, bonsai ở góc (không treo đèn lồng đỏ giữa quán)
     noren(r, (d.kitchenX1 + d.halfW) / 2, 3.55, d.kitchenZ + 0.1, d.halfW - d.kitchenX1 - 0.3, 4);
-    for (const x of [-d.halfW + 0.6, d.halfW - 0.6]) swingers.push(chochin(r, x, 3.75, d.kitchenZ + 0.4, 0.9, x < 0 ? 0xd9433a : 0xf3efe0));
+    for (const x of [-d.halfW + 0.6, d.halfW - 0.6]) swingers.push(chochin(r, x, 3.75 + HANG_UP, d.kitchenZ + 0.4, 0.9, x < 0 ? 0xd9433a : 0xf3efe0));
     wavers.push(manekiNeko(r, kc - 1.55, 1.02, d.backZ + 0.55, 1.3)); // đầu dãy bếp, cạnh chảo
     for (let i = 0; i < 7; i++) {
       const x = kc - 1.26 + i * 0.42;
@@ -304,7 +307,7 @@ export function decorateInterior(cuisine: CuisineId, r: THREE.Object3D, d: Inter
     // Dãy đèn lồng cheongsachorong (xanh - đỏ) treo giữa khu bàn, số đèn theo bề ngang quán; tối hắt sáng ấm xuống sàn
     const nKr = Math.max(3, Math.round((d.halfW * 2 - 1.8) / 2.2));
     const zKr = (d.kitchenZ + d.frontZ) / 2 - 0.3;
-    for (let i = 0; i < nKr; i++) swingers.push(cheongsaLantern(r, -d.halfW + 1.4 + i * ((d.halfW * 2 - 2.8) / (nKr - 1)), 4.6, zKr));
+    for (let i = 0; i < nKr; i++) swingers.push(cheongsaLantern(r, -d.halfW + 1.4 + i * ((d.halfW * 2 - 2.8) / (nKr - 1)), 4.6 + HANG_UP, zKr));
     // Biển neon trên tường sau, ống hút khói (dựng theo bàn ở tableExtras), poster, thùng soju, đèn kim loại
     const neon = glowMat(0xff5fa2, 0.9);
     const frame = group(r, { p: [kc - 0.4, 3.05, back + 0.06] });
@@ -326,8 +329,8 @@ export function decorateInterior(cuisine: CuisineId, r: THREE.Object3D, d: Inter
     // Chỉ giữ dãy đèn trước gian bếp + 2 quạt trần (đã bỏ 3 đèn lồng to treo giữa quán)
     // Dãy đèn chụp nón vải treo trước gian bếp (thay đèn lồng Hội An), số đèn theo bề ngang quán
     const nLamps = Math.max(3, Math.round((d.halfW * 2 - 1.8) / 2));
-    for (let i = 0; i < nLamps; i++) swingers.push(coneLamp(r, -d.halfW + 1.3 + i * ((d.halfW * 2 - 2.6) / (nLamps - 1)), 4.6, d.kitchenZ + 0.3));
-    for (const x of [-d.halfW * 0.3, d.halfW * 0.3]) spinners.push(ceilingFan(r, x, 4.5, -0.4));
+    for (let i = 0; i < nLamps; i++) swingers.push(coneLamp(r, -d.halfW + 1.3 + i * ((d.halfW * 2 - 2.6) / (nLamps - 1)), 4.6 + HANG_UP, d.kitchenZ + 0.3));
+    for (const x of [-d.halfW * 0.3, d.halfW * 0.3]) spinners.push(ceilingFan(r, x, 4.5 + HANG_UP, -0.4));
     for (const [x, z] of [[d.halfW - 0.7, d.frontZ - 0.8]]) {
       mesh(r, G.cyl(0.35, 0.28, 0.5), 0xc8623e, { p: [x, 0.25, z] });
       makeBush(r, { p: [x, 0.45, z], s: 1.1 }, 0x4f9e4a);

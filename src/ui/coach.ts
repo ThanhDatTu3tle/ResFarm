@@ -137,3 +137,20 @@ export function mealCoachTip(game: Game): string {
   if (game.state.tutorial?.step !== 'lunch') return '';
   return '<p class="coach-tip">💡 Chọn người rồi bấm món. Số <b>+⚡</b> là năng lượng hồi lại - chọn sao cho ai cũng đầy sức cho ca chiều.</p>';
 }
+
+/**
+ * Thẻ giới thiệu tính năng (ngoài ngày hướng dẫn): thuê được nhân viên đầu tiên - hoặc ván cũ đã có nhân viên từ trước
+ * khi có tính năng - thì giới thiệu kéo nhân viên chia khu phục vụ. Xem một lần (restaurant.seenTips).
+ */
+export function featureTipHtml(game: Game, ui: UiState): string {
+  const { state } = game;
+  const r = state.restaurant;
+  if (state.tutorial || ui.photo || ui.area !== 'restaurant' || ui.editLayout || !r.helpers.length || r.seenTips?.includes('zones')) return '';
+  return `<div class="coach" data-key="tip-zones">
+    <div class="coach-head"><em>Mẹo mới</em><b>🧑‍🍳 Chia khu cho nhân viên</b></div>
+    <div class="coach-body">Quán đông bàn thì giao cho mỗi nhân viên một khu: bật <b>✋ Sắp xếp</b> rồi <b>kéo nhân viên</b> tới chỗ muốn giao.
+      Vòng tròn hiện quanh chân: <b style="color:#2f8a3a">xanh</b> tới 4 bàn, <b style="color:#b88a00">vàng</b> tới 6 bàn, <b style="color:#c0392b">đỏ</b> là quá sức (không nhận).
+      Nhân viên chỉ lo các bàn trong khu của mình; muốn bỏ khu thì vào bảng Nhân viên.</div>
+    <div class="coach-actions"><button class="mini primary"${uiAttr('tipTry:zones')}>✋ Thử ngay</button><button class="mini ghost"${cmd({ type: 'tip/seen', id: 'zones' })}>Đã hiểu</button></div>
+  </div>`;
+}

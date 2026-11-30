@@ -1,3 +1,7 @@
+import { modelIconLazy } from '../three/itemicons';
+import { decorModel } from '../three/showcase';
+import { makeProp } from '../three/props';
+import { makePet } from '../three/people';
 import { upgradeCards } from './restaurant';
 import { decorFor, type DecorDef, type DecorSlot, type ModifierKey } from '../../data';
 import { decorSlotNames } from '../../data/decor';
@@ -42,7 +46,7 @@ function decorCard(game: Game, d: DecorDef, uiState: UiState): string {
   const detail = `<button class="ghost"${ui(`view3d:decor:${d.id}`)}>🔍 Xem chi tiết</button>`;
   const preview = using ? '' : `<button class="${previewing ? 'on' : 'ghost'}"${ui(`decorPreview:${d.id}`)}>${previewing ? '✖ Thôi xem' : '👀 Xem trước'}</button>`;
   return `<div class="card ${using ? 'owned' : ''}${previewing ? ' previewing' : ''}" data-key="${d.id}"><div class="row">
-    <span class="big">${d.icon}</span>
+    ${shopPic('decor:' + d.id + ':' + game.state.cuisine, () => decorModel(d, game.state.cuisine), d.icon)}
     <div class="grow"><b>${esc(d.name)}</b>
       <div class="swatches">${swatches}</div>
       <div class="muted">${bonusText(d.modifiers) || 'Chỉ để đẹp'}</div></div>
@@ -52,6 +56,7 @@ function decorCard(game: Game, d: DecorDef, uiState: UiState): string {
 /** Siêu thị: nội thất (sàn, sơn tường, bàn ghế) + trang thiết bị nâng cấp quán. */
 export const shopPanel: Panel = {
   id: 'shop',
+  modal: true,
   label: 'Siêu thị',
   icon: '🛒',
   render(game, uiState) {
@@ -78,7 +83,7 @@ export const shopPanel: Panel = {
         const label = owned ? '✔ Đã có' : !levelOk ? `🔒 Cấp ${u.level}` : !preOk ? `Cần ${esc(content.upgrades.get(u.requires!).name)}` : coins(u.cost);
         const enabled = !owned && levelOk && preOk && state.money >= u.cost;
         return `<div class="card ${owned ? 'owned' : ''}" data-key="${u.id}"><div class="row">
-          <span class="big">${u.icon}</span>
+          <span class="shop-pic emoji">${u.icon}</span>
           <div class="grow"><b>${esc(u.name)}</b><div class="muted">${esc(u.desc)}</div></div>
           <button${cmd({ type: 'upgrade/buy', upgradeId: u.id })}${enabled ? '' : ' disabled'}>${label}</button></div></div>`;
       })
@@ -93,7 +98,7 @@ export const shopPanel: Panel = {
         const levelOk = state.level >= p.level;
         const n = owned(p.id);
         return `<div class="card" data-key="prop-${p.id}"><div class="row">
-          <span class="big">${p.icon}</span>
+          ${shopPic('prop:' + p.id, () => makeProp(p.model, p.icon), p.icon)}
           <div class="grow"><b>${esc(p.name)}</b>${n ? ` <span class="pill">Có ${n}</span>` : ''}
             <div class="muted">${bonusText(p.modifiers) || 'Chỉ để đẹp'}</div></div>
           <div class="btns"><button class="ghost"${ui(`view3d:prop:${p.id}`)}>🔍 Xem chi tiết</button><button${cmd({ type: 'prop/buy', propId: p.id })}${levelOk && state.money >= p.cost ? '' : ' disabled'}>${levelOk ? coins(p.cost) : `🔒 Cấp ${p.level}`}</button></div></div></div>`;
@@ -108,7 +113,7 @@ export const shopPanel: Panel = {
         const levelOk = state.level >= k.level;
         const n = extraCount(k.id);
         return `<div class="card" data-key="tk-${k.id}"><div class="row">
-          <span class="big">${k.icon}</span>
+          ${shopPic('table:' + k.id + ':' + state.decor.equipped.furniture, () => decorModel(content.decor.get(state.decor.equipped.furniture), state.cuisine, k.seats), k.icon)}
           <div class="grow"><b>${esc(k.name)}</b>${n ? ` <span class="pill">Đã mua ${n}</span>` : ''}<div class="muted">${k.seats} chỗ ngồi · tự đặt vào chỗ trống</div></div>
           <div class="btns"><button class="ghost"${ui(`view3d:table:${k.id}`)}>🔍 Xem chi tiết</button><button${cmd({ type: 'table/buy', kind: k.id })}${levelOk && state.money >= k.cost ? '' : ' disabled'}>${levelOk ? coins(k.cost) : `🔒 Cấp ${k.level}`}</button></div></div></div>`;
       })
@@ -127,7 +132,7 @@ export const shopPanel: Panel = {
             ? `<button${cmd({ type: 'pet/set', petId: p.id, out: true })}>Đưa ra quán</button>`
             : `<button${cmd({ type: 'pet/adopt', petId: p.id })}${levelOk && state.money >= p.cost ? '' : ' disabled'}>${levelOk ? coins(p.cost) : `🔒 Cấp ${p.level}`}</button>`;
         return `<div class="card ${using ? 'owned' : ''}" data-key="pet-${p.id}"><div class="row">
-          <span class="big">${p.icon}</span>
+          ${shopPic('pet:' + p.id, () => makePet(p.id), p.icon)}
           <div class="grow"><b>${esc(p.name)}</b><div class="muted">${esc(p.desc)}</div><div class="muted">${bonusText(p.modifiers)}</div></div>
           ${button}</div></div>`;
       })
@@ -146,3 +151,9 @@ export const shopPanel: Panel = {
       ${decor}<h3>Trang thiết bị</h3>${equipment}`;
   },
 };
+
+/** Ảnh món hàng: chụp 2D từ model 3D (như thẻ Thực đơn); không dựng được thì emoji. */
+function shopPic(key: string, make: () => import('three').Object3D | null, icon: string): string {
+  const url = modelIconLazy(key, make);
+  return url ? `<span class="shop-pic"><img src="${url}" alt=""></span>` : `<span class="shop-pic emoji">${icon}</span>`;
+}

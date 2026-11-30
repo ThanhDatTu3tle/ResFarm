@@ -1,4 +1,5 @@
 import { spend } from '../helpers';
+import { recipesFor } from '../../data';
 import { activeTables, canPlaceProp, canPlaceTable, findFreeSpot, footprint, freeArtSlot, LAYOUT_GRID, occupiedSeats, propRect, roomOf, tableById, withRotation } from '../layout';
 import { TABLE_CAPS, TABLE_EXTRA_BY_TIER } from './helpers';
 import { OWNER_NAME_MAX, type GameState, type PropState } from '../state';
@@ -231,8 +232,37 @@ export const homeSystem: System = {
       return ok();
     },
 
+    // ---------- Xe đẩy lên quán ----------
+    'line/openShop'(ctx) {
+      const { state, content } = ctx;
+      const r = state.restaurant;
+      if (state.stage !== 'cart') return fail('Đã có quán rồi.');
+      const line = content.lines.get(state.line);
+      if (state.level < line.shopLevel) return fail(`Cần cấp ${line.shopLevel} mới đủ vốn lên quán.`);
+      if (r.parties.length) return fail('Đợi khách về hết rồi mới dọn lên quán được.');
+      if (!spend(ctx, line.shopCost)) return fail('Không đủ tiền thuê mặt bằng.');
+      state.stage = 'shop';
+      // Mặt bằng mới: bàn gốc về chỗ mặc định, bàn mua thêm / đồ trang trí bị đè thì tự dời; chén dĩa, vết bẩn ở vỉa hè bỏ lại
+      for (const id of Object.keys(r.layout)) if (!r.extraTables.some((e) => e.id === id)) delete r.layout[id];
+      r.confiscated = [];
+      r.dirty = {};
+      r.stains = [];
+      resolveOverlaps(ctx);
+      const home = roomOf(ctx).waiterHome;
+      for (const w of [r.waiter, ...r.helpers]) Object.assign(w, home, { tasks: [], carrying: [] });
+      // Lên quán bán được cả thực đơn của quán: mở sẵn các món khởi đầu
+      for (const rec of recipesFor(content, state.cuisine)) {
+        if (rec.unlock.level > 1 || rec.unlock.cost > 0 || state.menu.unlocked.includes(rec.id)) continue;
+        state.menu.unlocked.push(rec.id);
+        state.menu.active.push(rec.id);
+      }
+      ctx.bus.emit('line/shopOpened', { line: state.line });
+      return ok();
+    },
+
     // ---------- Hạng quán ----------
     'lot/clear'(ctx) {
+      if (ctx.state.stage === 'cart') return fail('Đang bán xe đẩy - lên quán trước đã.');
       const { state, content } = ctx;
       const lot = lotsCleared(state) + 1;
       const tier = content.room.tiers[lot];
@@ -244,6 +274,7 @@ export const homeSystem: System = {
       return ok();
     },
     'restaurant/upgrade'(ctx) {
+      if (ctx.state.stage === 'cart') return fail('Đang bán xe đẩy - lên quán trước đã.');
       const { state, content } = ctx;
       const next = content.room.tiers[state.restaurant.tier];
       if (!next) return fail('Quán đã ở hạng cao nhất.');
@@ -255,6 +286,7 @@ export const homeSystem: System = {
       return ok();
     },
     'restaurant/upgradeFull'(ctx) {
+      if (ctx.state.stage === 'cart') return fail('Đang bán xe đẩy - lên quán trước đã.');
       const { state, content } = ctx;
       const next = content.room.tiers[state.restaurant.tier];
       if (!next) return fail('Quán đã ở hạng cao nhất.');

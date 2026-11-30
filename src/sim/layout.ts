@@ -1,4 +1,4 @@
-import { roomFor, type PropDef, type RoomDef, type TableDef } from '../data';
+import { roomFor, siteCuisine, type PropDef, type RoomDef, type TableDef } from '../data';
 import type { PropState } from './state';
 import type { SimContext } from './types';
 
@@ -38,7 +38,7 @@ const SEAT_RADIUS = 12;
  */
 export function roomOf(ctx: SimContext): RoomDef {
   const def = ctx.content.room;
-  const base = roomFor(ctx.content, ctx.state.cuisine);
+  const base = roomFor(ctx.content, siteCuisine(ctx.state));
   const tier = def.tiers[ctx.state.restaurant.tier - 1] ?? def.tiers[0];
   const extra = widthExtra(ctx);
   const dh = tier.height - def.height;
@@ -76,7 +76,7 @@ function withCashier(ctx: SimContext, room: RoomDef): RoomDef {
   const from = Object.entries(room.buySpotsFrom ?? {}).filter(([k]) => tier >= +k).pop();
   if (from) room = { ...room, buySpots: { ...room.buySpots, ...from[1] } };
   if (ctx.state.restaurant.tier < ctx.content.balance.takeout.tier) return room;
-  if (ctx.state.cuisine === 'oc') {
+  if (siteCuisine(ctx.state) === 'oc') {
     const x = Math.min(room.width - 45, room.pass.x + 78);
     const y = room.pass.y + 5;
     const block = { x1: x - 38, y1: y - 50, x2: x + 38, y2: y + 17 };
@@ -98,7 +98,7 @@ export function widthExtra(ctx: SimContext): number {
   const base = ctx.content.room;
   const tier = base.tiers[ctx.state.restaurant.tier - 1] ?? base.tiers[0];
   const t = ctx.state.restaurant.tier;
-  const more = Object.entries(roomFor(ctx.content, ctx.state.cuisine).wider ?? {}).reduce((m, [k, v]) => (t >= +k ? v : m), 0);
+  const more = Object.entries(roomFor(ctx.content, siteCuisine(ctx.state)).wider ?? {}).reduce((m, [k, v]) => (t >= +k ? v : m), 0);
   return Math.max(0, (tier.width ?? base.width) - base.width) + more;
 }
 
@@ -111,7 +111,7 @@ export function kitchenExtra(ctx: SimContext): number {
 
 /** Quầy ghế đơn trước bếp dài theo bếp: mỗi 60 đơn vị rộng thêm có thêm 1 ghế (mép trái giữ nguyên). */
 function withCounterSeats(ctx: SimContext, t: TableDef): TableDef {
-  if (!t.shared || !t.fixed || (roomFor(ctx.content, ctx.state.cuisine).plan ?? 'back') !== 'back') return t;
+  if (!t.shared || !t.fixed || (roomFor(ctx.content, siteCuisine(ctx.state)).plan ?? 'back') !== 'back') return t;
   const more = Math.floor(kitchenExtra(ctx) / 60);
   if (!more) return t;
   const seatW = t.w / t.seats;
@@ -127,8 +127,8 @@ export function activeTables(ctx: SimContext): TableDef[] {
   const r = state.restaurant;
   const base = content.tables
     .all()
-    .filter((t) => (!t.requiresUpgrade || state.upgrades.includes(t.requiresUpgrade)) && (!t.cuisines || t.cuisines.includes(state.cuisine)) && !r.confiscated?.includes(t.id) && !r.storedTables?.includes(t.id))
-    .map((t) => (t.byCuisine?.[state.cuisine] ? { ...t, ...t.byCuisine[state.cuisine] } : t))
+    .filter((t) => (!t.requiresUpgrade || state.upgrades.includes(t.requiresUpgrade)) && (!t.cuisines || t.cuisines.includes(siteCuisine(state))) && !r.confiscated?.includes(t.id) && !r.storedTables?.includes(t.id))
+    .map((t) => (t.byCuisine?.[siteCuisine(state)] ? { ...t, ...t.byCuisine[siteCuisine(state)] } : t))
     .map((t) => {
       // Vị trí mặc định theo hạng: lấy mốc cao nhất đã tới
       const at = (Array.isArray(t.fromTier) ? t.fromTier : t.fromTier ? [t.fromTier] : []).filter((f) => r.tier >= f.tier).pop();

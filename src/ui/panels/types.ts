@@ -49,6 +49,8 @@ export interface UiState {
    * để phối màu; chưa mua, chỉ tô lại màu; đóng bảng là thôi.
    */
   decorPreview?: Partial<Record<string, string>> | null;
+  /** Tab đang xem ở dialog Thực đơn: món đang có / món chưa học. */
+  menuTab?: 'have' | 'learn';
 }
 
 /**
@@ -61,5 +63,7 @@ export interface Panel {
   icon: string;
   /** Số hiện trên nút mở panel (0 = ẩn). */
   badge?(game: Game): number;
+  /** Hiện thành dialog lớn giữa màn hình (thay cho ngăn kéo bên phải). */
+  modal?: boolean;
   render(game: Game, ui: UiState): string;
 }

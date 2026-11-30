@@ -104,7 +104,8 @@ export function buildStreetGround(r: THREE.Object3D, d: StreetDims, mats: Street
 }
 
 /** Sạp dù che bếp, bàn ốc (dài theo hạng bếp), bếp nướng than, bàn sơ chế (đầu bếp thứ 4). Trả về hàm cập nhật (lửa lập loè). */
-export function buildStreetKitchen(r: THREE.Object3D, d: StreetDims, mats: StreetMats, chefs: number, shelter: RainShelter, tier = 1): (env: Env, dt: number) => void {
+export function buildStreetKitchen(r: THREE.Object3D, d: StreetDims, mats: StreetMats, chefs: number, shelter: RainShelter, tier = 1, kind: 'snail' | 'hutieu' = 'snail'): (env: Env, dt: number) => void {
+  if (kind === 'hutieu') return buildHuTieuCart(r, d, chefs, shelter);
   const s = streetSpots(d);
   const STEEL = 0xc8d0d5;
 
@@ -192,7 +193,7 @@ export function buildStreetKitchen(r: THREE.Object3D, d: StreetDims, mats: Stree
 }
 
 /** Bảng tên chân đứng (giá chữ A) bên trái xe đẩy. Gốc ở chân bảng, mặt nhìn về +z. */
-export function standingSign(name: string, trim: THREE.Material): THREE.Group {
+export function standingSign(name: string, trim: THREE.Material, subtitle = 'Ốc · Sò · Hàu nướng'): THREE.Group {
   const g = group(null);
   const w = Math.min(2.2, 0.9 + name.length * 0.09);
   for (const sx of [-1, 1]) mesh(g, G.box(0.06, 2.0, 0.06), 0x6b4a2f, { p: [sx * (w / 2 - 0.05), 1.0, 0.14], r: [-0.12, 0, 0] });
@@ -203,8 +204,102 @@ export function standingSign(name: string, trim: THREE.Material): THREE.Group {
   const text = signText(name, '#ffe7a3', w - 0.2, 0.42);
   text.position.set(0, 0.12, 0.05);
   board.add(text);
-  const sub = signText('Ốc · Sò · Hàu nướng', '#f6f1e4', w - 0.3, 0.22);
+  const sub = signText(subtitle, '#f6f1e4', w - 0.3, 0.22);
   sub.position.set(0, -0.22, 0.05);
   board.add(sub);
   return g;
+}
+
+/**
+ * Giai đoạn xe đẩy của dòng hủ tiếu: xe hủ tiếu gõ gỗ (tủ kính bày bánh, nồi nước lèo nhôm bốc hơi nghi ngút, bếp than,
+ * tấm biển đỏ "HỦ TIẾU", bánh xe đạp, phách tre treo đầu xe) dưới một cây dù lớn; đầu bếp phó đứng bàn sơ chế nhỏ.
+ * Trả hàm cập nhật: hơi nồi bay lên, than lập loè.
+ */
+function buildHuTieuCart(r: THREE.Object3D, d: StreetDims, chefs: number, shelter: RainShelter): (env: Env, dt: number) => void {
+  const s = streetSpots(d);
+  const cart = group(r, { p: [s.cart.x, 0, s.cart.z] });
+  const wood = 0x9a6a3e;
+  const dark = 0x6b4628;
+  // Thân xe + chân + bánh xe đạp hai bên
+  mesh(cart, G.box(1.9, 0.62, 0.8), wood, { p: [0, 0.62, 0] });
+  mesh(cart, G.box(1.96, 0.06, 0.86), dark, { p: [0, 0.95, 0] }); // mặt xe
+  for (const z of [-0.3, 0.3]) mesh(cart, G.box(1.92, 0.04, 0.02), dark, { p: [0, 0.62, z + (z > 0 ? 0.11 : -0.11)], cast: false }); // nẹp
+  for (const sx of [-1, 1]) {
+    const wheel = group(cart, { p: [sx * 0.55, 0.36, 0.44] });
+    mesh(wheel, G.torus(0.33, 0.035, 6, 20), 0x2a2a2a, { r: [0, 0, 0] });
+    for (let k = 0; k < 6; k++) mesh(wheel, G.box(0.012, 0.62, 0.012), 0xb9bfc4, { r: [0, 0, (k * Math.PI) / 6], cast: false });
+  }
+  mesh(cart, G.box(0.06, 0.32, 0.06), dark, { p: [-0.9, 0.16, 0] }); // chân chống
+  mesh(cart, G.cyl(0.025, 0.025, 0.7, 6), 0x8a8f99, { p: [1.15, 0.9, 0], r: [0, 0, Math.PI / 2] }); // tay đẩy
+  // Tủ kính bên trái: bánh hủ tiếu, rau, giá
+  const box = group(cart, { p: [-0.42, 0.98, 0] });
+  mesh(box, G.box(0.9, 0.7, 0.7), 0xbfe3ef, { p: [0, 0.35, 0], cast: false }).material = toon(0xbfe3ef, { transparent: true, opacity: 0.35 });
+  for (const [x, y] of [[-0.45, 0], [0.45, 0], [-0.45, 0.7], [0.45, 0.7]]) for (const z of [-0.35, 0.35]) mesh(box, G.box(0.04, 0.04, 0.04), 0xe8e2d4, { p: [x, y, z], cast: false });
+  for (const x of [-0.45, 0.45]) for (const z of [-0.35, 0.35]) mesh(box, G.box(0.03, 0.7, 0.03), 0xe8e2d4, { p: [x, 0.35, z], cast: false });
+  mesh(box, G.box(0.94, 0.05, 0.74), dark, { p: [0, 0.72, 0] }); // nóc tủ
+  for (let k = 0; k < 3; k++) mesh(box, G.box(0.22, 0.08, 0.22), 0xf6f1e4, { p: [-0.25 + k * 0.25, 0.08 + (k % 2) * 0.05, 0.05] }); // bánh hủ tiếu
+  mesh(box, G.ico(0.12, 1), 0x6fbf5f, { p: [0.28, 0.32, -0.1] }); // rau
+  mesh(box, G.box(0.24, 0.06, 0.18), 0xf3efd6, { p: [-0.2, 0.32, -0.12] }); // giá
+  // Biển đỏ trên nóc tủ
+  const sign = signText('HỦ TIẾU', '#fff3c4', 1.0, 0.3);
+  const board = group(cart, { p: [-0.42, 1.88, 0.0] });
+  mesh(board, G.box(1.05, 0.34, 0.04), 0xc8362f);
+  sign.position.z = 0.03;
+  board.add(sign);
+  for (const sx of [-0.45, 0.45]) mesh(cart, G.box(0.03, 0.22, 0.03), dark, { p: [-0.42 + sx, 1.78, 0] });
+  // Nồi nước lèo nhôm trên bếp than, bên phải
+  const pot = group(cart, { p: [0.5, 0.98, 0] });
+  mesh(pot, G.cyl(0.24, 0.22, 0.16, 12), 0x3a3a3a, { p: [0, 0.08, 0] }); // lò than
+  const ember = mesh(pot, G.cyl(0.18, 0.18, 0.02, 12), 0xff7a2e, { p: [0, 0.17, 0], cast: false });
+  mesh(pot, G.cyl(0.32, 0.3, 0.5, 16), 0xc9cfd4, { p: [0, 0.43, 0] });
+  mesh(pot, G.cyl(0.33, 0.33, 0.04, 16), 0xaeb5bb, { p: [0, 0.69, 0] }); // nắp
+  mesh(pot, G.sphere(0.05, 8, 6), 0x2a2a2a, { p: [0, 0.73, 0] });
+  for (const sx of [-1, 1]) mesh(pot, G.torus(0.06, 0.015, 4, 10, Math.PI), 0x8a8f99, { p: [sx * 0.34, 0.55, 0], r: [0, Math.PI / 2, 0], cast: false });
+  // Phách tre treo đầu xe (gõ lách cách)
+  for (let k = 0; k < 2; k++) mesh(cart, G.box(0.03, 0.2, 0.05), 0xd9b86a, { p: [-0.98, 0.78 - k * 0.05, 0.25 + k * 0.06], r: [0, 0, 0.3 - k * 0.6] });
+  // Tô, đũa, chai nước mắm trên mặt xe
+  for (let k = 0; k < 3; k++) mesh(cart, G.cyl(0.08, 0.05, 0.06, 10), 0xffffff, { p: [0.05 + k * 0.05, 1.0 + k * 0.05, 0.28] });
+  mesh(cart, G.cyl(0.04, 0.04, 0.2, 8), 0xa0522d, { p: [0.92, 1.08, 0.25] });
+  mesh(cart, G.box(0.14, 0.18, 0.08), 0xd9b86a, { p: [0.92, 1.07, -0.2] }); // ống đũa
+
+  // Dù lớn che xe
+  const umb = group(r, { p: [s.cart.x + 0.4, 0, s.cart.z - 0.3] });
+  mesh(umb, G.cyl(0.04, 0.04, 3.2, 8), 0x8a8f99, { p: [0, 1.6, 0] });
+  mesh(umb, G.cyl(0.25, 0.25, 0.1, 10), 0x3a3a3a, { p: [0, 0.05, 0] });
+  const canopy = group(umb, { p: [0, 3.2, 0] });
+  mesh(canopy, G.cone(1.9, 0.55, 8), 0xe2453a, { p: [0, 0, 0] });
+  mesh(canopy, G.cone(1.2, 0.36, 8), 0xf3efe6, { p: [0, 0.1, 0] }); // vòng trắng giữa dù
+  mesh(canopy, G.torus(1.86, 0.03, 4, 32), 0xf3efe6, { p: [0, -0.27, 0], r: [Math.PI / 2, 0, 0], cast: false }); // viền dù
+  Object.assign(shelter, { x1: s.cart.x - 1.9, x2: s.cart.x + 2.3, z1: s.cart.z - 2.3, z2: s.cart.z + 1.6, y: 3.0 });
+
+  // Đầu bếp thứ 2+: bàn nhựa sơ chế nhỏ cạnh xe
+  for (let i = 1; i < Math.min(chefs, s.chefs.length); i++) {
+    const c = s.chefs[i];
+    const t = group(r, { p: [c.x, 0, c.z + 0.9] });
+    mesh(t, G.box(0.9, 0.05, 0.55), 0x3f7fd9, { p: [0, 0.75, 0] });
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) mesh(t, G.cyl(0.025, 0.025, 0.75, 6), 0x2f5fa9, { p: [sx * 0.4, 0.37, sz * 0.22] });
+    mesh(t, G.cyl(0.2, 0.18, 0.12, 12), 0xc9cfd4, { p: [0.15, 0.84, 0] }); // thau rau
+    mesh(t, G.ico(0.1, 1), 0x6fbf5f, { p: [0.15, 0.92, 0] });
+  }
+
+  // Hơi nồi bốc lên
+  const steamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false });
+  const puffs = Array.from({ length: 5 }, (_, k) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), steamMat.clone());
+    m.position.set(s.cart.x + 0.5, 1.75, s.cart.z);
+    r.add(m);
+    return { m, phase: k / 5 };
+  });
+  return (env) => {
+    for (const p of puffs) {
+      const u = (env.t * 0.35 + p.phase) % 1;
+      p.m.position.y = 1.75 + u * 1.3;
+      p.m.position.x = s.cart.x + 0.5 + Math.sin(env.t + p.phase * 6) * 0.08 * u;
+      p.m.scale.setScalar(0.6 + u * 1.4);
+      (p.m.material as THREE.MeshBasicMaterial).opacity = 0.42 * (1 - u);
+    }
+    (ember.material as THREE.MeshToonMaterial).emissive?.setHex(0xff5a1e);
+    const mat = ember.material as THREE.MeshToonMaterial;
+    if (mat.emissiveIntensity != null) mat.emissiveIntensity = 0.6 + Math.sin(env.t * 7) * 0.25 + env.night * 0.4;
+  };
 }

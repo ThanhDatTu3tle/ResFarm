@@ -1,5 +1,6 @@
 import { EventBus } from '../../core/events';
 import { canPlantNow, isFrozen } from '../calendar';
+import { farmUnlocked } from '../helpers';
 import type { FarmerTask, FarmerTaskKind, FarmSlot, GardenerState } from '../state';
 import { fail, ok, type Command, type CommandResult, type SimContext, type SimEvents, type System } from '../types';
 import { awayReason, tire } from './crew';
@@ -275,7 +276,7 @@ export const farmerSystem: System = {
     const { state, content } = ctx;
     const f = state.farm.farmer;
     // Đang ở chợ hoặc kiệt sức: đứng im, hàng việc giữ nguyên để làm tiếp sau
-    if (state.crew.farmerAway || f.fainted) return;
+    if (state.crew.farmerAway || f.fainted || !farmUnlocked(ctx)) return;
     const { workTime } = content.balance.farmer;
     let time = dt;
     // Một bước có thể qua vài khúc đường, tới nơi, làm xong rồi chuyển luôn sang việc kế nếu còn thời gian

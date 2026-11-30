@@ -1,6 +1,7 @@
 import { Registry } from '../core/registry';
 import { balance } from './balance';
 import { cuisines } from './cuisines';
+import { countries, shopLines } from './lines';
 import { decor } from './decor';
 import { mills, producers, slotTypes } from './farm';
 import { quests } from './quests';
@@ -11,7 +12,7 @@ import { stalls } from './market';
 import { recipes } from './recipes';
 import { room, staff, tables, upgrades } from './restaurant';
 import { weathers } from './weather';
-import type { Balance, CuisineDef, CuisineId, MillTypeDef, ItemDef, ProducerDef, RecipeDef, SlotTypeDef, DecorDef, DecorSlot, RoomDef, StaffDef, StallDef, TableDef, UpgradeDef, WeatherDef, SlotType, QuestDef, RegularDef, PropDef, PetDef, TableKindDef } from './types';
+import type { ShopStage, Balance, CountryDef, CuisineDef, CuisineId, ShopLineDef, MillTypeDef, ItemDef, ProducerDef, RecipeDef, SlotTypeDef, DecorDef, DecorSlot, RoomDef, StaffDef, StallDef, TableDef, UpgradeDef, WeatherDef, SlotType, QuestDef, RegularDef, PropDef, PetDef, TableKindDef } from './types';
 
 export * from './types';
 
@@ -28,6 +29,8 @@ export interface Content {
   weathers: Registry<WeatherDef>;
   decor: Registry<DecorDef>;
   cuisines: Registry<CuisineDef>;
+  countries: Registry<CountryDef>;
+  lines: Registry<ShopLineDef>;
   mills: Registry<MillTypeDef>;
   /** Nhiệm vụ hệ thống theo thứ tự làm. */
   quests: QuestDef[];
@@ -51,6 +54,8 @@ export interface RawContent {
   weathers: WeatherDef[];
   decor: DecorDef[];
   cuisines: CuisineDef[];
+  countries: CountryDef[];
+  lines: ShopLineDef[];
   mills: MillTypeDef[];
   quests: QuestDef[];
   regulars: RegularDef[];
@@ -61,7 +66,7 @@ export interface RawContent {
   balance: Balance;
 }
 
-export const defaultRawContent: RawContent = { items, recipes, producers, slotTypes, stalls, tables, staff, upgrades, weathers, decor, cuisines, mills, quests, regulars, props, pets, tableKinds, room, balance };
+export const defaultRawContent: RawContent = { items, recipes, producers, slotTypes, stalls, tables, staff, upgrades, weathers, decor, cuisines, countries, lines: shopLines, mills, quests, regulars, props, pets, tableKinds, room, balance };
 
 /** Dựng Content và kiểm tra tham chiếu chéo; ném lỗi nếu dữ liệu sai. */
 export function createContent(raw: RawContent = defaultRawContent): Content {
@@ -77,6 +82,8 @@ export function createContent(raw: RawContent = defaultRawContent): Content {
     weathers: new Registry('weather', raw.weathers),
     decor: new Registry('decor', raw.decor),
     cuisines: new Registry('cuisine', raw.cuisines),
+    countries: new Registry('country', raw.countries),
+    lines: new Registry('line', raw.lines),
     mills: new Registry('mill', raw.mills),
     quests: raw.quests,
     regulars: new Registry('regular', raw.regulars),
@@ -147,6 +154,14 @@ export function validateContent(c: Content): string[] {
     for (const id of cu.showcase) if (!c.recipes.has(id) || c.recipes.get(id).cuisine !== cu.id) errors.push(`quán ${cu.id}: món giới thiệu "${id}" không thuộc thực đơn`);
     for (const s of cu.startInventory) needItem(s.item, `startInventory của quán ${cu.id}`);
   }
+  for (const l of c.lines.all()) {
+    if (!c.countries.has(l.country)) errors.push(`dòng quán ${l.id}: quốc gia "${l.country}" không tồn tại`);
+    if (!c.cuisines.has(l.shop.cuisine)) errors.push(`dòng quán ${l.id}: quán "${l.shop.cuisine}" không tồn tại`);
+    for (const id of l.cart.menu) if (!c.recipes.has(id) || c.recipes.get(id).cuisine !== l.shop.cuisine) errors.push(`dòng quán ${l.id}: món xe đẩy "${id}" không thuộc thực đơn quán`);
+    for (const s of l.cart.startInventory) needItem(s.item, `hàng xe đẩy của ${l.id}`);
+    if (l.cart.ready && !(c.recipes.has(l.cart.menu[0]) && c.recipes.get(l.cart.menu[0]).unlock.level <= 1)) errors.push(`dòng quán ${l.id}: món đầu tiên của xe đẩy (món khởi đầu, có sẵn) phải ở cấp 1`);
+  }
+  for (const cu of c.cuisines.all()) if (!c.lines.all().some((l) => l.shop.cuisine === cu.id)) errors.push(`quán ${cu.id}: chưa thuộc dòng quán nào`);
   for (const r of c.recipes.all()) if (!c.cuisines.has(r.cuisine)) errors.push(`món ${r.id}: quán "${r.cuisine}" không tồn tại`);
   for (const t of c.tables.all()) {
     if (t.requiresUpgrade && !c.upgrades.has(t.requiresUpgrade)) errors.push(`bàn ${t.id}: nâng cấp "${t.requiresUpgrade}" không tồn tại`);
@@ -209,4 +224,13 @@ export function fitsSlot(p: ProducerDef, type: SlotType): boolean {
 /** Thực đơn đầy đủ của quán phong cách này. */
 export function recipesFor(c: Content, cuisine: CuisineId): RecipeDef[] {
   return c.recipes.all().filter((r) => r.cuisine === cuisine);
+}
+export { DEFAULT_LINE } from './lines';
+
+/**
+ * Mặt bằng / cảnh đang dùng: giai đoạn xe đẩy dựng trên vỉa hè như quán ốc (không tường, ghế nhựa), dù thực đơn vẫn
+ * theo phong cách quán của dòng (state.cuisine). Lên quán thì dùng mặt bằng riêng của phong cách quán đó.
+ */
+export function siteCuisine(s: { cuisine: CuisineId; stage?: ShopStage }): CuisineId {
+  return s.stage === 'cart' ? 'oc' : s.cuisine;
 }

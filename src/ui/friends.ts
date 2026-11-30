@@ -29,9 +29,9 @@ const FLAGS: Record<string, string> = { jp: '🍣', kr: '🍗', vn: '🍜', oc: 
 /** Bảng 🤝 Bạn bè: mã của mình + link mời / QR, công tắc cho ghé thăm, nhập mã bạn, danh sách bạn để sang thăm. */
 export function friendsHtml(v: FriendsView, content: Content, enabled = onlineEnabled): string {
   if (!v.open) return '';
-  const head = `<div class="dialog-head"><h2>🤝 Bạn bè</h2><button class="x-close"${uiAttr('friends:close')} aria-label="Đóng">✕</button></div>`;
+  const head = `<div class="dialog-head"><h2 class="plank">Bạn bè</h2></div><button class="x-close dlg-x"${uiAttr('friends:close')} aria-label="Đóng">✕</button>`;
   const wrap = (body: string) => `<div class="backdrop" data-key="friends"${uiAttr('friends:close')}>
-    <div class="dialog friends" role="dialog" aria-label="Bạn bè"${uiAttr('noop')}>${head}${body}</div></div>`;
+    <div class="dlg-frame friends-frame"${uiAttr('noop')}>${head}<div class="dialog friends" role="dialog" aria-label="Bạn bè">${body}</div></div></div>`;
   if (!enabled) return wrap(`<p>Bản game này chưa nối máy chủ bạn bè.</p>`);
   if (v.status === 'loading' || (v.status === 'idle' && !v.me)) return wrap(`<p class="muted friends-wait">⏳ Đang kết nối…</p>`);
   if (v.status === 'error' && !v.me) return wrap(`<p class="friends-err">${esc(v.error)}</p><div class="dialog-foot"><button class="primary"${uiAttr('friends:retry')}>Thử lại</button></div>`);

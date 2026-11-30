@@ -6,6 +6,7 @@ import type { Panel } from './types';
 /** Bảng Khách quen: chân dung (render từ model 3D), số tim, món ruột, lần ghé; khách chưa mở hiện điều kiện. */
 export const regularsPanel: Panel = {
   id: 'regulars',
+  modal: true,
   label: 'Khách quen',
   icon: '💞',
   badge(game) {

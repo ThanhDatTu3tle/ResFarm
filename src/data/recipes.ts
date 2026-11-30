@@ -42,6 +42,7 @@ function dish(cuisine: CuisineId, id: string, name: string, icon: string, ingred
 
 export const recipes: RecipeDef[] = [
   // ---------- 🇻🇳 Quán Việt ----------
+  dish('vn', 'hu_tieu_go', 'Hủ tiếu gõ', '🥢', 'rice_noodle pork water', 18, 30, 1, 60, 1.2),
   dish('vn', 'egg_rice', 'Cơm trứng chiên', '🍳', 'rice oil egg:2', 15, 21, 1, 0),
   dish('vn', 'stir_cabbage', 'Rau cải xào', '🥗', 'cabbage:2 oil salt', 12, 20, 1, 0),
   dish('vn', 'tomato_soup', 'Canh cà chua trứng', '🍲', 'tomato:2 egg water', 18, 27, 1, 0),

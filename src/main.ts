@@ -42,7 +42,7 @@ else if (params.has('fresh') || params.has('play') || params.has('visit')) enter
 else {
   showTitle(root, content, {
     hasSave: loadSave(content) != null,
-    onStart: (cuisine, owner, shopName) => enter('Đang mở cửa quán…', () => startApp(root, { content, cuisine: cuisine ?? undefined, owner, shopName })),
+    onStart: (cuisine, owner, shopName, start) => enter(start?.cart ? 'Đang đẩy xe ra phố…' : 'Đang mở cửa quán…', () => startApp(root, { content, cuisine: cuisine ?? undefined, owner, shopName, line: start?.line, cart: start?.cart })),
   });
   afterPaint(() => boot(null));
 }

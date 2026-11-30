@@ -106,16 +106,22 @@ const mixHex = (a: number, b: number, k: number) => {
  * 50 hơi có tuổi (tóc muối tiêu, người đậm hơn, kính lão, ông chủ để ria). Đồ đứng chủ: ông áo gi-lê sẫm, bà áo
  * kiểu + váy; huy hiệu vàng trên ngực để nhận ra giữa khách.
  */
-export function makeOwner(o: OwnerProfile): THREE.Group {
+/** Dáng ông / bà chủ (tóc, màu tóc, kính, ria) - dùng chung cho mọi bộ đồ người chơi mặc. */
+function ownerLook(o: OwnerProfile) {
   const k = (o.age - 25) / 25; // 0 trẻ … 1 có tuổi
   const female = o.gender === 'female';
   const hairColor = mixHex(female ? 0x3a2418 : 0x221a16, 0xb9b4ae, (k - 0.45) * 1.3);
   const autoHair: HairStyle = female ? (o.age < 31 ? 'pony' : o.age < 42 ? 'bob' : 'bun') : o.age < 31 ? 'spiky' : o.age < 42 ? 'side' : 'short';
   const hair = o.hair && o.hair !== 'auto' ? (o.hair as HairStyle) : autoHair;
-  const outfit = o.outfit && o.outfit !== 'auto' ? o.outfit : female ? 'blouse' : 'vest';
   const acc: PersonStyle['acc'] = [];
   if (o.age >= 44) acc.push('readingGlasses');
   if (!female && o.age >= 40) acc.push('mustache');
+  return { k, female, hair, hairColor, acc };
+}
+
+export function makeOwner(o: OwnerProfile): THREE.Group {
+  const { k, female, hair, hairColor, acc } = ownerLook(o);
+  const outfit = o.outfit && o.outfit !== 'auto' ? o.outfit : female ? 'blouse' : 'vest';
   // Bộ quần áo: màu áo, quần / váy, phụ kiện
   const OUT: Record<string, Pick<PersonStyle, 'shirt' | 'bottom' | 'bottomColor' | 'accent'> & { jacket?: boolean }> = {
     vest: { shirt: 0xf4f1ea, bottom: 'pants', bottomColor: 0x34384a, accent: 0x2f4f6f, jacket: true },
@@ -212,11 +218,11 @@ function suitPerson(hair: HairStyle, hairColor: number, skin: number, width: num
  * Quản lý (người chơi, khi có từ 2 nhân viên thuê) mặc đồ truyền thống theo quán: Nhật kimono + đai obi,
  * Hàn hanbok (áo jeogori ngắn, dải goreum, quần baji phồng), Việt áo dài + quần trắng, quán ốc sơ mi trắng quần tây.
  */
-export function makeManager(cuisine: string): THREE.Group {
-  const hair = 0x2a1f1a;
-  const skin = 0xffd9b8;
+export function makeManager(cuisine: string, owner?: OwnerProfile): THREE.Group {
+  const look = owner ? ownerLook(owner) : null;
+  const skin = owner ? 0xf6cfa8 : 0xffd9b8;
   const base = (shirt: number, bottomColor: number, accent: number) =>
-    makeRegular({ build: 'adult', hair: 'short', hairColor: hair, skin, shirt, bottom: 'pants', bottomColor, acc: [], accent, width: 1 });
+    makeRegular({ build: 'adult', hair: look?.hair ?? 'short', hairColor: look?.hairColor ?? 0x2a1f1a, skin, shirt, bottom: 'pants', bottomColor, acc: look ? [...look.acc] : [], accent, width: look ? 0.95 + look.k * 0.22 : 1 });
   if (cuisine === 'jp') {
     const g = base(0x2f3f6f, 0x2f3f6f, 0xd9a441);
     const b = (g.userData.rig as Rig).body;
@@ -254,8 +260,14 @@ export function makeManager(cuisine: string): THREE.Group {
 }
 
 /** Bồi bàn người chơi; có `cuisine` = đã có từ 2 nhân viên thuê, lên làm quản lý mặc đồ truyền thống của quán. */
-export function makeWaiter(cuisine: string | null = null): THREE.Group {
-  if (cuisine) return makeManager(cuisine);
+export function makeWaiter(cuisine: string | null = null, owner?: OwnerProfile): THREE.Group {
+  if (cuisine) return makeManager(cuisine, owner);
+  if (owner) {
+    // Người chơi tự chạy bàn: đúng dáng ông / bà chủ đã tạo, đồ của mình + tạp dề trắng
+    const g = makeOwner(owner);
+    mesh((g.userData.rig as Rig).body, G.box(0.37, 0.36, 0.05), 0xffffff, { p: [0, 0.12, 0.215] });
+    return g;
+  }
   const g = makePerson({ shirt: 0x3f8fd2, hair: 0x2a1f1a, skin: 0xffd9b8 });
   const rig = g.userData.rig;
   mesh(rig.body, G.box(0.36, 0.34, 0.05), 0xffffff, { p: [0, 0.14, 0.18] }); // tạp dề

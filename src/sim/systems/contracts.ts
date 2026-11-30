@@ -1,6 +1,6 @@
 import { randInt, randRange } from '../../core/rng';
 import { seasonPriceFactor } from '../calendar';
-import { addReputation, addXp, earn, hasAll, removeAll, stockOf } from '../helpers';
+import { addReputation, addXp, earn, farmUnlocked, hasAll, removeAll, stockOf } from '../helpers';
 import type { ItemStack } from '../../data';
 import { fail, ok, type SimContext, type System } from '../types';
 import { bumpQuest } from './quests';
@@ -85,7 +85,7 @@ function orderableItems(ctx: SimContext): string[] {
   const { content, state } = ctx;
   const ids = new Set<string>();
   for (const s of content.stalls.all()) for (const id of s.items) ids.add(id);
-  for (const p of content.producers.all()) if (p.level <= state.level) for (const y of p.yields) ids.add(y.item);
+  if (farmUnlocked(ctx)) for (const p of content.producers.all()) if (p.level <= state.level) for (const y of p.yields) ids.add(y.item);
   return [...ids].filter((id) => content.items.has(id) && !content.items.get(id).infinite && content.items.get(id).basePrice > 0);
 }
 
