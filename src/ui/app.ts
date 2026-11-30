@@ -47,6 +47,7 @@ import { crayonEnabled, setCrayon } from './three/crayon';
 import { hoodsEnabled, setHoods } from './three/hoods';
 import { decorModel } from './three/showcase';
 import { makeProp } from './three/props';
+import { makePet } from './three/people';
 import { openViewer } from './viewer3d';
 
 /** Số lần vẽ lại DOM mỗi giây (cảnh 3D vẫn vẽ mỗi khung hình). */
@@ -168,6 +169,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     <div id="friends"></div>
     <div id="service"></div>
     <div id="buy"></div>
+    <div id="decorbar"></div>
     <div id="guide"></div>
     <div id="toasts"></div>
     <div id="toasts-left"></div>
@@ -202,6 +204,8 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     drawer: panels.find((p) => p.id === params.get('tab'))?.id ?? null,
     // Chỉ bản dev: ?menutab=learn mở sẵn tab Món chưa học
     menuTab: import.meta.env.DEV && params.get('menutab') === 'learn' ? 'learn' : 'have',
+    // Chỉ bản dev: ?shoptab=tables mở sẵn một tab Siêu thị
+    shopTab: (import.meta.env.DEV && params.get('shoptab')) || undefined,
     speed: params.has('speed') && SPEEDS.includes(Number(params.get('speed'))) ? Number(params.get('speed')) : 1,
     // Chỉ bản dev: ?slot=field-0 (kèm ?focus=field&tab=farm) chọn sẵn một ô như vừa bấm ô đó trên cảnh
     selectedSlot: import.meta.env.DEV ? params.get('slot') : null,
@@ -313,6 +317,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       const slot = content.decor.get(command.decorId).slot;
       const { [slot]: _drop, ...rest } = ui.decorPreview;
       ui.decorPreview = Object.keys(rest).length ? rest : null;
+      if (!ui.decorPreview) ui.decorView = false;
     }
     if (!result.ok) {
       toast(result.reason, 'bad');
@@ -694,6 +699,8 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     morph($('questdlg'), questHtml(game, ui));
     // Thanh phục vụ: món đang cầm (màu theo bàn) / nhắc quầy line có món
     morph($('service'), ui.area === 'restaurant' && !ui.editLayout ? serviceHtml(game) : '');
+    root.classList.toggle('decor-viewing', !!ui.decorView);
+    morph($('decorbar'), ui.decorView ? decorBarHtml(game, ui) : '');
 
     // Thanh chế độ sắp xếp bàn + nút chuyển khu hai bên
     // Nông trại còn khoá (cấp + hạng quán chưa đủ): bỏ nút sang Nông trại / Nhà kính
@@ -1042,7 +1049,11 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
         ui.decorPreview = Object.keys(next).length ? next : null;
       }
       if (ui.decorPreview && ui.area !== 'restaurant') setArea('restaurant');
-    }
+      // Bấm "Xem trước" thì mở màn xem toàn quán (như xem trước quán ở màn chính)
+      ui.decorView = !!ui.decorPreview;
+    } else if (action === 'decorView') ui.decorView = arg === 'on' && !!ui.decorPreview;
+    else if (action === 'shopTab') ui.shopTab = arg;
+    else if (action === 'invTab') ui.invTab = arg;
     else if (action === 'menuTab') ui.menuTab = arg === 'learn' ? 'learn' : 'have';
     else if (action === 'itemTip') ui.itemTip = ui.itemTip === arg ? null : arg;
     else if (action === 'speed') ui.speed = Number(arg);
@@ -1135,6 +1146,9 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       } else if (kind === 'table' && ct.tableKinds.has(id)) {
         const k = ct.tableKinds.get(id);
         openViewer(`${k.icon} ${k.name}`, 'Theo bộ bàn ghế đang dùng', () => decorModel(ct.decor.get(st.decor.equipped.furniture), st.cuisine, k.seats));
+      } else if (kind === 'pet' && ct.pets.has(id)) {
+        const p = ct.pets.get(id);
+        openViewer(`${p.icon} ${p.name}`, '', () => makePet(p.id));
       }
       return;
     }
@@ -1452,6 +1466,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     game.tick(dt * speed * content.balance.minutesPerSecond);
     // Xem trước nội thất chỉ khi bảng Siêu thị còn mở
     if (ui.drawer !== 'shop') ui.decorPreview = null;
+    if (!ui.decorPreview) ui.decorView = false;
     restaurant.previewDecor = ui.decorPreview ?? null;
     stage.env.selectedSlot = ui.selectedSlot;
     stage.env.editLayout = ui.editLayout;
@@ -1632,6 +1647,23 @@ function visitBarHtml(state: GameState): string {
     <div class="vb-text"><b>🏡 Quán của ${esc(ownerName(state.owner))}</b><span>${esc(state.profile.name)} · Mùa ${esc(seasons[cal.season]?.name ?? '')}, năm ${cal.year}</span></div>
     <div class="vb-areas"><button data-ui="area:farm">🌾 Vườn</button><button data-ui="area:restaurant">🏠 Quán</button><button data-ui="area:market">🧺 Chợ</button></div>
     <button class="primary" data-ui="visit:home">← Về quán mình</button>
+  </div>`;
+}
+
+/** Thanh trên cùng khi xem trước nội thất từ Siêu thị: món đang xem, mua ngay, quay lại Siêu thị hoặc thôi xem. */
+function decorBarHtml(game: Game, ui: UiState): string {
+  const { content, state } = game;
+  const items = Object.values(ui.decorPreview ?? {}).filter((id): id is string => !!id && content.decor.has(id)).map((id) => content.decor.get(id));
+  const buys = items
+    .filter((d) => !state.decor.owned.includes(d.id))
+    .map((d) => {
+      const ok = state.level >= d.level && state.money >= d.cost;
+      return `<button class="primary"${cmd({ type: 'decor/buy', decorId: d.id })}${ok ? '' : ' disabled'}>${state.level >= d.level ? `Mua ${esc(d.name)} · ${coins(d.cost)}` : `🔒 Cấp ${d.level}`}</button>`;
+    })
+    .join('');
+  return `<div id="preview-bar" class="decor-bar">
+    <div class="pv-text"><b>👀 Xem trước: ${items.map((d) => esc(d.name)).join(' + ')}</b><span>Kéo để xoay · lăn chuột / chụm hai ngón để phóng to</span></div>
+    <div class="pv-actions"><button data-ui="decorView:off">← Siêu thị</button><button class="ghost" data-ui="decorPreview:">Thôi xem</button>${buys}</div>
   </div>`;
 }
 

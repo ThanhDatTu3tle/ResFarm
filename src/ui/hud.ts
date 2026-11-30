@@ -473,8 +473,8 @@ export function mealHtml(game: Game, ui: UiState): string {
 
   const deadline = pending.length ? Math.min(...pending.map((p) => p.deadline)) : null;
   return `<div class="backdrop" data-key="meal"${uiAttr('meal:close')}>
-    <div class="dialog meal-dialog" role="dialog" aria-label="Gọi món cho cả đội"${uiAttr('noop')}>
-      <div class="dialog-head"><h2>🍜 Gọi món cho cả đội</h2><button class="x-close"${uiAttr('meal:close')} aria-label="Đóng">✕</button></div>
+    <div class="dlg-frame meal-dialog-frame"${uiAttr('noop')}><div class="dialog-head"><h2 class="plank">Gọi món cho cả đội</h2></div><button class="x-close dlg-x"${uiAttr('meal:close')} aria-label="Đóng">✕</button>
+    <div class="dialog meal-dialog themed" role="dialog" aria-label="Gọi món cho cả đội">
       ${mealCoachTip(game)}
       <p class="muted meal-note">${
         pending.length
@@ -489,7 +489,7 @@ export function mealHtml(game: Game, ui: UiState): string {
         ${pending.length ? `<button${cmd({ type: 'crew/autoOrder' })}>🎲 Để mọi người tự chọn</button>` : ''}
         <button class="primary"${uiAttr('meal:done')}>Xong</button>
       </div>
-    </div>
+    </div></div>
   </div>`;
 }
 
