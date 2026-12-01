@@ -251,12 +251,19 @@ export function placedProps(ctx: SimContext): PropState[] {
 }
 
 /** Tranh đang treo (PropState.x = số thứ tự khung trong roomOf(ctx).art). */
+/** Quán vỉa hè (Quán Ốc, xe đẩy): không có tường, không treo tranh. */
+export function hasWalls(ctx: SimContext): boolean {
+  return siteCuisine(ctx.state) !== 'oc';
+}
+
 export function wallProps(ctx: SimContext): PropState[] {
+  if (!hasWalls(ctx)) return [];
   return ctx.state.restaurant.props.filter((p) => !p.stored && ctx.content.props.get(p.def).wall);
 }
 
 /** Khung tranh trống đầu tiên (dò từ `from`, vòng lại), bỏ qua tranh `skip`; null = tường hết chỗ. */
 export function freeArtSlot(ctx: SimContext, skip = '', from = 0): number | null {
+  if (!hasWalls(ctx)) return null;
   const n = roomOf(ctx).art?.length ?? 0;
   const used = new Set(wallProps(ctx).filter((p) => p.uid !== skip).map((p) => p.x));
   for (let k = 0; k < n; k++) {

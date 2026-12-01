@@ -585,6 +585,8 @@ export interface Balance {
     /** Năng lượng tối đa của đầu bếp. */
     chefMaxEnergy: number;
     shipperMaxEnergy: number;
+    /** Năng lượng tối đa cộng thêm mỗi cấp quán (cấp 1 = mức gốc). */
+    energyPerLevel: number;
     shipperTrip: { energy: [number, number]; minutes: [number, number] };
     /** Bác nông dân còn trên tỉ lệ năng lượng này lúc trưa thì không nghỉ ăn trưa. */
     farmerSkipLunchAbove: number;

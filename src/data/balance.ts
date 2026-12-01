@@ -108,6 +108,7 @@ export const balance: Balance = {
     chefMaxEnergy: 30,
     // Anh shipper: 40 năng lượng, mỗi chuyến giao tốn 5–10; chuyến đi 15–40 phút game
     shipperMaxEnergy: 40,
+    energyPerLevel: 5,
     shipperTrip: { energy: [5, 10], minutes: [15, 40] },
     chefPerDish: 2,
     waiterPerTask: 1,

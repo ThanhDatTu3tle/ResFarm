@@ -58,7 +58,9 @@ export function crewMembers(ctx: SimContext): CrewMember[] {
 /** Năng lượng tối đa của một người: đầu bếp ít hơn (nấu tốn sức), bồi bàn / nhân viên / bác nông dân nhiều hơn. */
 export function maxEnergyOf(ctx: SimContext, who: string): number {
   const b = ctx.content.balance.crew;
-  return ctx.content.staff.has(who) ? b.chefMaxEnergy : who === 'shipper' || who.startsWith('courier') ? b.shipperMaxEnergy : b.maxEnergy;
+  const base = ctx.content.staff.has(who) ? b.chefMaxEnergy : who === 'shipper' || who.startsWith('courier') ? b.shipperMaxEnergy : b.maxEnergy;
+  // Quán lên cấp thì cả đội dẻo dai hơn một chút: mỗi cấp +energyPerLevel
+  return base + Math.max(0, ctx.state.level - 1) * b.energyPerLevel;
 }
 
 export function memberOf(ctx: SimContext, who: string): CrewMember | undefined {

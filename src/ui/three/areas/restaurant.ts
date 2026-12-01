@@ -1,3 +1,4 @@
+import { maxEnergyOf } from '../../../sim/systems/crew';
 import * as THREE from 'three';
 import { orderColor, partyColor } from '../../colors';
 import { makeCashierCounter, type CashierView } from '../cashier';
@@ -1522,7 +1523,7 @@ export class RestaurantArea implements Area {
         v.lastZ = v.g.position.z;
       } else if (v.g.position.y > 0.3) v.g.position.y = 0;
       updateHunger(v.g, this.hungry(h.id) && !h.fainted && v.g.visible, env.t, 30 + h.look);
-      const max = this.game.content.balance.crew.maxEnergy;
+      const max = maxEnergyOf(this.game.ctx, h.id);
       v.bar.set(h.energy / max, true);
       v.bar.group.visible = !h.fainted;
       // Xỉu: nằm nghiêng ra sàn, ngôi sao quay trên đầu
