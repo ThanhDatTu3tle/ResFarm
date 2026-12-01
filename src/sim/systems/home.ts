@@ -1,6 +1,6 @@
 import { spend } from '../helpers';
 import { recipesFor } from '../../data';
-import { activeTables, canPlaceProp, canPlaceTable, findFreeSpot, footprint, freeArtSlot, LAYOUT_GRID, occupiedSeats, propRect, roomOf, tableById, withRotation } from '../layout';
+import { activeTables, canPlaceProp, canPlaceTable, findFreeSpot, footprint, freeArtSlot, hasWalls, LAYOUT_GRID, occupiedSeats, propRect, roomOf, tableById, withRotation } from '../layout';
 import { TABLE_CAPS, TABLE_EXTRA_BY_TIER } from './helpers';
 import { OWNER_NAME_MAX, type GameState, type PropState } from '../state';
 import { fail, ok, type SimContext, type System } from '../types';
@@ -76,6 +76,7 @@ export const homeSystem: System = {
       if (def.cuisine && def.cuisine !== state.cuisine) return fail('Món này không hợp phong cách quán.');
       if (state.level < def.level) return fail(`Cần cấp ${def.level}.`);
       if (def.wall) {
+        if (!hasWalls(ctx)) return fail('Quán vỉa hè không có tường để treo tranh.');
         const slot = freeArtSlot(ctx);
         if (slot == null) return fail('Tường hết chỗ treo tranh - cất bớt tranh vào kho.');
         if (!spend(ctx, def.cost)) return fail('Không đủ tiền.');
@@ -127,6 +128,7 @@ export const homeSystem: System = {
       if (!prop.stored) return ok();
       const def = ctx.content.props.get(prop.def);
       if (def.wall) {
+        if (!hasWalls(ctx)) return fail('Quán vỉa hè không có tường để treo tranh - lên quán có mặt bằng rồi bày sau nhé.');
         const slot = freeArtSlot(ctx, prop.uid);
         if (slot == null) return fail('Tường hết chỗ treo tranh - cất bớt tranh vào kho.');
         Object.assign(prop, { x: slot, y: 0, stored: false });
@@ -381,7 +383,8 @@ export function resolveOverlaps(ctx: SimContext): void {
     const def = ctx.content.props.get(p.def);
     if (def.wall) {
       // Tranh: khung không còn (đổi mặt bằng) thì treo sang khung trống, hết khung thì cất kho
-      if (!p.stored && p.x >= (roomOf(ctx).art?.length ?? 0)) {
+      if (!p.stored && !hasWalls(ctx)) p.stored = true;
+      else if (!p.stored && p.x >= (roomOf(ctx).art?.length ?? 0)) {
         const slot = freeArtSlot(ctx, p.uid);
         if (slot == null) p.stored = true;
         else p.x = slot;

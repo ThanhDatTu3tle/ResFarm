@@ -1,4 +1,5 @@
 import { randInt } from '../../core/rng';
+import { siteCuisine } from '../../data';
 import { hasAll } from '../helpers';
 import { nextWaypoint } from '../pathing';
 import { activeTables, footprint, roomOf, serviceSpot, tableById, tablePos, type Point } from '../layout';
@@ -531,14 +532,18 @@ export function greetSpot(ctx: SimContext): Point {
  * ngay trong cửa; đang trong quán mà cần ra thì đi tới ngay trong cửa (bằng pathing) rồi mới bước thẳng ra.
  */
 function outsideStep(ctx: SimContext, w: Point, target: Point): Point | null {
+  // Quán vỉa hè (Quán Ốc, giai đoạn xe đẩy): không có tường / cửa, đi thẳng theo pathing
+  if (siteCuisine(ctx.state) === 'oc') return null;
   const room = roomOf(ctx);
   const inDoor = { x: room.width / 2, y: room.height - 22 };
   const out = (p: Point) => p.y > room.height - 4;
   if (out(w) && !out(target)) return inDoor;
   // Đã tới khoảng cửa (ngang cửa, sát mép trước) thì bước thẳng ra - không thì vừa rời điểm cửa 1 bước lại bị kéo về,
   // người đứng xoay qua lại mãi ở cửa
+  // Bước thẳng ra theo phương dọc (chưa rẽ ngang): rẽ chéo ngay thì lệch khỏi vùng cửa khi còn trong quán, lại bị kéo về cửa -
+  // người đứng xoay qua lại mãi
   const atDoor = Math.abs(w.x - inDoor.x) < 30 && w.y >= inDoor.y - 1;
-  if (!out(w) && out(target)) return atDoor || Math.hypot(w.x - inDoor.x, w.y - inDoor.y) <= 1 ? target : nextWaypoint(ctx, w, inDoor);
+  if (!out(w) && out(target)) return atDoor || Math.hypot(w.x - inDoor.x, w.y - inDoor.y) <= 1 ? { x: w.x, y: room.height } : nextWaypoint(ctx, w, inDoor);
   return out(w) && out(target) ? target : null;
 }
 

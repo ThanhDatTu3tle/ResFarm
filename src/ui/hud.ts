@@ -333,16 +333,16 @@ export function settingsHtml(ui: UiState, prefs: { music: boolean; sfx: boolean 
         <button class="primary"${uiAttr('settings:close')}>Tiếp tục chơi</button>
       </section>
 
+      <div class="settings-pair">
       <section>
         <h3>Âm thanh</h3>
         <div class="settings-row">${toggle('music', prefs.music, '🎵', 'Nhạc nền')}${toggle('sfx', prefs.sfx, '🔊', 'Hiệu ứng âm thanh')}</div>
       </section>
-
-
       <section>
         <h3>Màn hình</h3>
         <div class="settings-row">${toggle('crayon', crayonEnabled(), '🖍️', 'Nét vẽ tay (màu sáp)')}${cuisine === 'kr' ? toggle('hoods', hoodsEnabled(), '🔥', 'Ống hút khói trên bàn nướng') : ''}<button${uiAttr('fullscreen')}>⛶ Toàn màn hình</button></div>
       </section>
+      </div>
 
       <section>
         <h3>Hướng dẫn nhanh</h3>

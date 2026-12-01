@@ -1,5 +1,6 @@
 import { itemIcon } from '../three/itemicons';
 import type { Game } from '../../sim/game';
+import { maxEnergyOf } from '../../sim/systems/crew';
 import { stockOf } from '../../sim/helpers';
 import { openContracts, shipperBlocked } from '../../sim/systems/contracts';
 import { callingTakeouts, takeoutItems, takeoutOpen } from '../../sim/systems/takeout';
@@ -90,7 +91,7 @@ export const contractsPanel: Panel = {
       ? `🛵 Anh shipper đang đi giao${s.trip.takeoutId != null ? ' (đơn giao tận nơi)' : ''}, về khoảng ${clockText(Math.ceil(s.trip.until / 10) * 10)}.`
       : blocked
         ? `🛵 ${blocked}`
-        : `🛵 Anh shipper đang ở quán, sẵn sàng đi giao (⚡ ${Math.round(s.energy)}/${content.balance.crew.shipperMaxEnergy}).`;
+        : `🛵 Anh shipper đang ở quán, sẵn sàng đi giao (⚡ ${Math.round(s.energy)}/${maxEnergyOf(game.ctx, 'shipper')}).`;
     const list = state.contracts
       .map((c) => {
         const items = c.items
@@ -117,7 +118,7 @@ export const contractsPanel: Panel = {
           <div class="row"><span class="big">${c.icon}</span>
             <div class="grow"><b>${esc(c.client)}</b><div class="muted">Thưởng ${coins(c.reward)} · ${c.xp} XP</div></div>
             ${action}</div>
-          <div class="chips">${items}</div>${tip}
+          <div class="tip-anchor"><div class="chips">${items}</div>${tip}</div>
         </div>`;
       })
       .join('');

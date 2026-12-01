@@ -2,7 +2,7 @@ import { modelIconLazy } from '../three/itemicons';
 import { decorModel } from '../three/showcase';
 import { makeProp } from '../three/props';
 import { makePet } from '../three/people';
-import { decorFor, type DecorDef, type DecorSlot, type ModifierKey } from '../../data';
+import { decorFor, siteCuisine, type DecorDef, type DecorSlot, type ModifierKey } from '../../data';
 import { decorSlotNames } from '../../data/decor';
 import type { Game } from '../../sim/game';
 import { cmd, esc, ui } from '../dom';
@@ -64,15 +64,16 @@ export const shopPanel: Panel = {
   render(game, uiState) {
     const { state, content } = game;
 
+    // Quán vỉa hè (Quán Ốc, giai đoạn xe đẩy): không có tường nên không có mục Sơn tường
+    const street = siteCuisine(state) === 'oc';
     const decorTabs = (Object.keys(decorSlotNames) as DecorSlot[])
+      .filter((slot) => !(street && slot === 'wall'))
       .map((slot) => {
         const cards = decorFor(content, state.cuisine)
           .filter((d) => d.slot === slot)
           .map((d) => decorCard(game, d, uiState))
           .join('');
-        // Quán Ốc ngoài trời: không có tường, mục này là màu dù che bếp (chỉ 2 màu dù riêng)
-        const title = slot === 'wall' && state.cuisine === 'oc' ? 'Màu dù' : decorSlotNames[slot];
-        return { id: 'decor-' + slot, label: title, html: cards };
+        return { id: 'decor-' + slot, label: decorSlotNames[slot], html: cards };
       });
 
     const equipment = content.upgrades
@@ -99,7 +100,7 @@ export const shopPanel: Panel = {
     const owned = (id: string) => state.restaurant.props.filter((p) => p.def === id).length;
     const props = content.props
       .all()
-      .filter((p) => !p.giftOnly && (!p.cuisine || p.cuisine === state.cuisine))
+      .filter((p) => !p.giftOnly && (!p.cuisine || p.cuisine === state.cuisine) && !(street && p.wall))
       .map((p) => {
         const levelOk = state.level >= p.level;
         const n = owned(p.id);

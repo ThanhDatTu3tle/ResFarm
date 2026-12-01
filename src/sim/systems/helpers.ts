@@ -4,7 +4,7 @@ import { activeTables, roomOf, tablePos } from '../layout';
 import { kitchenTierOf } from './kitchen';
 import type { HelperJob, HelperState } from '../state';
 import { fail, ok, type SimContext, type System } from '../types';
-import { dropWork } from './crew';
+import { dropWork, maxEnergyOf } from './crew';
 import { needOf, readyOrders, taskTaken } from './service';
 
 /**
@@ -53,7 +53,7 @@ export const helperSystem: System = {
       const used = new Set(r.helpers.map((h) => h.name));
       const name = b.names.find((n) => !used.has(n)) ?? `Nhân viên ${r.helpers.length + 1}`;
       const door = { x: roomOf(ctx).width / 2, y: roomOf(ctx).dining.y2 };
-      r.helpers.push({ id: `h${state.nextId++}`, name, look: r.helpers.length, ...door, tasks: [], carrying: [], jobs: { serve: true, menu: true, clean: true, mop: true }, energy: content.balance.crew.maxEnergy, fainted: false });
+      r.helpers.push({ id: `h${state.nextId++}`, name, look: r.helpers.length, ...door, tasks: [], carrying: [], jobs: { serve: true, menu: true, clean: true, mop: true }, energy: maxEnergyOf(ctx, `h${state.nextId - 1}`), fainted: false });
       return ok();
     },
     'helper/fire'(ctx, cmd) {

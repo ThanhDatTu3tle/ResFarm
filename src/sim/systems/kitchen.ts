@@ -2,7 +2,7 @@ import { modifier, spend } from '../helpers';
 import type { StaffState } from '../state';
 import { fail, ok, type SimContext } from '../types';
 import type { System } from '../types';
-import { tire } from './crew';
+import { maxEnergyOf, tire } from './crew';
 
 /**
  * Bếp: mỗi đầu bếp nấu 1 đơn một lúc, lấy đơn cũ nhất còn chờ.
@@ -108,7 +108,7 @@ export const kitchenCommands = {
     if (r.staff.length >= kitchenTierOf(ctx).chefs) return fail('Bếp chật rồi - nâng hạng bếp để thuê thêm đầu bếp.');
     if (ctx.state.crew.restaurantAway) return fail('Cả đội đang ở chợ - đợi về quán rồi thuê nhé.');
     if (!spend(ctx, ctx.content.balance.kitchen.chefHireCost)) return fail('Không đủ tiền.');
-    r.staff.push({ id: def.id, orderId: null, energy: ctx.content.balance.crew.chefMaxEnergy, fainted: false });
+    r.staff.push({ id: def.id, orderId: null, energy: maxEnergyOf(ctx, def.id), fainted: false });
     ctx.bus.emit('kitchen/changed', { tier: r.kitchenTier, chefs: r.staff.length });
     return ok();
   },

@@ -10,7 +10,7 @@ import { calendarOf, festivalOf, seasonalPrice } from '../src/sim/calendar';
 import { DAYS_PER_SEASON } from '../src/data/calendar';
 import { FARM_DAY } from '../src/data/farm';
 import { autoServeCommands } from '../src/sim/systems/service';
-import { billDue, missingEnergy } from '../src/sim/systems/crew';
+import { billDue, maxEnergyOf, missingEnergy } from '../src/sim/systems/crew';
 import { maxHelpers, zoneTables } from '../src/sim/systems/helpers';
 import { fullKitPlan } from '../src/sim/systems/home';
 import { sellPrice } from '../src/sim/systems/contracts';
@@ -1381,7 +1381,7 @@ describe('nhân viên phục vụ thuê thêm', () => {
     game.dispatch({ type: 'helper/setJob', helperId: h.id, job: 'menu', on: true });
     for (let i = 0; i < 40 && party.phase === 'seated'; i++) game.tick(0.5);
     expect(party.phase).toBe('browsing');
-    expect(h.energy).toBe(content.balance.crew.maxEnergy); // mang menu không tốn sức
+    expect(h.energy).toBe(maxEnergyOf(game.ctx, h.id)); // mang menu không tốn sức
   });
 
   it('cạn năng lượng thì xỉu (bỏ việc), bồi dưỡng 100 xu thì tỉnh lại', () => {
@@ -1404,7 +1404,7 @@ describe('nhân viên phục vụ thuê thêm', () => {
     expect(game.dispatch({ type: 'crew/revive', who: h.id }).ok).toBe(true);
     expect(game.state.money).toBe(money - content.balance.crew.reviveCost);
     expect(h.fainted).toBe(false);
-    expect(h.energy).toBe(content.balance.crew.maxEnergy / 2);
+    expect(h.energy).toBe(Math.round(maxEnergyOf(game.ctx, h.id) * content.balance.crew.reviveRatio));
   });
 
   it('giai đoạn 15: từ 2 nhân viên - người chơi làm quản lý, mỗi người giữ một bàn; có ngày 1 người bệnh nghỉ; đi chậm hơn bồi bàn', async () => {
@@ -2999,4 +2999,50 @@ describe('nông trại khoá tới cấp 20 + quán hạng 3', () => {
       b.farmUnlock = saved;
     }
   });
+});
+
+describe('Bồi bàn không xoay tại chỗ', () => {
+  it('xe đẩy: đi từ quầy tới bàn sát mép vỉa hè (pair2) mà không đi tới đi lui', () => {
+    for (const [cuisine, cart] of [['vn', true], ['oc', false]] as const) {
+      const game = new Game(content, { seed: 3, cuisine, cart });
+      game.tick(60);
+      const r = game.state.restaurant;
+      r.dirty.pair2 = [0];
+      expect(game.dispatch({ type: 'service/clean', tableId: 'pair2' }).ok).toBe(true);
+      let flips = 0;
+      let last: { x: number; y: number } | null = null;
+      let prev = { x: r.waiter.x, y: r.waiter.y };
+      for (let i = 0; i < 400 && r.dirty.pair2; i++) {
+        game.tick(0.03);
+        const d = { x: r.waiter.x - prev.x, y: r.waiter.y - prev.y };
+        if (last && Math.hypot(d.x, d.y) > 1e-6 && Math.hypot(last.x, last.y) > 1e-6 && d.x * last.x + d.y * last.y < 0) flips++;
+        if (Math.hypot(d.x, d.y) > 1e-6) last = d;
+        prev = { x: r.waiter.x, y: r.waiter.y };
+      }
+      expect(r.dirty.pair2).toBeUndefined();
+      expect(flips).toBeLessThan(2);
+    }
+  });
+});
+
+it('năng lượng tối đa tăng 5 mỗi cấp quán', () => {
+  const game = newGame(5);
+  const base = maxEnergyOf(game.ctx, 'waiter');
+  game.state.level = 4;
+  expect(maxEnergyOf(game.ctx, 'waiter')).toBe(base + 15);
+});
+
+it('quán vỉa hè (Quán Ốc, xe đẩy) không mua / treo được tranh tường', () => {
+  for (const [cuisine, cart] of [['oc', false], ['vn', true]] as const) {
+    const game = new Game(content, { seed: 2, cuisine, cart });
+    game.state.money = 99999;
+    game.state.level = 30;
+    const art = content.props.all().find((p) => p.wall && !p.giftOnly && (!p.cuisine || p.cuisine === game.state.cuisine)) ?? content.props.all().find((p) => p.wall && p.cuisine === 'vn')!;
+    if (!art.cuisine || art.cuisine === game.state.cuisine) expect(game.dispatch({ type: 'prop/buy', propId: art.id }).ok).toBe(false);
+    // Tranh đã treo từ trước (save cũ): nạp lại thì tự cất kho
+    if (art.cuisine && art.cuisine !== game.state.cuisine) continue;
+    game.state.restaurant.props.push({ uid: 'old', def: art.id, x: 0, y: 0, rot: 0, stored: false });
+    const again = deserialize(serialize(game.state), content)!;
+    expect(again.restaurant.props.find((p) => p.uid === 'old')?.stored).toBe(true);
+  }
 });

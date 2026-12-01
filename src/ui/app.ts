@@ -744,7 +744,8 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     document.body.classList.toggle('drawer-open', !!panel);
     $('drawer').classList.toggle('modal', !!panel?.modal);
     if ($('drawer').dataset.panel !== (panel?.id ?? '')) $('drawer').dataset.panel = panel?.id ?? '';
-    morph(
+    // Đang xem trước nội thất toàn quán: bảng Siêu thị ẩn đi, khỏi dựng lại HTML mỗi khung hình
+    if (!ui.decorView) morph(
       $('drawer'),
       panel
         ? `<div class="drawer-head" data-key="h-${panel.id}">${panel.modal ? `<b class="plank">${esc(panel.label)}</b>` : `<b>${panel.icon} ${esc(panel.label)}</b>`}<button class="x-close"${uiAttr('drawer:')} aria-label="Đóng">✕</button></div>
@@ -1472,7 +1473,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     stage.env.editLayout = ui.editLayout;
     stage.env.editSelected = ui.editSelected;
     // Dialog lớn che gần hết màn hình: cảnh 3D phía sau chỉ vẽ ~15 khung/giây (đỡ giật khi cuộn / bấm trong dialog)
-    const covered = !!panels.find((p) => p.id === ui.drawer)?.modal || ui.settings || ui.calendar != null || friends.open || ui.questOpen;
+    const covered = (!!panels.find((p) => p.id === ui.drawer)?.modal && !ui.decorView) || ui.settings || ui.calendar != null || friends.open || ui.questOpen;
     sceneAcc += dt;
     if (!covered || sceneAcc >= 1 / 15) {
       stage.render(sceneAcc, speed);

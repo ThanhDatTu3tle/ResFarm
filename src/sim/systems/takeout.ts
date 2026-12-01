@@ -4,7 +4,7 @@ import { addReputation, addXp, earn, hasAll, modifier, removeAll, spend } from '
 import type { ItemStack } from '../../data';
 import type { CourierState, ShipperState, TakeoutOrder } from '../state';
 import { fail, ok, type SimContext, type System } from '../types';
-import { tire } from './crew';
+import { maxEnergyOf, tire } from './crew';
 import { bumpQuest } from './quests';
 
 /**
@@ -193,7 +193,7 @@ export const takeoutSystem: System = {
       if (!takeoutOpen(ctx)) return fail(`Nâng quán lên hạng ${content.room.tiers[b.tier - 1].name} để mở giao tận nơi.`);
       if (r.couriers.length >= b.maxCouriers) return fail('Đã đủ shipper rồi.');
       if (!spend(ctx, b.hireCost)) return fail('Không đủ tiền.');
-      r.couriers.push({ id: `courier${state.nextId++}`, name: COURIER_NAMES[r.couriers.length % COURIER_NAMES.length], energy: content.balance.crew.shipperMaxEnergy, fainted: false, trip: null });
+      r.couriers.push({ id: `courier${state.nextId++}`, name: COURIER_NAMES[r.couriers.length % COURIER_NAMES.length], energy: maxEnergyOf(ctx, `courier${state.nextId - 1}`), fainted: false, trip: null });
       return ok();
     },
     'courier/fire'(ctx, cmd) {
