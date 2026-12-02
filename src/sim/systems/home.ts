@@ -1,5 +1,5 @@
 import { spend } from '../helpers';
-import { recipesFor } from '../../data';
+import { lineRecipes } from '../../data';
 import { activeTables, canPlaceProp, canPlaceTable, findFreeSpot, footprint, freeArtSlot, hasWalls, LAYOUT_GRID, occupiedSeats, propRect, roomOf, tableById, withRotation } from '../layout';
 import { TABLE_CAPS, TABLE_EXTRA_BY_TIER } from './helpers';
 import { OWNER_NAME_MAX, type GameState, type PropState } from '../state';
@@ -253,7 +253,7 @@ export const homeSystem: System = {
       const home = roomOf(ctx).waiterHome;
       for (const w of [r.waiter, ...r.helpers]) Object.assign(w, home, { tasks: [], carrying: [] });
       // Lên quán bán được cả thực đơn của quán: mở sẵn các món khởi đầu
-      for (const rec of recipesFor(content, state.cuisine)) {
+      for (const rec of lineRecipes(content, state)) {
         if (rec.unlock.level > 1 || rec.unlock.cost > 0 || state.menu.unlocked.includes(rec.id)) continue;
         state.menu.unlocked.push(rec.id);
         state.menu.active.push(rec.id);

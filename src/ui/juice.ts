@@ -1,4 +1,6 @@
 import { CSS_BACK } from './ease';
+import { esc } from './dom';
+import { iconTag } from './icons';
 
 /**
  * "JUICE" phía DOM: biểu tượng bay về HUD, phần tử nảy, chữ nổi, bộ đếm số chạy dần.
@@ -45,7 +47,7 @@ export function flyIcon(layer: HTMLElement, icon: string, from: Point, to: Eleme
   const el = document.createElement('span');
   el.className = opts.cls ? `fly ${opts.cls}` : 'fly';
   if (icon.startsWith('<')) el.innerHTML = icon;
-  else el.textContent = icon;
+  else el.innerHTML = iconTag(icon) ?? esc(icon);
   el.style.fontSize = `${opts.size ?? 26}px`;
   layer.appendChild(el);
 

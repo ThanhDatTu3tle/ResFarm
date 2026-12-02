@@ -5,7 +5,7 @@ import { modifier } from '../src/sim/helpers';
 import { deserialize, readSnapshot, serialize } from '../src/sim/save';
 import { canPlaceTable, roomOf, seatSpots, serviceSpot, tablePos } from '../src/sim/layout';
 import { activeTables, findSeats, spawnParty } from '../src/sim/systems/customers';
-import { priceOf } from '../src/sim/systems/market';
+import { priceOf, shopRank, stallItems } from '../src/sim/systems/market';
 import { calendarOf, festivalOf, seasonalPrice } from '../src/sim/calendar';
 import { DAYS_PER_SEASON } from '../src/data/calendar';
 import { FARM_DAY } from '../src/data/farm';
@@ -85,13 +85,14 @@ function quietGame(cuisine?: CuisineId): Game {
 }
 
 describe('nội dung', () => {
-  it('hợp lệ; quán khởi đầu có quầy 3 ghế đơn + 1 bàn bốn + 2 bàn đôi (quán ốc: 3 bàn đôi, không có quầy)', () => {
+  it('hợp lệ; quán khởi đầu có quầy 3 ghế đơn + 1 bàn bốn + 2 bàn đôi (lề đường / quán ốc: 1 bàn bốn + 2 bàn đôi xếp một hàng, không có quầy)', () => {
     const start = activeTables(newGame(42, 'kr').ctx);
     expect(start.map((t) => t.seats).sort()).toEqual([2, 2, 3, 4]);
     expect(start.filter((t) => t.shared)).toHaveLength(1);
     const oc = new Game(content, { seed: 1, cuisine: 'oc' });
     const street = activeTables(oc.ctx);
-    expect(street.map((t) => t.seats).sort()).toEqual([2, 2, 2, 4]);
+    expect(street.map((t) => t.seats).sort()).toEqual([2, 2, 4]);
+    expect(new Set(street.map((t) => tablePos(oc.ctx, t).y)).size).toBe(1); // một hàng ngang
     expect(street.some((t) => t.shared)).toBe(false);
     for (const t of street) expect(canPlaceTable(oc.ctx, t.id, tablePos(oc.ctx, t).x, tablePos(oc.ctx, t).y), t.id).toBeNull();
     // Khách đi một mình ở quán ốc ngồi bàn đôi
@@ -124,10 +125,10 @@ describe('nội dung', () => {
     expect(canPlaceTable(jp.ctx, 'medium', 100, 200)).not.toBeNull(); // trong gian bếp
     const vn = new Game(content, { seed: 1, cuisine: 'vn' });
     const vt = activeTables(vn.ctx);
-    expect(vt.map((t) => t.seats).sort()).toEqual([1, 1, 2, 2, 4]);
+    expect(vt.map((t) => t.seats).sort()).toEqual([2, 2, 4]);
     expect(vt.some((t) => t.shared)).toBe(false);
     for (const t of vt) expect(canPlaceTable(vn.ctx, t.id, tablePos(vn.ctx, t).x, tablePos(vn.ctx, t).y), t.id).toBeNull();
-    expect(findSeats(vn.ctx, 1)?.tableId).toMatch(/single/);
+    expect(findSeats(vn.ctx, 1)?.tableId).toMatch(/^pair/); // không có bàn đơn: khách lẻ ngồi bàn đôi
     expect(canPlaceTable(vn.ctx, 'pair', 80, 400)).not.toBeNull(); // bếp sát cửa bên trái
   });
 });
@@ -152,6 +153,29 @@ describe('chợ', () => {
     expect(game.state.inventory.onion).toBe(3);
     expect(game.dispatch({ type: 'market/buy', stallId: 'meat', itemId: 'beef', qty: 999 }).ok).toBe(false);
     expect(game.dispatch({ type: 'market/buy', stallId: 'produce', itemId: 'beef', qty: 1 }).ok).toBe(false);
+  });
+
+  it('sạp thịt bày hàng theo hạng quán: lề đường ít loại, nhà hàng đủ loại', () => {
+    const oc = new Game(content, { seed: 1, cuisine: 'oc' });
+    expect(shopRank(oc.ctx)).toBe(1);
+    expect(stallItems(oc.ctx, 'meat').length).toBeLessThanOrEqual(5);
+    expect(oc.dispatch({ type: 'market/buy', stallId: 'meat', itemId: 'tbone', qty: 1 }).ok).toBe(false);
+    const vn = new Game(content, { seed: 1, cuisine: 'vn' });
+    expect(shopRank(vn.ctx)).toBe(2);
+    expect(stallItems(vn.ctx, 'meat')).toContain('pork_belly');
+    expect(stallItems(vn.ctx, 'meat')).not.toContain('tbone');
+    vn.state.restaurant.tier = 4;
+    expect(stallItems(vn.ctx, 'meat')).toContain('tbone');
+    expect(vn.dispatch({ type: 'market/buy', stallId: 'meat', itemId: 'tbone', qty: 1 }).ok).toBe(true);
+  });
+
+  it('đồ đặc trưng một nước chỉ bán cho ván nước đó', () => {
+    const vn = new Game(content, { seed: 1, cuisine: 'vn' });
+    const jp = new Game(content, { seed: 1, cuisine: 'jp' });
+    expect(stallItems(vn.ctx, 'meat')).toContain('cha_lua');
+    expect(stallItems(jp.ctx, 'meat')).not.toContain('cha_lua');
+    expect(stallItems(jp.ctx, 'dry')).not.toContain('pate');
+    expect(jp.dispatch({ type: 'market/buy', stallId: 'dry', itemId: 'pate', qty: 1 }).ok).toBe(false);
   });
 });
 
@@ -886,7 +910,7 @@ describe('ao nhiều loại', () => {
     for (const c of ['vn', 'oc', 'jp', 'kr'] as const) {
       const game = newGame(42, c);
       expect(game.state.stage).toBe('shop');
-      expect(lineOf(game.ctx).shop.cuisine).toBe(c);
+      expect(lineOf(game.ctx).shop.cuisine).toBe(c === 'oc' ? 'vn' : c); // xe ốc dạo giờ lên Quán Việt; ván Quán Ốc cũ vẫn chơi tiếp
       expect(countryOf(game.ctx)).toBe(expectCountry[c]);
       const old = JSON.parse(serialize(game.state));
       old.version = 28;
@@ -903,7 +927,15 @@ describe('ao nhiều loại', () => {
     const { state, ctx } = game;
     expect(state.stage).toBe('cart');
     expect(state.menu.unlocked).toEqual(['hu_tieu_go']);
-    expect(roomOf(ctx).pass).toEqual(roomOf(new Game(content, { seed: 7, cuisine: 'oc' }).ctx).pass); // vỉa hè như quán ốc
+    const ocRoom = roomOf(new Game(content, { seed: 7, cuisine: 'oc' }).ctx);
+    expect(roomOf(ctx).height).toBe(ocRoom.height); // vỉa hè như quán ốc
+    // Xe sát vỉa hè: quầy line ngay cạnh phải xe (hàng trước), bàn bốn ra hàng trước bên kia, các bàn khác lùi vào hàng sau
+    expect(roomOf(ctx).pass.y).toBeGreaterThan(ocRoom.pass.y);
+    expect(roomOf(ctx).pass.x).toBeLessThan(ocRoom.pass.x);
+    for (const t of activeTables(ctx)) {
+      if (t.id === 'medium') expect(t.x - t.w / 2).toBeGreaterThan(roomOf(ctx).pass.x + 40);
+      else expect(t.y).toBeLessThan(roomOf(ctx).pass.y - 60);
+    }
     expect(game.dispatch({ type: 'menu/unlock', recipeId: 'pho' }).ok).toBe(false);
     Object.assign(state, { money: 1e5, level: 20 });
     expect(game.dispatch({ type: 'restaurant/upgrade' }).ok).toBe(false);
@@ -912,15 +944,23 @@ describe('ao nhiều loại', () => {
     // Chạy một ngày ở xe đẩy: khách vẫn tới ăn
     runDay(game);
     expect(state.stats.total.guestsServed).toBeGreaterThan(0);
-    state.level = 3;
+    state.level = 4;
     state.restaurant.parties = [];
     expect(game.dispatch({ type: 'line/openShop' }).ok).toBe(false); // chưa đủ cấp
-    state.level = 4;
+    state.level = 5;
     const money = state.money;
     expect(game.dispatch({ type: 'line/openShop' }).ok).toBe(true);
     expect(state.stage).toBe('shop');
-    expect(state.money).toBe(money - 800);
+    expect(state.money).toBe(money - 2000);
     expect(state.menu.unlocked).toEqual(expect.arrayContaining(['hu_tieu_go', 'hu_tieu', 'egg_rice', 'stir_cabbage']));
+    // Xe ốc dạo cũng lên Quán Việt, món ốc của xe vẫn nằm trong thực đơn quán
+    const oc = new Game(content, { seed: 3, cuisine: 'vn', line: 'vn_oc', cart: true });
+    expect(oc.state.menu.unlocked).toContain('tom_nuong');
+    Object.assign(oc.state, { money: 1e5, level: 5 });
+    expect(oc.dispatch({ type: 'line/openShop' }).ok).toBe(true);
+    expect(oc.state.cuisine).toBe('vn');
+    expect(oc.state.menu.unlocked).toEqual(expect.arrayContaining(['tom_nuong', 'egg_rice']));
+    expect(oc.dispatch({ type: 'menu/unlock', recipeId: 'oc_huong_sot_pho_mai' }).ok).toBe(true);
     expect(roomOf(ctx).plan).toBe('front'); // mặt bằng Quán Việt
     const back = deserialize(serialize(state), content)!;
     expect(back.stage).toBe('shop');

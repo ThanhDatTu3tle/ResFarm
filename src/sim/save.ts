@@ -1,5 +1,5 @@
 import { farmTools } from '../data/farmhands';
-import { DEFAULT_LINE, decorFor, defaultDecor, roomFor, type Content, type CuisineId } from '../data';
+import { DEFAULT_LINE, decorFor, lineRecipes, defaultDecor, roomFor, type Content, type CuisineId } from '../data';
 import { EventBus } from '../core/events';
 import { canPlaceTable } from './layout';
 import { resolveOverlaps } from './systems/home';
@@ -172,11 +172,14 @@ export function deserialize(raw: string | null, content: Content): GameState | n
 function reconcile(state: GameState, content: Content): GameState {
   for (const id of Object.keys(state.inventory)) if (!content.items.has(id)) delete state.inventory[id];
   if (!content.cuisines.has(state.cuisine)) state.cuisine = 'vn';
-  // Dòng quán phải có thật và khớp phong cách quán đang chơi; giai đoạn xe đẩy chưa làm nên luôn là quán
+  // Ván cũ đang bán xe ốc dạo (khi đó lên Quán Ốc): giờ dòng này lên Quán Việt - theo phong cách quán mới của dòng
+  if (state.stage === 'cart' && content.lines.has(state.line)) state.cuisine = content.lines.get(state.line).shop.cuisine;
+  // Dòng quán phải có thật và khớp phong cách quán đang chơi
   if (!content.lines.has(state.line) || content.lines.get(state.line).shop.cuisine !== state.cuisine) state.line = DEFAULT_LINE[state.cuisine];
   if (state.stage !== 'shop' && !(state.stage === 'cart' && content.lines.get(state.line).cart.ready)) state.stage = 'shop';
   state.owner = cleanOwner(state.owner);
-  state.menu.unlocked = state.menu.unlocked.filter((id) => content.recipes.has(id) && content.recipes.get(id).cuisine === state.cuisine);
+  const sells = new Set(lineRecipes(content, state).map((r) => r.id));
+  state.menu.unlocked = state.menu.unlocked.filter((id) => sells.has(id));
   state.menu.active = state.menu.active.filter((id) => state.menu.unlocked.includes(id));
   state.upgrades = state.upgrades.filter((id) => content.upgrades.has(id));
 

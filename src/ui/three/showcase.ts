@@ -97,12 +97,12 @@ export function tableSet(c: CuisineId, kind: 'pair' | 'four' | 'six' | 'counter'
 const OC_WOOD = { top: 0x7d6743, base: 0x634f30, seat: 0x7d6743 };
 
 /** Quán Ốc bậc 2 (inox: bàn inox gấp + ghế nhựa lưng nan) và bộ sang trọng (wood: bàn gỗ + ghế lưng con tiện), đủ 4 cỡ bàn. */
-export function ocSet(kind: 'single' | 'pair' | 'four' | 'six', style: 'inox' | 'wood' | 'bamboo'): THREE.Group {
+export function ocSet(kind: 'pair' | 'four' | 'six', style: 'inox' | 'wood' | 'bamboo'): THREE.Group {
   const g = group(null);
-  const [w, d] = { single: [0.8, 0.8], pair: [1.27, 1.27], four: [2.18, 1.38], six: [3.4, 1.4] }[kind];
+  const [w, d] = { pair: [1.27, 1.27], four: [2.18, 1.38], six: [3.4, 1.4] }[kind];
   const top = 0.75;
   const wood = style === 'wood' ? woodMats(OC_WOOD) : null;
-  const seatsN = { single: 1, pair: 2, four: 4, six: 6 }[kind];
+  const seatsN = { pair: 2, four: 4, six: 6 }[kind];
   if (wood) joinedTables(g, w, d, seatsN, 3, (sub, sw, sd, s) => buildWoodTable(sub, sw, sd, top, wood, s));
   else if (style === 'bamboo') joinedTables(g, w, d, seatsN, 3, (sub, sw, sd, s) => buildBambooTable(sub, sw, sd, top - 0.05, s));
   else joinedTables(g, w, d, seatsN, 3, (sub, sw, sd, s) => buildInoxTable(sub, sw, sd, top, s));
@@ -111,8 +111,7 @@ export function ocSet(kind: 'single' | 'pair' | 'four' | 'six', style: 'inox' | 
   const ex = w / 2 + 0.42;
   const ez = d / 2 + 0.42;
   const seats: [number, number, number][] =
-    kind === 'single' ? [[0, ez, Math.PI]]
-    : kind === 'pair' ? [[-ex, 0, Math.PI / 2], [ex, 0, -Math.PI / 2]]
+    kind === 'pair' ? [[-ex, 0, Math.PI / 2], [ex, 0, -Math.PI / 2]]
     : kind === 'four' ? [[-w / 4, -ez, 0], [w / 4, -ez, 0], [-w / 4, ez, Math.PI], [w / 4, ez, Math.PI]]
     : [-w / 3, 0, w / 3].flatMap((x): [number, number, number][] => [[x, -ez, 0], [x, ez, Math.PI]]);
   seats.forEach(([x, z, r], i) => {
@@ -204,7 +203,7 @@ export function decorModel(d: DecorDef, cuisine: CuisineId, seats = 4): THREE.Ob
   if (cuisine === 'oc') {
     const oc = { inox_oc: 'inox', bamboo_oc: 'bamboo', wood_oc: 'wood' } as const;
     const st = d.style && d.style in oc ? oc[d.style as keyof typeof oc] : null;
-    return st ? ocSet(seats <= 1 ? 'single' : kind, st) : tableSet('oc', kind === 'six' ? 'four' : kind);
+    return st ? ocSet(kind, st) : tableSet('oc', kind === 'six' ? 'four' : kind);
   }
   return tableSet(cuisine, kind, d.style as Parameters<typeof tableSet>[2]);
 }

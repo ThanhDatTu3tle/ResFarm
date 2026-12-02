@@ -46,6 +46,11 @@ const THROUGH = 4.2;
 /** Bãi xe máy: mép trong cách tường trái quán MOTO_X1 m (ngay ngoài bãi ô tô), rộng MOTO_W m. */
 const MOTO_X1 = 5.8;
 export const MOTO_W = 4.7;
+/** Quán lề đường: 2 dãy xe máy đậu trên bãi cỏ ngay sát mép trái quán (cách tường quán, m) + lối xe chạy vào. */
+const GRASS_MOTO = [0.95, 2.6];
+const GRASS_AISLE = 4.1;
+/** Quán lề đường: ô tô đậu lấn vỉa hè, xa hơn lối xe máy vào bãi cỏ. */
+const GRASS_CAR_X = 6.6;
 
 export interface CurbDims {
   halfW: number;
@@ -59,8 +64,15 @@ export interface CurbDims {
   terrazzo?: boolean;
   /** Phố Nhật: vỉa hè gạch block xám, chữ sơn trên đường, cột điện bê tông giăng dây. */
   japan?: 'jp' | 'kr';
+  /**
+   * Quán lề đường (xe đẩy, Quán Ốc): không có bãi xe tráng nhựa - bãi cỏ trống chỉ cho xe máy đậu, ô tô đậu lấn lên vỉa hè
+   * bên trái quán (song song mép đường).
+   */
+  grassLot?: boolean;
   /** Phố Việt / quán ốc: cột điện bê tông kiểu Việt Nam (biến áp, hộp công tơ, cuộn dây rối, dây điện chằng chịt). */
   vietPoles?: boolean;
+  /** Đỉnh cột điện cạnh xe hủ tiếu: kéo dây điện võng nối sang 2 cột ngoài đường gần nhất. */
+  feed?: [number, number, number];
 }
 
 /** Cả hai bãi đều bên trái quán: đầu xe quay về phía quán (+x). */
@@ -71,9 +83,10 @@ function parkedHeading(_mode: Exclude<Mode, 'walk'>): number {
 export class Curbside {
   private rides = new Map<number, GuestRide>();
   private through: Through[] = [];
-  private guard: THREE.Group;
+  /** Bác bảo vệ bãi giữ xe (quán lề đường không có). */
+  private guard: THREE.Group | null = null;
   /** Bác bảo vệ nhắc khách lúc có xe máy vào bãi. */
-  private guardTalk: Chatter;
+  private guardTalk: Chatter | null = null;
   private lanes: [number, number];
   private motoSlots: P[] = [];
   private carSlots: P[] = [];
@@ -90,14 +103,15 @@ export class Curbside {
     this.lanes = [frontZ + ROAD_MID - 1.2, frontZ + ROAD_MID + 1.6];
     this.busStop = [d.door[0] - 2.6, frontZ + SIDEWALK + 0.95];
     this.sidewalkZ = frontZ + 2.1;
-    this.aisle = { moto: -halfW - MOTO_X1 - 3.9, car: -halfW - 4.6 };
+    this.aisle = { moto: d.grassLot ? -halfW - GRASS_AISLE : -halfW - MOTO_X1 - 3.9, car: -halfW - 4.6 };
     // Đường, vỉa hè, hai bãi xe (vạch, biển P): cảnh tĩnh → gộp mesh (merge.ts)
     mergeAdded(root, () => {
       if (!d.hasRoad) this.buildRoad();
-      this.buildLots();
+      if (d.grassLot) this.buildGrassLot();
+      else this.buildLots();
     }, false);
-    this.guard = this.buildGuard(-halfW - MOTO_X1 - 5.1, frontZ + 1.4);
-    this.guardTalk = new Chatter(this.guard, ['Gửi xe bên này nha!', 'Vô từ từ thôi nha!', 'Dắt xe vô trong nè!', 'Nhớ lấy vé xe nha!'], 1.95, 3, 0.2);
+    if (!d.grassLot) this.guard = this.buildGuard(-halfW - MOTO_X1 - 5.1, frontZ + 1.4);
+    if (this.guard) this.guardTalk = new Chatter(this.guard, ['Gửi xe bên này nha!', 'Vô từ từ thôi nha!', 'Dắt xe vô trong nè!', 'Nhớ lấy vé xe nha!'], 1.95, 3, 0.2);
     this.buildThrough();
     if (d.vietPoles) this.buildVietPoles();
     // (chỉ bản dev) ?fullpark: lấp kín hai bãi bằng xe đậu sẵn để xem bãi đầy trông ra sao
@@ -252,6 +266,25 @@ export class Curbside {
         r.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat));
       }
     }
+    // Cột điện cạnh xe hủ tiếu: mỗi bên 4 sợi võng nối sang cột ngoài đường gần nhất
+    if (this.d.feed) {
+      const [fx, fy, fz] = this.d.feed;
+      const near = [tops.filter((t) => t.x < fx).pop(), tops.find((t) => t.x > fx)];
+      for (const t of near) {
+        if (!t) continue;
+        for (let w = 0; w < 4; w++) {
+          const y0 = fy - 0.47 - (w % 2) * 0.7;
+          const x0 = fx + (w < 2 ? -0.8 : 0.8) * (t.x < fx ? 1 : 0.5);
+          const y1 = t.y - 0.6 - rnd() * 1.6;
+          const sag = 0.5 + rnd() * 0.6;
+          const pts = Array.from({ length: 21 }, (_, k) => {
+            const u = k / 20;
+            return new THREE.Vector3(x0 + (t.x - x0) * u, y0 + (y1 - y0) * u - Math.sin(u * Math.PI) * sag, fz + (t.z - fz) * u);
+          });
+          r.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat));
+        }
+      }
+    }
     // Vài sợi buông thõng từ đỉnh cột
     for (const t of tops) {
       for (let k = 0; k < 2; k++) {
@@ -294,6 +327,44 @@ export class Curbside {
     for (let k = 0; k <= nCar; k++) mesh(r, G.box(2.6, 0.01, 0.05), 0xf3efe6, { p: [-halfW - 1.9, 0.04, z2 - k * 1.8], cast: false });
     this.sign(mx2 + 0.2, frontZ + 0.3, 'GIỮ XE', '🏍️');
     this.sign(cx2 + 0.2, frontZ + 0.3, 'Ô TÔ', '🚗');
+  }
+
+  /**
+   * Quán lề đường: bãi đất cỏ bên trái quán (cỏ lổn nhổn, vệt đất mòn bánh xe) cho xe máy đậu 2 dãy ngay sát mép quán,
+   * tấm bìa "GIỮ XE" viết tay dựng cột (không bảo vệ); ô tô không có bãi, đậu lấn lên vỉa hè xa hơn, đầu xe theo chiều đường.
+   */
+  private buildGrassLot(): void {
+    const r = this.root;
+    const { halfW, frontZ, backZ } = this.d;
+    const z1 = backZ + 0.6;
+    const z2 = frontZ - 0.2;
+    const len = z2 - z1;
+    const x1 = -halfW - 0.3;
+    const x2 = -halfW - MOTO_X1 - MOTO_W;
+    mesh(r, G.box(x1 - x2, 0.04, len + 0.4), 0x8cbf5a, { p: [(x1 + x2) / 2, 0.005, (z1 + z2) / 2], cast: false, receive: true });
+    // Vệt đất mòn: lối xe chạy dọc bãi + chỗ đậu
+    const rows = GRASS_MOTO.map((m) => -halfW - m);
+    mesh(r, G.box(1.3, 0.045, len), 0xb59a6a, { p: [this.aisle.moto + 0.2, 0.01, (z1 + z2) / 2], cast: false });
+    for (const x of rows) mesh(r, G.box(1.2, 0.042, len), 0xa8b86a, { p: [x, 0.008, (z1 + z2) / 2], cast: false });
+    // Cụm cỏ lổn nhổn
+    for (let k = 0; k < 40; k++) {
+      const x = x2 + ((k * 37) % 97) / 97 * (x1 - x2);
+      const z = z1 + ((k * 53) % 89) / 89 * len;
+      mesh(r, G.cone(0.08, 0.16, 5), k % 3 ? 0x6fa848 : 0x5f9a3e, { p: [x, 0.08, z], cast: false });
+    }
+    const nMoto = Math.floor(len / 0.62);
+    for (const x of rows) for (let k = 0; k < nMoto; k++) this.motoSlots.push([x, z2 - 0.35 - k * 0.62]);
+    // Ô tô đậu trên vỉa hè bên trái quán, song song đường
+    const sz = frontZ + 1.25;
+    for (let k = 0; k < 2; k++) this.carSlots.push([-halfW - GRASS_CAR_X - k * 4.8, sz]);
+    // Tấm bìa giữ xe viết tay
+    const g = group(r, { p: [this.aisle.moto - 1.0, 0, frontZ + 0.2] });
+    mesh(g, G.box(0.06, 1.3, 0.06), 0x8a6a4a, { p: [0, 0.65, 0] });
+    mesh(g, G.box(0.9, 0.5, 0.03), 0xd9b27a, { p: [0, 1.25, 0.04], r: [0, 0, 0.05] });
+    const t = signText('GIỮ XE', '#3a2a1e', 0.8, 0.3);
+    t.position.set(0, 1.27, 0.06);
+    t.rotation.z = 0.05;
+    g.add(t);
   }
 
   private sign(x: number, z: number, text: string, icon: string): void {
@@ -378,6 +449,7 @@ export class Curbside {
   entryVia(partyId: number): P[] {
     const ride = this.rides.get(partyId);
     if (!ride) return [this.d.door];
+    if (ride.mode === 'car' && this.d.grassLot) return [[this.slotOf(ride)[0], this.sidewalkZ], this.d.door];
     const aisle = this.aisle[ride.mode];
     return [[aisle, this.slotOf(ride)[1]], [aisle, this.sidewalkZ], this.d.door];
   }
@@ -388,6 +460,7 @@ export class Curbside {
     if (ride) {
       const aisle = this.aisle[ride.mode];
       const slot = this.slotOf(ride);
+      if (ride.mode === 'car' && this.d.grassLot) return [[slot[0], this.sidewalkZ], slot];
       return [[aisle, this.sidewalkZ], [aisle, slot[1]], slot];
     }
     if (this.tourIds.has(partyId)) return [this.busDoor()];
@@ -456,7 +529,12 @@ export class Curbside {
       const g = mode === 'moto' ? makeScooter(color, rider!) : makeCar(CAR_COLORS[(id * 5) % CAR_COLORS.length], CAR_KINDS[(id * 7) % CAR_KINDS.length]);
       // Chạy trên đường tới đầu bãi → rẽ vào lối đi dọc bãi → quay đầu xe vào tường quán
       const aisle = this.aisle[mode];
-      const path: P[] = mode === 'moto' ? [[aisle + 12, lanes[1]], [aisle, lanes[1]], [aisle, sz], [sx, sz]] : [[aisle - 12, lanes[0]], [aisle, lanes[0]], [aisle, sz], [sx, sz]];
+      const path: P[] =
+        mode === 'moto'
+          ? [[aisle + 12, lanes[1]], [aisle, lanes[1]], [aisle, sz], [sx, sz]]
+          : this.d.grassLot
+            ? [[sx - 14, lanes[0]], [sx - 4, lanes[0]], [sx, sz]]
+            : [[aisle - 12, lanes[0]], [aisle, lanes[0]], [aisle, sz], [sx, sz]];
       const ride: GuestRide = { g, rider, mode, slot, path, phase: instant ? 'parked' : 'arrive', heading: 0 };
       const start = instant ? path[path.length - 1] : path[0];
       g.position.set(start[0], 0, start[1]);
@@ -474,7 +552,13 @@ export class Curbside {
       if (ride.phase !== 'parked' || alive.has(id) || present.has(id)) continue;
       const aisle = this.aisle[ride.mode];
       const pz = ride.g.position.z;
-      ride.path = ride.mode === 'moto' ? [[aisle, pz], [aisle, lanes[0]], [aisle + 16, lanes[0]]] : [[aisle, pz], [aisle, lanes[1]], [aisle - 16, lanes[1]]];
+      const px = ride.g.position.x;
+      ride.path =
+        ride.mode === 'moto'
+          ? [[aisle, pz], [aisle, lanes[0]], [aisle + 16, lanes[0]]]
+          : this.d.grassLot
+            ? [[px + 4, lanes[0]], [px + 30, lanes[0]]] // ô tô đậu vỉa hè: chạy thẳng xuống đường đi tiếp
+            : [[aisle, pz], [aisle, lanes[1]], [aisle - 16, lanes[1]]];
       ride.phase = 'leave';
       if (ride.rider) ride.rider.visible = true;
     }
@@ -529,9 +613,11 @@ export class Curbside {
     // Bác bảo vệ: xe máy đang vào bãi thì quay ra vẫy tay chỉ chỗ; rảnh thì đứng ngó đường
     const busy = [...this.rides.values()].some((r) => r.mode === 'moto' && r.phase !== 'parked');
     const face = busy ? 1.2 : 0.4 + Math.sin(t * 0.3) * 0.5;
-    this.guard.rotation.y += (face - this.guard.rotation.y) * Math.min(1, dt * 3);
-    animatePerson(this.guard, t, { wave: busy ? 1 : 0 });
-    this.guardTalk.update(t, busy);
+    if (this.guard) {
+      this.guard.rotation.y += (face - this.guard.rotation.y) * Math.min(1, dt * 3);
+      animatePerson(this.guard, t, { wave: busy ? 1 : 0 });
+      this.guardTalk?.update(t, busy);
+    }
   }
 }
 

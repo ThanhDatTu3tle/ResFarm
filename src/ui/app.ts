@@ -1,4 +1,5 @@
 import { itemIcon } from './three/itemicons';
+import { iconify } from './icons';
 import { achievements } from '../data/achievements';
 import { farmTools } from '../data/farmhands';
 import type * as THREE from 'three';
@@ -14,7 +15,7 @@ import { cleanOwner, ownerName, type GameState, type OwnerProfile, type Tutorial
 import { inShift } from '../sim/systems/customers';
 import { festivals, seasons } from '../data/calendar';
 import { calendarOf } from '../sim/calendar';
-import { createContent, decorFor, recipesFor, type Content, type CuisineId, type MillType } from '../data';
+import { createContent, decorFor, lineRecipes, type Content, type CuisineId, type MillType } from '../data';
 import { Game } from '../sim/game';
 import { deserialize, readSnapshot, serialize } from '../sim/save';
 import { addFriend, deleteMe, friendSnapshot, inviteLink, listFriends, onlineEnabled, pushSnapshot, qrSvg, removeFriend, setSharing, signIn, takeInvite, usedBefore } from './online';
@@ -149,7 +150,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     }
   } else game.tick(Number(params.get('ff')) || 0);
 
-  root.innerHTML = `
+  root.innerHTML = iconify(`
     <section id="stage">
       <canvas id="scene"></canvas>
       <header id="hud"></header>
@@ -173,7 +174,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     <div id="guide"></div>
     <div id="toasts"></div>
     <div id="toasts-left"></div>
-    ${preview ? previewBarHtml(content, preview) : ''}
+    ${preview ? previewBarHtml(content, preview, cart && line ? content.lines.get(line).cart.name : null) : ''}
     ${visit ? visitBarHtml(game.state) : ''}
     <div id="photobar"><button class="primary" data-ui="snap">📸 Chụp ảnh quán</button><button data-ui="photo:close">✕ Thoát</button></div>
     <div id="rotate">
@@ -181,7 +182,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       <b>Xoay ngang thiết bị để chơi</b>
       <span>Màn hình ngang hiển thị được nhiều hơn.</span>
       <button class="primary" data-ui="fullscreen">Toàn màn hình + xoay ngang</button>
-    </div>`;
+    </div>`);
   root.classList.toggle('previewing', !!preview);
   root.classList.toggle('visiting', !!visit);
   const $ = (id: string) => root.querySelector<HTMLElement>(`#${id}`)!;
@@ -243,7 +244,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
   const toast = (text: string, kind = '', pic = '', ms = 2600, uiAction = '') => {
     const el = document.createElement('div');
     el.className = `toast ${kind}${pic ? ' with-pic' : ''}${uiAction ? ' tap' : ''}`;
-    el.innerHTML = pic + `<span>${esc(text)}</span>`;
+    el.innerHTML = iconify(pic + `<span>${esc(text)}</span>`);
     // Bấm được: chạy như nút data-ui (vd mở bảng Nhân viên để bồi dưỡng), bấm xong thì tắt
     if (uiAction) {
       el.dataset.ui = uiAction;
@@ -1061,7 +1062,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     else if (action === 'settings') ui.settings = arg === 'close' ? false : !ui.settings;
     else if (action === 'preview') {
       // Xem trước xong: về màn chọn quán (back) hoặc sang bước chọn chủ quán với quán này (pick)
-      location.href = `${location.pathname}?${arg === 'pick' ? 'choose' : 'pick'}=${preview}`;
+      location.href = `${location.pathname}?${arg === 'pick' ? 'choose' : 'pick'}=${preview}${line ? `&line=${line}` : ''}`;
       return;
     } else if (action === 'restart') {
       // Phá sản: xoá save, về màn mở đầu chơi ván mới
@@ -1568,7 +1569,7 @@ function maxOut(game: Game): void {
   repeat(() => ({ type: 'helper/hire' }));
   repeat(() => ({ type: 'courier/hire' }));
   for (const u of content.upgrades.all()) run({ type: 'upgrade/buy', upgradeId: u.id });
-  for (const r of recipesFor(content, state.cuisine)) run({ type: 'menu/unlock', recipeId: r.id });
+  for (const r of lineRecipes(content, state)) run({ type: 'menu/unlock', recipeId: r.id });
   // Nội thất: mỗi loại chọn món đắt nhất của phong cách quán này
   const best = new Map<string, { id: string; cost: number }>();
   for (const d of decorFor(content, state.cuisine)) if (d.cost > (best.get(d.slot)?.cost ?? -1)) best.set(d.slot, { id: d.id, cost: d.cost });
@@ -1669,10 +1670,10 @@ function decorBarHtml(game: Game, ui: UiState): string {
 }
 
 /** Thanh trên cùng khi xem trước quán: tên quán, gợi ý thao tác camera, nút quay lại / chọn quán này. */
-function previewBarHtml(content: Content, id: CuisineId): string {
+function previewBarHtml(content: Content, id: CuisineId, cartName: string | null): string {
   const c = content.cuisines.get(id);
   return `<div id="preview-fade"></div><div id="preview-bar" style="--accent:${c.accent}">
-    <div class="pv-text"><b>👀 Xem trước ${esc(c.name)}</b><span>Kéo để xoay · lăn chuột / chụm hai ngón để phóng to · quán chiếu lại một đoạn ca sáng để bạn ngắm</span></div>
+    <div class="pv-text"><b>👀 Xem trước ${esc(cartName ?? c.name)}</b><span>Kéo để xoay · lăn chuột / chụm hai ngón để phóng to · quán chiếu lại một đoạn ca sáng để bạn ngắm</span></div>
     <div class="pv-actions"><button data-ui="preview:back">← Chọn quán khác</button><button class="primary" data-ui="preview:pick">✔ Chọn quán này</button></div>
   </div>`;
 }

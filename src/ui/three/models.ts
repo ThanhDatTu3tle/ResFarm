@@ -394,6 +394,36 @@ const DISHES: Record<string, (g: THREE.Group) => void> = {
     for (const x of [-0.06, 0.02, 0.08]) mesh(b, G.box(0.02, 0.006, 0.05), 0xc78a30, { p: [x, 0.047, 0], r: [0, 0.6, 0], cast: false }); // vết khía
   },
 
+  mi_goi_trung: (g) => {
+    bowl(g, 0xe8a040);
+    for (let i = 0; i < 6; i++) mesh(g, G.torus(0.025, 0.006, 4, 10), 0xf2d07a, { p: [-0.06 + (i % 3) * 0.05, 0.105, -0.03 + Math.floor(i / 3) * 0.05], r: [Math.PI / 2, 0, i], cast: false }); // sợi mì xoăn
+    friedEgg(g, 0.03, 0.11, 0.02, 0.7);
+    for (const [x, z] of [[-0.06, 0.05], [-0.03, 0.07], [0.07, -0.05]]) mesh(g, G.cyl(0.006, 0.006, 0.02, 5), 0x5fae57, { p: [x, 0.112, z], r: [Math.PI / 2, 0, 0], cast: false }); // hành lá
+  },
+  banh_mi_cha_lua: (g) => {
+    const b = group(g, { p: [0, 0.04, 0], r: [0, -0.4, 0] });
+    mesh(b, G.capsule(0.045, 0.2), 0xe0a050, { r: [0, 0, Math.PI / 2] });
+    for (const x of [-0.06, 0, 0.06]) mesh(b, G.cyl(0.03, 0.03, 0.008, 12), 0xf2dccf, { p: [x, 0.025, 0.012], r: [Math.PI / 2 - 0.4, 0, 0], cast: false }); // khoanh chả lụa
+    mesh(b, G.box(0.2, 0.008, 0.05), 0xb98a55, { p: [0, 0.016, 0.012], cast: false }); // pate
+    mesh(b, G.box(0.18, 0.01, 0.052), 0x7cc35c, { p: [0, 0.042, 0.016], cast: false }); // dưa leo, rau
+  },
+  banh_mi_cha_bong: (g) => {
+    const b = group(g, { p: [0, 0.04, 0], r: [0, 0.3, 0] });
+    mesh(b, G.capsule(0.045, 0.2), 0xe0a050, { r: [0, 0, Math.PI / 2] });
+    for (let i = 0; i < 8; i++) mesh(b, G.ico(0.016, 0), 0xd99a52, { p: [-0.09 + i * 0.026, 0.04 + (i % 2) * 0.008, 0.012], cast: false }); // chà bông
+    mesh(b, G.box(0.17, 0.008, 0.05), 0xf08a3a, { p: [0, 0.03, 0.02], cast: false }); // đồ chua cà rốt
+    mesh(b, G.box(0.17, 0.008, 0.05), 0xf6f3ea, { p: [0, 0.024, 0.008], cast: false }); // củ cải
+  },
+  banh_bao: (g) => {
+    for (const [x, z] of [[-0.06, 0.02], [0.06, -0.01]]) {
+      const bb = group(g, { p: [x, 0, z] });
+      mesh(bb, G.sphere(0.075, 14, 10), 0xfaf6ee, { p: [0, 0.045, 0], s: [1, 0.8, 1] });
+      for (let k = 0; k < 6; k++) mesh(bb, G.box(0.004, 0.02, 0.03), 0xece4d2, { p: [Math.cos(k) * 0.02, 0.1, Math.sin(k) * 0.02], r: [0, k, 0.5], cast: false }); // nếp gấp
+      mesh(bb, G.sphere(0.012, 6, 4), 0xd9342b, { p: [0, 0.108, 0], cast: false });
+    }
+    mesh(g, G.cyl(0.12, 0.12, 0.004, 16), 0xe8d9a8, { p: [0, 0.002, 0], cast: false }); // giấy lót
+  },
+
   // ----- Quán Nhật -----
   katsu_sando: (g) => {
     for (const [x, r] of [[-0.05, 0.3], [0.06, -0.4]]) {

@@ -1,6 +1,6 @@
 import { itemIcon } from '../three/itemicons';
 import { canAfford, stockOf } from '../../sim/helpers';
-import { priceOf } from '../../sim/systems/market';
+import { priceOf, stallItems } from '../../sim/systems/market';
 import { cmd, esc, ui } from '../dom';
 import { coins } from '../format';
 import type { Panel } from './types';
@@ -27,7 +27,7 @@ export const marketPanel: Panel = {
           return `<h3 data-key="h-${stall.id}">${stall.icon} ${esc(stall.name)}</h3>
             <p class="muted">Quán ăn cho cả đội giờ nghỉ trưa và buổi tối: mỗi người tự chọn món, ăn xong bạn trả hoá đơn. Không bán nguyên liệu.</p>${now}${dishes}`;
         }
-        const rows = stall.items
+        const rows = stallItems(ctx, stall.id)
           .map((id) => {
             const item = content.items.get(id);
             const price = priceOf(ctx, stall.id, id);

@@ -1,4 +1,5 @@
 import type { Command } from '../sim/types';
+import { iconify } from './icons';
 
 /**
  * Tiện ích DOM cho UI.
@@ -29,7 +30,7 @@ export function bar(frac: number, cls = ''): string {
 /** Cập nhật nội dung `el` thành `html`, giữ lại các node không đổi. */
 export function morph(el: Element, html: string): void {
   const template = document.createElement('template');
-  template.innerHTML = html;
+  template.innerHTML = iconify(html); // emoji -> bộ icon riêng (icons/)
   morphChildren(el, template.content);
 }
 

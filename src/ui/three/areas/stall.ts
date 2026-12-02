@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { StallDef } from '../../../data';
 import type { Game } from '../../../sim/game';
-import { priceOf } from '../../../sim/systems/market';
+import { priceOf, stallItems } from '../../../sim/systems/market';
 import { signText } from '../cuisine';
 import { makeIngredient } from '../ingredients';
 import { Chatter } from '../chatter';
@@ -76,6 +76,9 @@ const FRONT_MAX = 10;
  * Một món hàng bày trên khay / rổ trong quầy: model nguyên liệu (ingredients.ts) nếu có, không thì biểu tượng.
  * `size` = cỡ biểu tượng cũ (m), `scale` = cạnh dài nhất của model so với size, `y` = độ cao tâm biểu tượng; model (gốc ở đáy) đặt ngay trên mặt khay `floor`, lớp trên chồng cao hơn.
  */
+/** Thứ tự ưu tiên treo lên giá ở sạp thịt. */
+const HANG = ['whole_chicken', 'pork_knuckle', 'beef_ribs', 'sausage', 'beef', 'pork', 'chicken'];
+
 function goodsPiece(id: string, icon: string, size: number, k: number, y: number, floor: number, stacked: boolean, scale: number): { obj: THREE.Object3D; y: number } {
   const m = makeIngredient(id);
   if (!m) return { obj: emojiSprite(icon, size), y };
@@ -452,6 +455,15 @@ export class StallArea implements Area {
       mesh(body, G.box(0.36, 0.5, 0.18), 0xf0a1a1, { p: [0, -0.25, 0] });
       mesh(body, G.box(0.37, 0.5, 0.05), 0xfbe6d6, { p: [0, -0.25, 0.1], cast: false }); // lớp mỡ
       mesh(body, G.box(0.37, 0.5, 0.02), 0xf2c49b, { p: [0, -0.25, 0.13], cast: false }); // da
+    } else if (id !== 'chicken' && id !== 'whole_chicken') {
+      const m = makeIngredient(id);
+      if (m) {
+        const dim = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());
+        m.scale.setScalar(0.5 / Math.max(dim.x, dim.y, dim.z, 0.01));
+        m.rotation.set(Math.PI / 2, 0, Math.PI / 2); // treo dọc
+        m.position.y = -0.28;
+        body.add(m);
+      }
     } else {
       mesh(body, G.sphere(0.18, 12, 10), 0xf6d8a8, { p: [0, -0.24, 0], s: [1, 1.3, 0.9] });
       for (const s of [-1, 1]) mesh(body, G.capsule(0.05, 0.14), 0xf6d8a8, { p: [s * 0.1, -0.02, 0.02], r: [0, 0, s * 0.3] }); // đùi gà treo ngược
@@ -477,30 +489,74 @@ export class StallArea implements Area {
     mesh(g, G.box(L - 0.3, 0.04, D - 0.25), 0xb6bfc5, { p: [0, 0.25, z0] }); // kệ dưới
     for (let i = 0; i < 4; i++) mesh(g, G.box(0.5, 0.3, 0.4), 0xffffff, { p: [-2.8 + i * 1.6, 0.42, z0], cast: false }); // thùng xốp đá dưới kệ
 
-    // Giá treo: từ mép trái tới giữa bàn
+    // Hàng bày theo hạng quán (stallItems): 3 - 4 loại ở quán lề đường, thêm dần khi lên quán ăn / nhà hàng
+    const items = stallItems(this.game.ctx, def.id);
+    // Giá treo: từ mép trái tới giữa bàn, treo tối đa 4 loại "treo được" (gà nguyên con, chân giò, sườn, xúc xích, tảng bò / heo)
     const x1 = -L / 2 + 0.2;
     const x2 = -0.1;
     const top = 2.55;
     for (const x of [x1, x2]) mesh(g, G.cyl(0.04, 0.04, top - H, 8), STEEL, { p: [x, H + (top - H) / 2, z0 - 0.3] });
     mesh(g, G.cyl(0.035, 0.035, x2 - x1, 8), STEEL, { p: [(x1 + x2) / 2, top, z0 - 0.3], r: [0, 0, Math.PI / 2] });
-    const items = def.items;
-    const span = (x2 - x1) / items.length;
-    items.forEach((id, i) => {
-      const cx = x1 + span * (i + 0.5);
-      const cluster = group(g, { p: [cx, top, z0 - 0.3] });
+    const hung = HANG.filter((id) => items.includes(id)).slice(0, 4);
+    const span = (x2 - x1) / Math.max(1, hung.length);
+    hung.forEach((id, i) => {
+      const cluster = group(g, { p: [x1 + span * (i + 0.5), top, z0 - 0.3] });
       cluster.userData.pick = { type: 'goods', id } satisfies Pick;
-      for (let k = 0; k < 2; k++) this.meatSlab(cluster, id, (k - 0.5) * 0.42, k + i);
-      // Vài miếng bày trên mặt bàn dưới giá + biển giá ở mép bàn
-      const tray = group(g, { p: [cx, H + 0.03, z0 + 0.15] });
-      tray.userData.pick = { type: 'goods', id } satisfies Pick;
-      mesh(tray, G.box(0.9, 0.04, 0.55), 0xeef2f4);
-      const icon = this.game.content.items.get(id).icon;
-      for (let k = 0; k < 3; k++) {
-        const s = emojiSprite(icon, 0.3);
-        s.position.set((k - 1) * 0.26, 0.16, (k % 2) * 0.08);
-        tray.add(s);
+      for (let k = 0; k < 2; k++) this.meatSlab(cluster, id, (k - 0.5) * Math.min(0.42, span * 0.45), k + i);
+    });
+
+    // Dưới giá treo: mâm inox bày mấy miếng thịt các loại còn lại (đủ mọi loại, chỉ để nhìn cho ngon, không bấm mua - mua ở tủ kính)
+    const rest = def.items; // bày đủ mọi loại cho đẹp (không bán ở đây, không theo hạng)
+    if (rest.length) {
+      const mx = (x1 + x2) / 2;
+      const mw = x2 - x1 - 0.2;
+      mesh(g, G.box(mw, 0.03, 0.75), 0xdfe6ea, { p: [mx, H + 0.045, z0 - 0.05] });
+      mesh(g, G.box(mw - 0.08, 0.01, 0.65), 0x9fd07a, { p: [mx, H + 0.065, z0 - 0.05], cast: false }); // lá chuối
+      const n = Math.max(rest.length, 4);
+      const step = (mw - 0.3) / n;
+      for (let i = 0; i < n; i++) {
+        const id = rest[i % rest.length];
+        for (let k = 0; k < 2; k++) {
+          const { obj } = goodsPiece(id, this.game.content.items.get(id).icon, 0.3, i + k, 0, 0, false, 1);
+          obj.position.set(mx - (mw - 0.3) / 2 + step * (i + 0.5) + (k ? 0.06 : -0.04), H + 0.07 + k * 0.05, z0 - 0.05 + (k ? 0.16 : -0.14) + (i % 2) * 0.04);
+          g.add(obj);
+        }
       }
-      this.priceTag(g, id, [cx, H - 0.08, z0 + D / 2 + 0.05], 1.0, 0);
+    }
+
+    // Tủ kính bày thịt trước bàn: tối đa 6 khay mỗi hàng, cách nhau một khe; nhiều hàng thì xếp bậc thang (hàng sau cao hơn).
+    // Biển giá cắm ngay mép trước từng khay (nghiêng lên cho dễ đọc) thay vì dồn hết xuống thân tủ.
+    const PER = 6;
+    const GAP = 0.16;
+    const ROW = 0.66;
+    const rows = Math.max(1, Math.ceil(items.length / PER));
+    const per = Math.ceil(items.length / rows);
+    const tw = Math.min(1.05, (L - 0.3 - GAP * (per - 1)) / per);
+    const depth = rows * ROW + 0.2;
+    const cz = z0 + D / 2 + depth / 2 + 0.05;
+    const CH = 0.7;
+    mesh(g, G.box(L, CH, depth), 0xeef2f4, { p: [0, CH / 2, cz] }); // thân tủ
+    mesh(g, G.box(L + 0.04, 0.05, depth + 0.04), 0xaab4ba, { p: [0, CH, cz] }); // viền mặt tủ
+    const glassMat = new THREE.MeshBasicMaterial({ color: 0xd8f1ff, transparent: true, opacity: 0.18, depthWrite: false });
+    for (const sx of [-1, 1]) mesh(g, G.box(0.03, 0.3, depth), glassMat, { p: [sx * L / 2, CH + 0.15, cz], cast: false, receive: false });
+    items.forEach((id, i) => {
+      const row = Math.floor(i / per); // 0 = hàng sau cùng
+      const col = i % per;
+      const step = rows - 1 - row; // số bậc kê cao
+      const tx = (col - (per - 1) / 2) * (tw + GAP);
+      const tz = cz - depth / 2 + 0.1 + ROW * (row + 0.5) - 0.06;
+      const tray = group(g, { p: [tx, CH + 0.03 + step * 0.16, tz] });
+      tray.userData.pick = { type: 'goods', id } satisfies Pick;
+      if (step) mesh(tray, G.box(tw, step * 0.16, 0.36), 0xdfe6ea, { p: [0, -step * 0.08, 0], cast: false }); // bậc kê
+      mesh(tray, G.box(tw, 0.03, 0.34), 0xc8d0d5);
+      mesh(tray, G.box(tw - 0.06, 0.01, 0.28), 0x9fd07a, { p: [0, 0.02, 0], cast: false }); // lá chuối lót khay
+      const item = this.game.content.items.get(id);
+      for (let k = 0; k < 2; k++) {
+        const { obj, y } = goodsPiece(id, item.icon, Math.min(0.3, tw * 0.36), k, 0.03, 0.03, false, 1);
+        obj.position.set((k - 0.5) * tw * 0.42, y, (k % 2) * 0.05 - 0.03);
+        tray.add(obj);
+      }
+      this.priceTag(tray, id, [0, 0.03, 0.3], tw - 0.1, -1.3);
     });
 
     // Nửa bên phải: thớt gỗ to + dao phay + miếng thịt đang chặt

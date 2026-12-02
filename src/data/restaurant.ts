@@ -37,7 +37,10 @@ export const room: RoomDef = {
       ],
     },
     oc: {
-      // Quán ốc vỉa hè: quầy line lùi vào ngang hàng bàn ốc / bếp nướng
+      // Quán ốc vỉa hè (và xe đẩy lề đường): nông hơn quán trong nhà 145 (bề ngang giữ nguyên); quầy line lùi vào ngang hàng bàn ốc / bếp nướng.
+      // Dãy bàn sát quầy bếp, mép trước sát vỉa hè (y2 chừa đúng lối vào 48 trước bàn đôi)
+      height: 335,
+      dining: { x1: 15, y1: 160, x2: 605, y2: 320 },
       pass: { x: 510, y: 80 },
       passStand: { x: 510, y: 128 },
       waiterHome: { x: 510, y: 180 },
@@ -76,18 +79,15 @@ export const room: RoomDef = {
 
 /** x, y là vị trí MẶC ĐỊNH của tâm bàn; người chơi dời bàn thì vị trí mới nằm ở state.restaurant.layout. */
 export const tables: TableDef[] = [
+  // Hạng lề đường (xe đẩy, Quán Ốc) cấp 1: 1 bàn bốn + 2 bàn đôi xếp một hàng ngang
   // Dãy 3 ghế đơn ngay trước bếp cho khách đi một mình - gắn với bếp nên không dời được
   // Quán Nhật: cạnh ngắn của quầy chữ L (2 ghế đơn quay vào bếp); quán Việt không có quầy ghế đơn
   { id: 'counter', name: 'Quầy trước bếp', seats: 3, shared: true, fixed: true, x: 325, y: 140, w: 210, h: 34, cuisines: ['jp', 'kr'], byCuisine: { jp: { name: 'Quầy ghế đơn', seats: 2, x: 99, y: 340, w: 178, h: 36 } } },
-  // Quán ốc vỉa hè: không có quầy ghế đơn, thay bằng một bộ bàn đôi nhựa nữa
-  { id: 'pair_oc', name: 'Bàn đôi vỉa hè', seats: 2, x: 480, y: 380, w: 70, h: 70, cuisines: ['oc'] },
-  { id: 'medium', name: 'Bàn bốn', seats: 4, x: 165, y: 300, w: 120, h: 76, byCuisine: { jp: { name: 'Bàn bốn sát tường', fixed: true, wall: 'east', x: 442, y: 263, w: 76, h: 120 }, vn: { x: 300, y: 110 }, oc: { x: 150, y: 285 } } },
+  { id: 'medium', name: 'Bàn bốn', seats: 4, x: 165, y: 300, w: 120, h: 76, byCuisine: { jp: { name: 'Bàn bốn sát tường', fixed: true, wall: 'east', x: 442, y: 263, w: 76, h: 120 }, vn: { x: 300, y: 110 }, oc: { x: 110, y: 235 } } },
   // Quán Nhật: 2 bàn đôi là 2 khúc quầy đôi trên cạnh dài của quầy chữ L (gắn cố định, ghế quay vào bếp)
-  { id: 'pair', name: 'Bàn đôi', seats: 2, x: 470, y: 290, w: 70, h: 70, byCuisine: { jp: { name: 'Quầy đôi', fixed: true, bar: 'east', x: 170, y: 115, w: 36, h: 90 }, vn: { x: 520, y: 70, fromTier: [{ tier: 3, x: 680, y: 60 }, { tier: 5, x: 750, y: 60 }] }, oc: { x: 480, y: 255 } } },
-  { id: 'pair2', name: 'Bàn đôi góc', seats: 2, x: 160, y: 420, w: 70, h: 70, byCuisine: { jp: { name: 'Quầy đôi trong', fixed: true, bar: 'east', x: 170, y: 245, w: 36, h: 90 }, vn: { x: 520, y: 165, fromTier: [{ tier: 3, x: 680, y: 180 }, { tier: 5, x: 750, y: 180 }] }, oc: { x: 140, y: 425 } } },
-  // Quán Việt: 2 bàn đơn cho khách đi một mình (thay quầy ghế đơn), đặt phía trước bàn bốn (2 bàn đôi dọc tường đông); từ hạng 2 dời ra trước quầy bếp, nhường giữa quán cho bàn bốn mua thêm
-  { id: 'single', name: 'Bàn đơn', seats: 1, x: 260, y: 320, w: 52, h: 52, cuisines: ['vn'], fromTier: [{ tier: 2, x: 260, y: 425 }, { tier: 5, x: 260, y: 640 }] },
-  { id: 'single2', name: 'Bàn đơn cạnh cửa sổ', seats: 1, x: 360, y: 320, w: 52, h: 52, cuisines: ['vn'], fromTier: [{ tier: 2, x: 340, y: 425 }, { tier: 5, x: 340, y: 640 }] },
+  { id: 'pair', name: 'Bàn đôi', seats: 2, x: 470, y: 290, w: 70, h: 70, byCuisine: { jp: { name: 'Quầy đôi', fixed: true, bar: 'east', x: 170, y: 115, w: 36, h: 90 }, vn: { x: 520, y: 70, fromTier: [{ tier: 3, x: 680, y: 60 }, { tier: 5, x: 750, y: 60 }] }, oc: { x: 310, y: 235 } } },
+  { id: 'pair2', name: 'Bàn đôi góc', seats: 2, x: 160, y: 420, w: 70, h: 70, byCuisine: { jp: { name: 'Quầy đôi trong', fixed: true, bar: 'east', x: 170, y: 245, w: 36, h: 90 }, vn: { x: 520, y: 165, fromTier: [{ tier: 3, x: 680, y: 180 }, { tier: 5, x: 750, y: 180 }] }, oc: { x: 490, y: 235 } } },
+  // Không có bàn đơn: khách đi một mình ngồi bàn đôi (hoặc quầy ghế đơn ở quán Nhật / Hàn)
 ];
 
 export const staff: StaffDef[] = [

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { drawIcon, fillTextIcons, iconMissed, resetIconMissed, whenIconsReady } from '../icons';
 import { crayonize } from './crayon';
 
 /**
@@ -124,9 +125,18 @@ function canvasTexture(w: number, h: number, draw: (c: CanvasRenderingContext2D)
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
-  draw(canvas.getContext('2d')!);
+  const c = canvas.getContext('2d')!;
+  resetIconMissed();
+  draw(c);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  // Có icon chưa nạp xong (vẽ tạm emoji): nạp xong thì vẽ lại bằng icon
+  if (iconMissed)
+    whenIconsReady(() => {
+      c.clearRect(0, 0, w, h);
+      draw(c);
+      tex.needsUpdate = true;
+    });
   return tex;
 }
 
@@ -138,10 +148,7 @@ export function emojiSprite(icon: string, size = 0.6): THREE.Sprite {
   let tex = emojiTextures.get(icon);
   if (!tex) {
     tex = canvasTexture(128, 128, (c) => {
-      c.font = `96px ${EMOJI_FONT}`;
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText(icon, 64, 70);
+      drawIcon(c, icon, 64, 66, 112, EMOJI_FONT);
     });
     emojiTextures.set(icon, tex);
   }
@@ -178,10 +185,7 @@ export function bubbleSprite(icons: string[], size = 0.62, bg?: string | null): 
       c.stroke();
       // che nét viền giữa thân và đuôi bong bóng
       c.fillRect(w / 2 - 14, 120, 28, 12);
-      c.font = `84px ${EMOJI_FONT}`;
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      icons.forEach((icon, i) => c.fillText(icon, 32 + 48 + i * 96, 74));
+      icons.forEach((icon, i) => drawIcon(c, icon, 32 + 48 + i * 96, 68, 92, EMOJI_FONT));
     });
     bubbleTextures.set(key, tex);
   }
@@ -231,7 +235,7 @@ export function speechSprite(text: string, size = 0.22): THREE.Sprite {
       c.fillStyle = '#4a3626';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      lines.forEach((l, i) => c.fillText(l, w / 2, 24 + LINE / 2 + i * LINE));
+      lines.forEach((l, i) => fillTextIcons(c, l, w / 2, 24 + LINE / 2 + i * LINE, 38, EMOJI_FONT));
     });
     speechTextures.set(text, (t = { tex, w, h }));
   }
@@ -286,7 +290,7 @@ export function textSprite(text: string, color: string, size = 0.7): THREE.Sprit
     c.strokeStyle = '#fff';
     c.strokeText(text, 128, 50);
     c.fillStyle = color;
-    c.fillText(text, 128, 50);
+    fillTextIcons(c, text, 128, 50, 64, EMOJI_FONT);
   });
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
   sprite.scale.set(size * 2.67, size, 1);

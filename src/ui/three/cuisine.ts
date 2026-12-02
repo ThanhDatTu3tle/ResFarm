@@ -214,6 +214,8 @@ export interface InteriorDims {
   corridorX?: number;
   /** Quầy chữ L (quán Nhật): tâm cạnh dài (x), tường sau → góc chữ L (z), cạnh ngắn chạy từ tường trái tới xEnd. */
   lcounter?: { x: number; zBack: number; zCorner: number; xStart: number };
+  /** Xe hủ tiếu / xe bánh mì sát vỉa hè: không cột + dây đèn giăng, không 2 chậu cây trước (vẫn giữ ánh đèn vàng ban đêm). */
+  curb?: boolean;
 }
 
 /** Thứ cần cập nhật mỗi khung hình (quạt quay, mèo vẫy, đèn sáng theo đêm). */
@@ -240,12 +242,14 @@ export function decorateInterior(cuisine: CuisineId, r: THREE.Object3D, d: Inter
     const x = d.halfW + 0.15;
     const zb = d.kitchenZ + 0.6;
     const zf = d.frontZ + 0.2;
-    for (const px of [-x, x]) for (const pz of [zb, zf]) mesh(r, G.cyl(0.05, 0.06, 4.5, 8), 0x5a5f66, { p: [px, 2.25, pz] });
-    const h = 4.4;
-    stringLights(r, [-x, h, zb], [-x, h, zf], bulb);
-    stringLights(r, [x, h, zb], [x, h, zf], bulb);
-    stringLights(r, [-x, h, zf], [x, h, zf], bulb, 0.45);
-    stringLights(r, [-x, h, (zb + zf) / 2], [x, h, (zb + zf) / 2], bulb, 0.5);
+    if (!d.curb) {
+      for (const px of [-x, x]) for (const pz of [zb, zf]) mesh(r, G.cyl(0.05, 0.06, 4.5, 8), 0x5a5f66, { p: [px, 2.25, pz] });
+      const h = 4.4;
+      stringLights(r, [-x, h, zb], [-x, h, zf], bulb);
+      stringLights(r, [x, h, zb], [x, h, zf], bulb);
+      stringLights(r, [-x, h, zf], [x, h, zf], bulb, 0.45);
+      stringLights(r, [-x, h, (zb + zf) / 2], [x, h, (zb + zf) / 2], bulb, 0.5);
+    }
     // Ánh đèn vàng hắt xuống sân (rực như đèn nông trại): 3 x 2 nguồn sáng ấm dưới dây đèn, chỉ bật khi trời tối
     for (const px of [-d.halfW * 0.6, 0, d.halfW * 0.6]) {
       for (const pz of [zb + (zf - zb) * 0.3, zb + (zf - zb) * 0.8]) {
@@ -255,7 +259,7 @@ export function decorateInterior(cuisine: CuisineId, r: THREE.Object3D, d: Inter
         nightLights.push(l);
       }
     }
-    for (const [px, pz] of [[-d.halfW + 0.5, d.frontZ - 0.5], [d.halfW - 0.5, d.frontZ - 0.5]]) {
+    for (const [px, pz] of d.curb ? [] : [[-d.halfW + 0.5, d.frontZ - 0.5], [d.halfW - 0.5, d.frontZ - 0.5]]) {
       mesh(r, G.cyl(0.3, 0.24, 0.45), 0x8a8f99, { p: [px, 0.22, pz] });
       makeBush(r, { p: [px, 0.4, pz], s: 1 }, 0x4f9e4a);
     }
@@ -437,7 +441,45 @@ export function shopkeeper(cuisine: CuisineId): THREE.Group {
  * Mặt tiền quán, gốc ở giữa mép trước nền nhà, nhìn về +z. Rộng ~6 m, sâu ~4 m.
  * Trả về group + danh sách vật liệu phát sáng (để màn mở đầu cho sáng nhấp nháy nhẹ).
  */
-export function makeShopfront(cuisine: CuisineId): { g: THREE.Group; glows: THREE.MeshToonMaterial[] } {
+/**
+ * Xe ốc dạo ở màn mở đầu: xe inox mặt đỏ "ỐC · SÒ · HÀU", tủ kính bày ốc / hàu / tôm, bếp nướng than hồng đứng bên phải
+ * (gốc ở tâm xe, bếp lệch +2.3).
+ */
+export function makeOcCart(): { g: THREE.Group; glows: THREE.MeshToonMaterial[] } {
+  const g = group(null);
+  const glows: THREE.MeshToonMaterial[] = [];
+  const cart = group(g);
+  mesh(cart, G.box(1.9, 0.75, 0.85), 0xc8d0d5, { p: [0, 0.62, 0] });
+  for (const sx of [-1, 1]) mesh(cart, G.cyl(0.22, 0.22, 0.08, 14), 0x2a2d35, { p: [sx * 0.65, 0.22, 0.45], r: [Math.PI / 2, 0, 0] });
+  const panel = group(cart, { p: [0, 0.62, 0.44] });
+  mesh(panel, G.box(1.6, 0.48, 0.02), 0xd9433a);
+  const w = signText('ỐC · SÒ · HÀU', '#ffe7a3', 1.5, 0.38);
+  w.position.z = 0.02;
+  panel.add(w);
+  mesh(cart, G.box(1.8, 0.42, 0.65), toon(0xdff3ff, { transparent: true, opacity: 0.35 }), { p: [0, 1.24, -0.05], cast: false });
+  for (const [i, icon] of ['🐚', '🦪', '🦐'].entries()) {
+    const sp = emojiSprite(icon, 0.3);
+    sp.position.set(-0.55 + i * 0.55, 1.2, -0.05);
+    cart.add(sp);
+  }
+  // Bếp nướng có than hồng
+  const grill = group(g, { p: [2.3, 0, 0] });
+  mesh(grill, G.box(1.2, 0.3, 0.6), 0x3b3f46, { p: [0, 0.85, 0] });
+  for (const sx of [-1, 1]) mesh(grill, G.box(0.06, 0.72, 0.5), 0x3b3f46, { p: [sx * 0.5, 0.36, 0] });
+  const coal = glowMat(0xff7a2a, 1.2);
+  glows.push(coal);
+  mesh(grill, G.box(1.1, 0.05, 0.5), coal, { p: [0, 1.02, 0], cast: false });
+  const oyster = emojiSprite('🦪', 0.3);
+  oyster.position.set(0, 1.2, 0);
+  grill.add(oyster);
+  return { g, glows };
+}
+
+/**
+ * `street`: dựng sạp lề đường kiểu quán ốc (dù sọc, bảng chân đứng, bàn nhựa, dây đèn) nhưng bỏ xe đẩy có sẵn - màn mở đầu
+ * đặt mô hình xe của dòng quán đang chọn vào chỗ trống dưới dù.
+ */
+export function makeShopfront(cuisine: CuisineId, opts: { street?: { sign: string } } = {}): { g: THREE.Group; glows: THREE.MeshToonMaterial[] } {
   const g = group(null);
   const glows: THREE.MeshToonMaterial[] = [];
   const W = 6;
@@ -445,41 +487,24 @@ export function makeShopfront(cuisine: CuisineId): { g: THREE.Group; glows: THRE
   const H = 3.2;
   mesh(g, G.box(W + 1, 0.2, D + 1.6), 0xcfc6b5, { p: [0, 0.1, -D / 2 + 0.6] }); // nền / vỉa hè
 
-  if (cuisine === 'oc') {
+  const street = opts.street;
+  if (cuisine === 'oc' || street) {
     // Quán ốc vỉa hè: sạp dù sọc đỏ trắng che xe đẩy + bếp nướng, bảng chân đứng, bàn nhựa xanh ghế đỏ có ô, dây đèn vàng
     mesh(g, G.box(W + 1, 0.04, D + 1.6), 0xaeaca6, { p: [0, 0.22, -D / 2 + 0.6], cast: false }); // nền bê tông
     for (const x of [-2.6, 2.6]) for (const z of [-3.2, -0.4]) mesh(g, G.cyl(0.05, 0.05, 3.3, 8), 0x8a8f99, { p: [x, 0.2 + 1.65, z] });
     for (let i = 0; i < 10; i++) mesh(g, G.box(0.6, 0.06, 3.6), i % 2 ? 0xfaf3e6 : 0xe2473c, { p: [-2.7 + (i + 0.5) * 0.54, 3.55, -1.8], r: [-0.08, 0, 0] });
-    // Xe đẩy + tủ kính
-    const cart = group(g, { p: [-0.9, 0.2, -1.9] });
-    mesh(cart, G.box(1.9, 0.75, 0.85), 0xc8d0d5, { p: [0, 0.62, 0] });
-    for (const sx of [-1, 1]) mesh(cart, G.cyl(0.22, 0.22, 0.08, 14), 0x2a2d35, { p: [sx * 0.65, 0.22, 0.45], r: [Math.PI / 2, 0, 0] });
-    const panel = group(cart, { p: [0, 0.62, 0.44] });
-    mesh(panel, G.box(1.6, 0.48, 0.02), 0xd9433a);
-    const w = signText('ỐC · SÒ · HÀU', '#ffe7a3', 1.5, 0.38);
-    w.position.z = 0.02;
-    panel.add(w);
-    mesh(cart, G.box(1.8, 0.42, 0.65), toon(0xdff3ff, { transparent: true, opacity: 0.35 }), { p: [0, 1.24, -0.05], cast: false });
-    for (const [i, icon] of ['🐚', '🦪', '🦐'].entries()) {
-      const sp = emojiSprite(icon, 0.3);
-      sp.position.set(-0.55 + i * 0.55, 1.2, -0.05);
-      cart.add(sp);
+    // Xe đẩy tủ kính + bếp nướng
+    if (!street) {
+      const oc = makeOcCart();
+      oc.g.position.set(-0.9, 0.2, -1.9);
+      g.add(oc.g);
+      glows.push(...oc.glows);
     }
-    // Bếp nướng có than hồng
-    const grill = group(g, { p: [1.4, 0.2, -1.9] });
-    mesh(grill, G.box(1.2, 0.3, 0.6), 0x3b3f46, { p: [0, 0.85, 0] });
-    for (const sx of [-1, 1]) mesh(grill, G.box(0.06, 0.72, 0.5), 0x3b3f46, { p: [sx * 0.5, 0.36, 0] });
-    const coal = glowMat(0xff7a2a, 1.2);
-    glows.push(coal);
-    mesh(grill, G.box(1.1, 0.05, 0.5), coal, { p: [0, 1.02, 0], cast: false });
-    const oyster = emojiSprite('🦪', 0.3);
-    oyster.position.set(0, 1.2, 0);
-    grill.add(oyster);
     // Bảng chân đứng bên trái xe
     const board = group(g, { p: [-2.9, 0.2, 0.5], r: [0, 0.25, 0] });
     for (const sx of [-1, 1]) mesh(board, G.box(0.06, 1.5, 0.06), 0x6b4a2f, { p: [sx * 0.6, 0.75, 0] });
     mesh(board, G.box(1.4, 0.85, 0.05), 0x2f3a33, { p: [0, 1.1, 0.05] });
-    const t = signText('QUÁN ỐC', '#ffe7a3', 1.25, 0.5);
+    const t = signText(street?.sign ?? 'QUÁN ỐC', '#ffe7a3', 1.25, 0.5);
     t.position.set(0, 1.12, 0.09);
     board.add(t);
     // Bàn nhựa xanh + ghế đỏ + ô

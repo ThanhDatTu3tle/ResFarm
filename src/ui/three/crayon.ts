@@ -210,7 +210,8 @@ export class CrayonPass {
           vec2 r = px * wob * texel;
           float w0 = invZ(c);
           float lap = abs(invZ(c + vec2(r.x, 0.0)) + invZ(c - vec2(r.x, 0.0)) + invZ(c + vec2(0.0, r.y)) + invZ(c - vec2(0.0, r.y)) - 4.0 * w0) / w0;
-          float e = smoothstep(0.006, 0.02, lap);
+          // Trừ ngưỡng theo khoảng cách (1/w0 = độ sâu): sai số độ sâu ở nền cỏ xa vượt ngưỡng, nhiễu wob vẽ thành vệt mờ lổn nhổn
+          float e = smoothstep(0.006, 0.02, lap - 0.00025 / w0);
           // Mực nâu sẫm pha chút màu của chính vật (giống bút sáp màu đậm hơn tô viền)
           vec3 ink = mix(vec3(0.035, 0.018, 0.009), col.rgb * 0.22, 0.3);
           col.rgb = mix(col.rgb, ink, e * 0.66);
