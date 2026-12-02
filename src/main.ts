@@ -7,6 +7,11 @@ import { createContent, type CuisineId } from './data';
 import { loadSave, startApp } from './ui/app';
 import { showTitle } from './ui/title';
 import { stashInvite } from './ui/online';
+import { installIconSprite, preloadIcons } from './ui/icons';
+
+// Bộ icon 2D riêng thay emoji hệ thống (máy nào cũng giống nhau)
+installIconSprite();
+preloadIcons();
 
 const root = document.getElementById('app')!;
 
@@ -37,7 +42,12 @@ stashInvite(params);
 // Thử nhanh: ?fresh (ván tạm, chọn quán bằng ?cuisine=jp|kr|vn) hoặc ?play (vào thẳng ván đang lưu) bỏ qua màn hình mở đầu
 // Xem trước một quán ở màn chọn quán (?preview=oc): ván tạm không lưu, quán tự chạy - xem xong quay lại màn chọn
 const preview = params.get('preview');
-if (preview && content.cuisines.has(preview)) enter('Đang mở quán xem trước…', () => startApp(root, { content, preview: preview as CuisineId }));
+// Kèm ?line=vn_banhmi: xem trước đúng dòng quán đang chọn - dòng khởi nghiệp bằng xe đẩy thì xem cảnh xe đẩy
+const previewLine = params.get('line');
+if (preview && content.cuisines.has(preview)) {
+  const line = previewLine && content.lines.has(previewLine) ? previewLine : undefined;
+  enter('Đang mở quán xem trước…', () => startApp(root, { content, preview: preview as CuisineId, line, cart: !!line && !!content.lines.get(line).cart.ready }));
+}
 else if (params.has('fresh') || params.has('play') || params.has('visit')) enter('Đang mở cửa quán…', () => startApp(root, { content })); // ?visit: thăm quán bạn bè (F1)
 else {
   showTitle(root, content, {

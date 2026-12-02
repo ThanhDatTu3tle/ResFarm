@@ -1,3 +1,4 @@
+import { lineRecipes } from '../../data';
 import { spend } from '../helpers';
 import { fail, ok, type System } from '../types';
 
@@ -7,7 +8,7 @@ export const progressionSystem: System = {
   commands: {
     'menu/unlock'(ctx, cmd) {
       const { state, content } = ctx;
-      if (!content.recipes.has(cmd.recipeId) || content.recipes.get(cmd.recipeId).cuisine !== state.cuisine) return fail('Quán mình không bán món này.');
+      if (!lineRecipes(content, state).some((r) => r.id === cmd.recipeId)) return fail('Quán mình không bán món này.');
       if (state.stage === 'cart' && !content.lines.get(state.line).cart.menu.includes(cmd.recipeId)) return fail('Xe đẩy không bán món này - lên quán mới bán được.');
       if (state.menu.unlocked.includes(cmd.recipeId)) return fail('Món đã được mở.');
       const { unlock } = content.recipes.get(cmd.recipeId);

@@ -20,6 +20,10 @@ export interface ItemDef {
   infinite?: boolean;
   /** Giá tham chiếu ngoài chợ (trước hệ số sạp và biến động theo ngày). */
   basePrice: number;
+  /** Hạng quán tối thiểu để sạp chợ bày bán (1 lề đường, 2 quán ăn, 3 nhà hàng - shopRank); bỏ trống = 1. */
+  rank?: 1 | 2 | 3;
+  /** Chỉ bán ở chợ cho ván của các quốc gia này (đồ đặc trưng ẩm thực); bỏ trống = dùng chung. */
+  countries?: CountryId[];
 }
 
 /** Loại mục tiêu nhiệm vụ hệ thống (xem src/data/quests.ts). */
@@ -46,6 +50,8 @@ export type CountryId = 'vn' | 'jp' | 'kr';
 
 /** Giai đoạn của quán: khởi nghiệp bằng xe đẩy vỉa hè, đủ cấp thì lên quán có mặt bằng. */
 export type ShopStage = 'cart' | 'shop';
+/** Kiểu xe đẩy giai đoạn lề đường: hủ tiếu gõ, bánh mì + bánh bao, ốc dạo. */
+export type StreetCartKind = 'hutieu' | 'banhmi' | 'oc';
 
 export interface CountryDef {
   id: CountryId;
@@ -64,7 +70,17 @@ export interface ShopLineDef {
    * Giai đoạn xe đẩy: tên, biểu tượng, món bán được ở xe (`menu` - id món; món đầu tiên có sẵn từ đầu), hàng có sẵn lúc bắt đầu.
    * `ready` = đã có cảnh xe đẩy để chơi; chưa có thì dòng đó vào thẳng giai đoạn quán.
    */
-  cart: { name: string; icon: string; ready?: boolean; menu: string[]; startInventory: ItemStack[]; blurb: string };
+  cart: {
+    name: string;
+    icon: string;
+    ready?: boolean;
+    menu: string[];
+    startInventory: ItemStack[];
+    blurb: string;
+    /** Kiểu xe dựng trong cảnh (street.ts buildStreetCart) và dòng chữ nhỏ dưới bảng tên. */
+    kind?: StreetCartKind;
+    sign?: string;
+  };
   shop: { name: string; cuisine: CuisineId };
   /** Cấp người chơi cần để lên quán, và tiền thuê mặt bằng. */
   shopLevel: number;

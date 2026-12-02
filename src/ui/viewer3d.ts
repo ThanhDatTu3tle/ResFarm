@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { iconify } from './icons';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CrayonPass } from './three/crayon';
 import { frame, lightUp } from './three/showcase';
@@ -99,7 +100,7 @@ export function openViewer(title: string, sub: string, make: () => THREE.Object3
   const r = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 0.75 + 0.3;
   x.stand.scale.set(r, 1, r);
   x.stand.position.y = box.min.y - 0.02;
-  x.root.querySelector('.v3d-head b')!.innerHTML = `${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}`;
+  x.root.querySelector('.v3d-head b')!.innerHTML = iconify(`${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}`);
   x.root.hidden = false;
   fit();
   x.controls.target.copy(frame(x.camera, obj, 1.2));

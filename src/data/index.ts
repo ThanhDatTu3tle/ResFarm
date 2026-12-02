@@ -12,7 +12,7 @@ import { stalls } from './market';
 import { recipes } from './recipes';
 import { room, staff, tables, upgrades } from './restaurant';
 import { weathers } from './weather';
-import type { ShopStage, Balance, CountryDef, CuisineDef, CuisineId, ShopLineDef, MillTypeDef, ItemDef, ProducerDef, RecipeDef, SlotTypeDef, DecorDef, DecorSlot, RoomDef, StaffDef, StallDef, TableDef, UpgradeDef, WeatherDef, SlotType, QuestDef, RegularDef, PropDef, PetDef, TableKindDef } from './types';
+import type { StreetCartKind, ShopStage, Balance, CountryDef, CuisineDef, CuisineId, ShopLineDef, MillTypeDef, ItemDef, ProducerDef, RecipeDef, SlotTypeDef, DecorDef, DecorSlot, RoomDef, StaffDef, StallDef, TableDef, UpgradeDef, WeatherDef, SlotType, QuestDef, RegularDef, PropDef, PetDef, TableKindDef } from './types';
 
 export * from './types';
 
@@ -157,11 +157,13 @@ export function validateContent(c: Content): string[] {
   for (const l of c.lines.all()) {
     if (!c.countries.has(l.country)) errors.push(`dòng quán ${l.id}: quốc gia "${l.country}" không tồn tại`);
     if (!c.cuisines.has(l.shop.cuisine)) errors.push(`dòng quán ${l.id}: quán "${l.shop.cuisine}" không tồn tại`);
-    for (const id of l.cart.menu) if (!c.recipes.has(id) || c.recipes.get(id).cuisine !== l.shop.cuisine) errors.push(`dòng quán ${l.id}: món xe đẩy "${id}" không thuộc thực đơn quán`);
+    // Món xe đẩy có thể thuộc phong cách khác (xe ốc dạo bán món ốc rồi lên Quán Việt) - lineRecipes gộp vào thực đơn quán
+    for (const id of l.cart.menu) if (!c.recipes.has(id)) errors.push(`dòng quán ${l.id}: món xe đẩy "${id}" không tồn tại`);
     for (const s of l.cart.startInventory) needItem(s.item, `hàng xe đẩy của ${l.id}`);
     if (l.cart.ready && !(c.recipes.has(l.cart.menu[0]) && c.recipes.get(l.cart.menu[0]).unlock.level <= 1)) errors.push(`dòng quán ${l.id}: món đầu tiên của xe đẩy (món khởi đầu, có sẵn) phải ở cấp 1`);
   }
-  for (const cu of c.cuisines.all()) if (!c.lines.all().some((l) => l.shop.cuisine === cu.id)) errors.push(`quán ${cu.id}: chưa thuộc dòng quán nào`);
+  // Quán Ốc (oc) không còn là quán đích của dòng nào: giữ làm mặt bằng hạng lề đường (siteCuisine) + nhóm món ốc của xe ốc dạo
+  for (const cu of c.cuisines.all()) if (cu.id !== 'oc' && !c.lines.all().some((l) => l.shop.cuisine === cu.id)) errors.push(`quán ${cu.id}: chưa thuộc dòng quán nào`);
   for (const r of c.recipes.all()) if (!c.cuisines.has(r.cuisine)) errors.push(`món ${r.id}: quán "${r.cuisine}" không tồn tại`);
   for (const t of c.tables.all()) {
     if (t.requiresUpgrade && !c.upgrades.has(t.requiresUpgrade)) errors.push(`bàn ${t.id}: nâng cấp "${t.requiresUpgrade}" không tồn tại`);
@@ -225,12 +227,59 @@ export function fitsSlot(p: ProducerDef, type: SlotType): boolean {
 export function recipesFor(c: Content, cuisine: CuisineId): RecipeDef[] {
   return c.recipes.all().filter((r) => r.cuisine === cuisine);
 }
+/**
+ * Món quán bán được: món của phong cách quán + món của xe đẩy thuộc dòng quán đó (xe ốc dạo lên Quán Việt vẫn bán
+ * món ốc). Dùng thay recipesFor ở mọi chỗ liên quan tới thực đơn của ván đang chơi.
+ */
+export function lineRecipes(c: Content, s: { cuisine: CuisineId; line: string }): RecipeDef[] {
+  const cartMenu = c.lines.has(s.line) ? c.lines.get(s.line).cart.menu : [];
+  return c.recipes.all().filter((r) => r.cuisine === s.cuisine || cartMenu.includes(r.id));
+}
 export { DEFAULT_LINE } from './lines';
 
 /**
  * Mặt bằng / cảnh đang dùng: giai đoạn xe đẩy dựng trên vỉa hè như quán ốc (không tường, ghế nhựa), dù thực đơn vẫn
  * theo phong cách quán của dòng (state.cuisine). Lên quán thì dùng mặt bằng riêng của phong cách quán đó.
  */
+/**
+ * Xe đẩy sát vỉa hè (xe hủ tiếu, xe bánh mì): xe ra mép trước quán (mặt bán quay ra đường), 2 đầu bếp đứng sau xe,
+ * quầy line ngay sau lưng đầu bếp, dãy bàn lùi vào hàng sau sát bức tường cũ. Đơn vị mét (gốc ở tâm quán) - dùng chung
+ * cho sim (layout.ts: quầy line, khối xe chặn đường đi, hàng bàn) và cảnh 3D (street.ts).
+ */
+export const CURB_CART = {
+  /** Tâm xe theo bề ngang (xe bánh mì có bếp nướng + rổ bánh hai bên nên lệch trái thêm, chừa lối vào ở giữa). */
+  x: { hutieu: -2.2, banhmi: -2.6 } as Partial<Record<StreetCartKind, number>>,
+  /** Tâm xe cách mép trước khu quán. */
+  back: 0.65,
+  /** Đầu bếp đứng sau tâm xe. */
+  chef: 1.0,
+  /** Quầy line sau chỗ đầu bếp đứng. */
+  pass: 0.95,
+  /** Khối xe + đồ hai bên (mét, tính từ tâm xe): trái, phải - khách / bồi bàn đi vòng. */
+  span: { hutieu: [2.1, 1.9], banhmi: [2.2, 2.3] } as Partial<Record<StreetCartKind, [number, number]>>,
+  /** Hàng bàn (toạ độ y 2D) - lùi vào sát tường sau. */
+  tableY: 88,
+  /**
+   * Quầy line đặt DỌC ngay bên phải xe (mét, tâm quầy so với tâm xe: sang phải, lùi vào; xe bánh mì chừa rổ bánh mì) thay vì sau lưng đầu bếp -
+   * bếp phó quay sang đặt món, bồi bàn đứng bên phải quầy lấy món.
+   */
+  side: { hutieu: [2.0, 0.35], banhmi: [3.4, 0.35] } as Partial<Record<StreetCartKind, [number, number]>>,
+  /** Bàn ra hàng trước sát vỉa hè, sát tường tôn bên phải (id bàn) + toạ độ y 2D của bàn đó. */
+  front: { hutieu: 'medium', banhmi: 'medium' } as Partial<Record<StreetCartKind, string>>,
+  frontY: 282,
+  /** Góc chất đồ (deco) sau xe, hàng sau bên trái: chồng bàn ghế nhựa + chậu tô chén chưa rửa (toạ độ 2D, khối chặn đường đi). */
+  clutter: { hutieu: { x1: 18, y1: 34, x2: 166, y2: 128 }, banhmi: { x1: 18, y1: 34, x2: 166, y2: 128 } } as Partial<Record<StreetCartKind, { x1: number; y1: number; x2: number; y2: number }>>,
+  /** Số đơn vị toạ độ 2D trên 1 mét (khớp UNIT trong areas/restaurant.ts). */
+  unit: 55,
+};
+
+/** Kiểu xe đẩy sát vỉa hè đang bán (giai đoạn xe đẩy của dòng hủ tiếu / bánh mì), null nếu không phải. */
+export function curbCart(c: Content, s: { stage?: ShopStage; line: string }): StreetCartKind | null {
+  if (s.stage !== 'cart') return null;
+  const kind = c.lines.get(s.line).cart.kind ?? 'hutieu';
+  return CURB_CART.x[kind] != null ? kind : null;
+}
+
 export function siteCuisine(s: { cuisine: CuisineId; stage?: ShopStage }): CuisineId {
   return s.stage === 'cart' ? 'oc' : s.cuisine;
 }

@@ -1,5 +1,5 @@
 import { dishIconUrl, itemIcon } from '../three/itemicons';
-import { recipesFor, type RecipeDef } from '../../data';
+import { lineRecipes, type RecipeDef } from '../../data';
 import type { Game } from '../../sim/game';
 import { craftableCount, stockOf } from '../../sim/helpers';
 import { cmd, esc, ui as uiAttr } from '../dom';
@@ -36,7 +36,7 @@ export const menuPanel: Panel = {
   modal: true,
   render(game, ui) {
     const { state, content, ctx } = game;
-    const recipes = recipesFor(content, state.cuisine);
+    const recipes = lineRecipes(content, state);
     // Món đang bán sắp hết nguyên liệu lên đầu (ít phần nhất trước), khỏi phải lướt tìm; còn lại giữ thứ tự cũ
     const lowRank = (r: RecipeDef) => {
       const n = state.menu.active.includes(r.id) ? craftableCount(ctx, r.ingredients) : Infinity;

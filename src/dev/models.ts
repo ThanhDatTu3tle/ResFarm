@@ -41,6 +41,10 @@ interface Entry {
   /** Dựng model; không có thì thẻ chỉ hiện emoji (chưa có model 3D). */
   make?: () => THREE.Object3D;
   emoji?: string;
+  /** Sạp chợ bán món này (lọc "Sạp chợ"); 'none' = không bán ở chợ. */
+  stalls?: string[];
+  /** Hạng quán bắt đầu bán ở chợ (1 lề đường, 2 quán ăn, 3 nhà hàng). */
+  rank?: number;
 }
 interface Section {
   title: string;
@@ -128,11 +132,11 @@ function thingSections(): Section[] {
       for (const [k, label] of [['pair', 'bàn đôi'], ['four', 'bàn bốn'], ['six', 'bàn 6']] as const)
         tables.push({ name: `${cuName(c)} · ${nm} · ${label}`, note, make: () => tableSet(c, k, st) });
     if (c === 'jp' || c === 'kr') tables.push({ name: `${cuName(c)} · quầy ghế đơn`, make: () => tableSet(c, 'counter') });
-    if (c === 'oc') for (const [k, label] of [['single', 'bàn đơn'], ['pair', 'bàn đôi'], ['four', 'bàn bốn'], ['six', 'bàn 6']] as const)
+    if (c === 'oc') for (const [k, label] of [['pair', 'bàn đôi'], ['four', 'bàn bốn'], ['six', 'bàn 6']] as const)
       tables.push({ name: `${cuName(c)} · bàn inox, ghế nhựa lưng nan · ${label}`, note: 'Nội thất bậc 2', make: () => ocSet(k, 'inox') });
-    if (c === 'oc') for (const [k, label] of [['single', 'bàn đơn'], ['pair', 'bàn đôi'], ['four', 'bàn bốn'], ['six', 'bàn 6']] as const)
+    if (c === 'oc') for (const [k, label] of [['pair', 'bàn đôi'], ['four', 'bàn bốn'], ['six', 'bàn 6']] as const)
       tables.push({ name: `${cuName(c)} · bàn tre, ghế đẩu tre · ${label}`, note: 'Nội thất bậc 2 (ngang bàn inox)', make: () => ocSet(k, 'bamboo') });
-    if (c === 'oc') for (const [k, label] of [['single', 'bàn đơn'], ['pair', 'bàn đôi'], ['four', 'bàn bốn'], ['six', 'bàn 6']] as const)
+    if (c === 'oc') for (const [k, label] of [['pair', 'bàn đôi'], ['four', 'bàn bốn'], ['six', 'bàn 6']] as const)
       tables.push({ name: `${cuName(c)} · bàn gỗ, ghế con tiện · ${label}`, note: 'Bộ sang trọng', make: () => ocSet(k, 'wood') });
     if (c === 'oc') tables.push({ name: `${cuName(c)} · ống đũa, chai lọ`, note: 'Đặt trên mỗi bàn', make: () => { const g = group(null); buildChopstickSet(g, 0); return g; } });
     if (c === 'kr') tables.push({ name: `${cuName(c)} · kệ menu, đũa muỗng, soju`, note: 'Đặt sát mép mỗi bàn nướng', make: () => { const g = group(null); buildKrSet(g, 0); return g; } });
@@ -276,7 +280,17 @@ function foodSections(): Section[] {
     {
       title: 'Nguyên liệu trong kho',
       desc: 'Model nguyên liệu (src/ui/three/ingredients.ts): bày trên khay / rổ hàng trong quầy chợ. Kho và quầy line vẫn hiện biểu tượng.',
-      entries: content.items.all().map((i) => ({ name: i.name, emoji: i.icon, make: makeIngredient(i.id) ? () => makeIngredient(i.id)! : undefined })),
+      entries: content.items.all().map((i) => {
+        const at = content.stalls.all().filter((st) => st.items.includes(i.id));
+        return {
+          name: i.name,
+          note: at.length ? at.map((st) => st.name).join(', ') : i.infinite ? 'luôn có sẵn' : 'nông trại',
+          rank: at.length ? (i.rank ?? 1) : undefined,
+          emoji: i.icon,
+          stalls: at.length ? at.map((st) => st.id) : ['none'],
+          make: makeIngredient(i.id) ? () => makeIngredient(i.id)! : undefined,
+        };
+      }),
     },
   ];
 }
@@ -347,11 +361,23 @@ function snapshot(make: () => THREE.Object3D): string {
 
 // ---------- Trang ----------
 
+/** Tên hạng quán (ItemDef.rank) cho nhãn trên thẻ nguyên liệu. */
+const RANK_NAMES = ['Hạng 1 · Lề đường', 'Hạng 2 · Quán ăn', 'Hạng 3 · Nhà hàng'];
 const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]!);
 const sections = PAGES[page].sections();
 const all: Entry[] = sections.flatMap((s) => s.entries);
 const modelCount = all.filter((e) => e.make).length;
 document.title = `Model 3D · ${PAGES[page].title}`;
+
+// Lọc nguyên liệu theo sạp chợ (chỉ trang có thẻ gắn sạp)
+const stallIds = new Set(all.flatMap((e) => e.stalls ?? []));
+const stallFilter = stallIds.size
+  ? `<select id="stall"><option value="">Mọi sạp chợ</option>${content.stalls
+      .all()
+      .filter((st) => stallIds.has(st.id))
+      .map((st) => `<option value="${st.id}">${esc(st.name)}</option>`)
+      .join('')}${stallIds.has('none') ? '<option value="none">Không bán ở chợ</option>' : ''}</select>`
+  : '';
 
 const app = document.getElementById('app')!;
 app.innerHTML = `
@@ -359,16 +385,16 @@ app.innerHTML = `
     <div class="title"><h1>🧊 Model 3D - ${esc(PAGES[page].title)}</h1>
       <p>${modelCount} model · bấm thẻ để xem to, kéo để xoay, lăn chuột để phóng to. Dựng trực tiếp từ code game.</p></div>
     <nav>${(Object.keys(PAGES) as Page[]).map((p) => `<a href="./models-${p}.html"${p === page ? ' class="on"' : ''}>${esc(PAGES[p].title)}</a>`).join('')}<a href="${import.meta.env.DEV ? '/notes/so-tay-quan-nha-vuon.html' : './so-tay.html'}">📖 Sổ tay</a></nav>
-    <input id="q" type="search" placeholder="Tìm tên…" autocomplete="off">
+    <input id="q" type="search" placeholder="Tìm tên…" autocomplete="off">${stallFilter}
   </header>
   <main>${sections
     .map(
       (s, si) => `<section><h2>${esc(s.title)} <small>${s.entries.length}</small></h2>${s.desc ? `<p class="desc">${esc(s.desc)}</p>` : ''}
       <div class="grid">${s.entries
         .map(
-          (e, ei) => `<button class="card${e.make ? '' : ' flat'}" data-i="${si}:${ei}" data-name="${esc(e.name.toLowerCase())}"${e.make ? '' : ' disabled'}>
+          (e, ei) => `<button class="card${e.make ? '' : ' flat'}" data-i="${si}:${ei}" data-name="${esc(e.name.toLowerCase())}" data-stalls="${(e.stalls ?? []).join(' ')}"${e.make ? '' : ' disabled'}>
             <div class="pic">${e.make ? '<i class="spin"></i>' : `<span class="emoji">${e.emoji ?? '❔'}</span><em>chưa có model</em>`}</div>
-            <b>${esc(e.name)}</b>${e.note ? `<span class="note">${esc(e.note)}</span>` : ''}</button>`,
+            <b>${esc(e.name)}</b>${e.rank ? `<span class="rank r${e.rank}">${RANK_NAMES[e.rank - 1]}</span>` : ''}${e.note ? `<span class="note">${esc(e.note)}</span>` : ''}</button>`,
         )
         .join('')}</div></section>`,
     )
@@ -400,11 +426,17 @@ const pick = (key: string) => {
 // Tìm kiếm
 const q = document.getElementById('q') as HTMLInputElement;
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
-q.addEventListener('input', () => {
+const stallSel = document.getElementById('stall') as HTMLSelectElement | null;
+const applyFilter = () => {
   const term = fold(q.value.trim().toLowerCase());
-  for (const c of app.querySelectorAll<HTMLElement>('.card')) c.hidden = !!term && !fold(c.dataset.name!).includes(term);
+  const st = stallSel?.value ?? '';
+  for (const c of app.querySelectorAll<HTMLElement>('.card')) {
+    c.hidden = (!!term && !fold(c.dataset.name!).includes(term)) || (!!st && !c.dataset.stalls!.split(' ').includes(st));
+  }
   for (const s of app.querySelectorAll<HTMLElement>('section')) s.hidden = ![...s.querySelectorAll<HTMLElement>('.card')].some((c) => !c.hidden);
-});
+};
+q.addEventListener('input', applyFilter);
+stallSel?.addEventListener('change', applyFilter);
 
 // ---------- Xem to ----------
 

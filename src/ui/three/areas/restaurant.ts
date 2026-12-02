@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { orderColor, partyColor } from '../../colors';
 import { makeCashierCounter, type CashierView } from '../cashier';
 import { passSlots } from '../../../sim/systems/kitchen';
-import { defaultDecor, siteCuisine, type CuisineId, type DecorSlot, type RoomDef, type StaffDef, type TableDef } from '../../../data';
+import { CURB_CART, curbCart, defaultDecor, siteCuisine, type CuisineId, type DecorSlot, type RoomDef, type StaffDef, type StreetCartKind, type TableDef } from '../../../data';
 import type { Game } from '../../../sim/game';
 import { canPlaceProp, canPlaceTable, LAYOUT_GRID, nearestPlaceable, placedProps, roomOf, roomAtTier, kitchenExtra as kitchenExtraOf, seatSpots, tableById, tablePos, wallProps, withRotation } from '../../../sim/layout';
 import { heartsOf } from '../../../sim/systems/regulars';
@@ -15,7 +15,7 @@ import { activeTables, moodOf, PEEK } from '../../../sim/systems/customers';
 import { greetSpot, isReserved, menuStandSpot, needOf } from '../../../sim/systems/service';
 import { adultShape, animateCreature, animatePerson, LOOKS, makeBush, makeDish, makePerson, randomShape } from '../models';
 import { buildSeat, counterExtras, decorateInterior, seatStyle, signText, tableExtras, type InteriorAnimator } from '../cuisine';
-import { buildStreetGround, buildStreetKitchen, standingSign, streetSpots } from '../street';
+import { buildStreetGround, buildStreetKitchen, HUTIEU_NAME, HUTIEU_POLE, oldWallLamps, streetClutter, standingSign, streetSpots } from '../street';
 import { buildNeighborhood } from '../neighborhood';
 import { buildRattanArmchair, buildSpindleChair, buildTurnedTable } from '../furniturevn';
 import { FLOOR_TILE, floorTexture, MURAL_H, MURAL_W, muralTexture, WALL_TILE, wallTileTexture } from '../floortex';
@@ -293,6 +293,8 @@ export class RestaurantArea implements Area {
   private shipper: { person: THREE.Group; bike: THREE.Group; badge: THREE.Sprite } | null = null;
   /** Cập nhật riêng khu bếp vỉa hè (than hồng lập loè). */
   private streetAnim: InteriorAnimator = () => {};
+  /** Đèn vàng lớn trên bức tường cũ sau xe đẩy Việt (sáng theo đêm). */
+  private wallLamps: (night: number) => void = () => {};
 
   constructor(private game: Game) {
     const room = (this.room = roomOf(game.ctx));
@@ -323,8 +325,13 @@ export class RestaurantArea implements Area {
       this.rainBox = { min: [-this.halfW - 3, 0, this.backZ - 3], max: [this.halfW + 3, 12, this.frontZ + 3] };
       // Nền vỉa hè + dãy nhà phố: cảnh tĩnh, gộp mesh (merge.ts)
       const ground = group(this.root);
-      buildStreetGround(ground, this.dims(), this.mats);
+      const oldWall = this.cart && countryOf(game.ctx) === 'vn';
+      buildStreetGround(ground, this.dims(), this.mats, oldWall); // xe đẩy Việt: bức tường cũ thay dãy nhà phố
       mergeStatic(ground, false);
+      if (oldWall) this.wallLamps = oldWallLamps(this.root, this.dims());
+    const kind = curbCart(game.content, game.state);
+    const clutter = kind && CURB_CART.clutter[kind];
+    if (clutter) streetClutter(this.root, this.wx((clutter.x1 + clutter.x2) / 2), this.wz((clutter.y1 + clutter.y2) / 2));
       for (const x of [-this.halfW * 0.5, this.halfW * 0.5]) {
         const lamp = new THREE.PointLight(0xffc27a, 0, 0, 0);
         lamp.position.set(x, 3.2, 0.5);
@@ -388,7 +395,9 @@ export class RestaurantArea implements Area {
     }
     // Phố xá theo quốc gia (quán ốc là phố Việt): Nhật / Hàn vỉa hè gạch block + cột điện bê tông, Việt cột điện chằng chịt
     const country = countryOf(game.ctx);
-    this.curb = new Curbside(this.root, { halfW: this.halfW, frontZ: this.frontZ, backZ: this.backZ, door: this.door, hasRoad: this.street, terrazzo: this.site === 'vn', japan: country === 'vn' ? undefined : country, vietPoles: country === 'vn' });
+    const hutieu = this.cartKind() === 'hutieu' ? streetSpots(this.dims(), 'hutieu').cart : null;
+    const feed: [number, number, number] | undefined = hutieu ? [hutieu.x + HUTIEU_POLE.dx, HUTIEU_POLE.h, hutieu.z + HUTIEU_POLE.dz] : undefined;
+    this.curb = new Curbside(this.root, { halfW: this.halfW, frontZ: this.frontZ, backZ: this.backZ, door: this.door, hasRoad: this.street, grassLot: this.street, terrazzo: this.site === 'vn', japan: country === 'vn' ? undefined : country, vietPoles: country === 'vn', feed });
     // Xóm quanh quán: dãy nhà sau hẻm, nhà mặt tiền + cây xanh hai bên ngoài bãi xe (neighborhood.ts)
     const hood = group(this.root);
     this.neighborhood = buildNeighborhood(hood, { halfW: this.halfW, backZ: this.backZ, frontZ: this.frontZ, street: this.street, eastExtra: this.eastExtra });
@@ -401,6 +410,7 @@ export class RestaurantArea implements Area {
       kitchenX1: this.kitchenX1,
       kitchenExtra: this.kitchenExtra,
       wallH: WALL_H,
+      curb: !!curbCart(game.content, game.state),
       kitchenCenter: this.plan === 'L' ? this.wx(76) : undefined,
       corridorX: this.corridorX,
       lcounter: this.plan === 'L' ? { x: this.wx(170), zBack: this.backZ + 0.1, zCorner: this.wz(340), xStart: -this.halfW } : undefined,
@@ -1026,13 +1036,14 @@ export class RestaurantArea implements Area {
   private buildStreetChefs(): void {
     const staff = this.game.state.restaurant.staff.map((s) => this.game.content.staff.get(s.id));
     this.rainShelter = { x1: 0, x2: 0, z1: 0, z2: 0, y: 0 };
-    this.streetAnim = buildStreetKitchen(this.root, this.dims(), this.mats, staff.length, this.rainShelter, this.game.state.restaurant.kitchenTier, this.cart ? 'hutieu' : 'snail');
+    this.streetAnim = buildStreetKitchen(this.root, this.dims(), this.mats, staff.length, this.rainShelter, this.game.state.restaurant.kitchenTier, this.cart ? (this.game.content.lines.get(this.game.state.line).cart.kind ?? 'hutieu') : 'snail');
     this.buildPass();
     this.buildWaiter();
-    const spots = streetSpots(this.dims()).chefs;
+    const spots = streetSpots(this.dims(), this.cartKind()).chefs;
     staff.forEach((def, i) => {
       const at = spots[i % spots.length];
-      const g = makePerson({ shirt: def.hire ? 0xf6f0e4 : 0xffffff, hair: i % 3 === 2 ? 0x6b4a2f : 0x3a2a1e, skin: i % 2 ? 0xffd9b8 : 0xf2c49b }, 'chef', { width: [1.2, 0.95, 1.05, 0.9][i % 4] });
+      // Quán lề đường: đầu bếp mặc đồ thường (áo thun, không mũ / áo đầu bếp)
+      const g = makePerson(LOOKS[(i * 3 + 1) % LOOKS.length], 'none', { ...adultShape(i * 7 + 2), width: [1.2, 0.95, 1.05, 0.9][i % 4] });
       g.position.set(at.x, 0, at.z);
       g.scale.setScalar(def.speed > 1 ? 1.15 : 1.05);
       this.root.add(g);
@@ -1047,6 +1058,11 @@ export class RestaurantArea implements Area {
   }
 
   /** Quầy ra món: bếp nấu xong đặt đĩa ở đây, đèn giữ nóng phía trên, chuông báo khi có món chờ. */
+  /** Kiểu xe đẩy đang bán (giai đoạn lề đường), null = không phải xe đẩy. */
+  private cartKind(): StreetCartKind | null {
+    return this.cart ? (this.game.content.lines.get(this.game.state.line).cart.kind ?? 'hutieu') : null;
+  }
+
   private buildPass(): void {
     const pass = this.room.pass;
     // Quầy line dài theo sức chứa của hạng bếp (6 đĩa = 1.7 m); dài thêm về phía trái, mép phải giữ nguyên
@@ -1059,6 +1075,20 @@ export class RestaurantArea implements Area {
     else if (this.plan === 'front') at = [-this.halfW + 0.45 + w / 2, this.wz(pass.y), Math.PI];
     const g = group(this.root, { p: [at[0], 0, at[1]], r: [0, at[2], 0] });
     g.userData.pick = { type: 'pass', id: 'pass' } satisfies Pick;
+    // Xe đẩy lề đường: quầy ra món chỉ là một cái bàn nhựa xanh (món đặt lên mặt bàn), không đèn giữ nóng
+    if (this.cart) {
+      const top = 0.78; // bàn nhựa đỏ
+      const kind = curbCart(this.game.content, this.game.state);
+      // Quầy dọc cạnh phải xe: tâm đúng chỗ, xoay 90°; sau lưng 2 đầu bếp: mép trái cố định, quầy dài thêm về bên phải
+      if (kind && CURB_CART.side[kind]) g.rotation.y = Math.PI / 2;
+      else g.position.x = this.wx(pass.x) - 0.85 + Math.max(1.1, w) / 2;
+      buildPlasticTable(g, Math.max(1.1, w), 0.8, top, { top: toon(0xd9342b), base: toon(0xa8261f) }, 7);
+      this.passBell = emojiSprite('🔔', 0.5);
+      this.passBell.position.set(0, PASS_TOP + 1.35, 0);
+      g.add(this.passBell);
+      g.userData.plates = group(g, { p: [0, top, 0] });
+      return;
+    }
     mesh(g, G.box(w, PASS_TOP - 0.06, 0.8), 0x9aa6b2, { p: [0, (PASS_TOP - 0.06) / 2, 0] });
     mesh(g, G.box(w + 0.15, 0.06, 0.95), 0xdfe5ea, { p: [0, PASS_TOP - 0.03, 0] });
     mesh(g, G.box(w, 0.08, 0.04), 0xe2703a, { p: [0, PASS_TOP - 0.25, 0.41] }); // viền cam phía trước
@@ -2227,10 +2257,19 @@ export class RestaurantArea implements Area {
     if (this.nameSign?.text === key) return;
     if (this.nameSign) this.root.remove(this.nameSign.g);
     this.signLeds = [];
+    if (this.cartKind() === 'hutieu') {
+      const at = streetSpots(this.dims(), 'hutieu').cart;
+      const g = group(this.root, { p: [at.x, 0, at.z] });
+      const t = signText(name, '#d9342b', HUTIEU_NAME.w, HUTIEU_NAME.h);
+      t.position.set(0, HUTIEU_NAME.y, HUTIEU_NAME.z);
+      g.add(t);
+      this.nameSign = { text: key, g };
+      return;
+    }
     if (this.street) {
       // Quán ốc: bảng tên chân đứng bên trái bàn ốc
-      const at = streetSpots(this.dims()).sign(this.game.state.restaurant.kitchenTier);
-      const sign = standingSign(name, this.mats.trim, this.cart ? 'Hủ tiếu gõ · Bánh mì' : undefined);
+      const at = streetSpots(this.dims(), this.cartKind()).sign(this.game.state.restaurant.kitchenTier);
+      const sign = standingSign(name, this.mats.trim, this.cart ? this.game.content.lines.get(this.game.state.line).cart.sign : undefined);
       sign.position.set(at.x, 0, at.z);
       sign.rotation.y = 0.2;
       if (led) {
@@ -2285,7 +2324,7 @@ export class RestaurantArea implements Area {
     const key = [...owned].sort().join(',');
     if (this.equip?.key !== key) {
       if (this.equip) this.root.remove(this.equip.view.g);
-      const spots = this.street ? streetSpots(this.dims()) : null;
+      const spots = this.street ? streetSpots(this.dims(), this.cartKind()) : null;
       const view = buildEquipment(
         this.root,
         {
@@ -2437,6 +2476,7 @@ export class RestaurantArea implements Area {
 
     // Ánh sáng trong nhà
     for (const lamp of this.lamps) lamp.intensity = this.street ? env.night * 1.4 : 0.25 + env.night * 1.5;
+    this.wallLamps(env.night);
     this.neighborhood(env.night);
     this.bulbMat.emissiveIntensity = 0.3 + env.night * 1.4;
     this.windowMat.opacity = 0.18 + env.day * 0.15;

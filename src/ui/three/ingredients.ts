@@ -255,6 +255,148 @@ const MAKERS: Record<string, (g: THREE.Group) => void> = {
     }
     mesh(g, G.torus(0.02, 0.006, 4, 10), 0xd9342b, { p: [0, 0.08, 0], r: [Math.PI / 2, 0, 0], cast: false });
   },
+
+  // ---- Thịt theo hạng quán: khối bo tròn, đỏ tươi, vân mỡ trắng hồng, xương ngà ----
+  sausage: (g) => {
+    for (const z of [-0.03, 0.03]) {
+      const s = group(g, { p: [0, 0.03, z], r: [0, z * 4, 0] });
+      mesh(s, G.capsule(0.028, 0.12), 0xd9675a, { r: [0, 0, Math.PI / 2] });
+      for (const sx of [-1, 1]) mesh(s, G.cone(0.012, 0.025, 6), 0xf3e2d0, { p: [sx * 0.1, 0, 0], r: [0, 0, sx * Math.PI / 2], cast: false }); // túm dây
+      mesh(s, G.box(0.1, 0.004, 0.01), 0xf0a090, { p: [0, 0.022, 0.012], cast: false }); // bóng
+    }
+  },
+  ham: (g) => {
+    for (let i = 0; i < 3; i++) {
+      const d = group(g, { p: [-0.05 + i * 0.05, 0.02 + i * 0.004, 0], r: [0, 0, -0.35] });
+      mesh(d, G.cyl(0.055, 0.055, 0.018, 18), 0xe07a72, { r: [0, 0, Math.PI / 2 + 0.2] });
+      for (let k = 0; k < 4; k++) mesh(d, G.sphere(0.007, 5, 4), 0xf7dcd6, { p: [0.01, -0.03 + (k % 2) * 0.05, -0.025 + k * 0.016], cast: false }); // hạt mỡ
+    }
+  },
+  drumstick: (g) => {
+    const d = group(g, { p: [0, 0.04, 0], r: [0, 0, 0.15] });
+    mesh(d, G.sphere(0.055, 12, 10), 0xf2b8a8, { p: [-0.03, 0, 0], s: [1.3, 1, 1] });
+    mesh(d, G.cyl(0.014, 0.012, 0.09, 8), 0xf6f1e4, { p: [0.07, 0, 0], r: [0, 0, Math.PI / 2] });
+    for (const z of [-0.012, 0.012]) mesh(d, G.sphere(0.017, 6, 5), 0xf6f1e4, { p: [0.12, 0, z] });
+  },
+  whole_chicken: (g) => {
+    mesh(g, G.sphere(0.08, 14, 12), 0xf6cdb4, { p: [0, 0.06, 0], s: [1.3, 0.85, 1] });
+    for (const z of [-0.05, 0.05]) {
+      mesh(g, G.sphere(0.04, 10, 8), 0xf6cdb4, { p: [0.06, 0.08, z], s: [1.3, 1, 1] }); // đùi
+      mesh(g, G.cyl(0.01, 0.01, 0.05, 6), 0xf6f1e4, { p: [0.11, 0.11, z], r: [0, 0, -0.9] });
+      mesh(g, G.sphere(0.013, 6, 5), 0xf6f1e4, { p: [0.13, 0.13, z] });
+      mesh(g, G.sphere(0.03, 8, 6), 0xf6cdb4, { p: [-0.06, 0.06, z * 1.4], s: [1.2, 0.7, 1] }); // cánh
+    }
+  },
+  pork_belly: (g) => {
+    for (let i = 0; i < 5; i++) mesh(g, G.box(0.17, 0.012, 0.1), i % 2 ? 0xfbe6dc : 0xe0756d, { p: [0, 0.006 + i * 0.012, 0] }); // lớp nạc - mỡ xen kẽ
+    mesh(g, G.box(0.171, 0.008, 0.101), 0xf2c49b, { p: [0, 0.064, 0], cast: false }); // da
+  },
+  beef_belly: (g) => {
+    for (let i = 0; i < 3; i++) {
+      const sl = group(g, { p: [-0.05 + i * 0.05, 0.008 + i * 0.006, 0], r: [0, 0, -0.12] });
+      mesh(sl, G.box(0.045, 0.012, 0.16), 0xc8443c);
+      for (let k = 0; k < 3; k++) mesh(sl, G.box(0.046, 0.013, 0.012), 0xfbe6dc, { p: [0, 0, -0.06 + k * 0.05], cast: false }); // sọc mỡ
+    }
+  },
+  pork_chop: (g) => {
+    mesh(g, G.cyl(0.07, 0.07, 0.03, 18), 0xe8857b, { p: [-0.01, 0.015, 0], s: [1.25, 1, 1] });
+    mesh(g, G.torus(0.07, 0.008, 4, 18), 0xfbe6dc, { p: [-0.01, 0.015, 0], r: [Math.PI / 2, 0, 0], s: [1.25, 1, 1], cast: false }); // viền mỡ
+    mesh(g, G.cyl(0.012, 0.012, 0.09, 8), 0xf6f1e4, { p: [0.1, 0.02, 0], r: [0, 0, Math.PI / 2] }); // xương
+  },
+  beef_shank: (g) => {
+    mesh(g, G.cyl(0.07, 0.08, 0.06, 18), 0xc23f38, { p: [0, 0.03, 0], s: [1.3, 1, 1] });
+    for (let k = 0; k < 3; k++) mesh(g, G.torus(0.025 + k * 0.018, 0.004, 3, 16), 0xf3d6cc, { p: [0, 0.061, 0], r: [Math.PI / 2, 0, 0], s: [1.3, 1, 1], cast: false }); // gân vòng
+  },
+  tenderloin: (g) => {
+    mesh(g, G.capsule(0.045, 0.14), 0xb9302c, { p: [0, 0.045, 0], r: [0, 0, Math.PI / 2], s: [1, 1, 1.15] });
+    for (let i = 0; i < 4; i++) mesh(g, G.box(0.004, 0.01, 0.1), 0xf3d6cc, { p: [-0.06 + i * 0.04, 0.088, 0], cast: false }); // dây buộc
+  },
+  steak: (g) => {
+    mesh(g, G.cyl(0.075, 0.075, 0.035, 18), 0xc8443c, { p: [0, 0.018, 0], s: [1.35, 1, 1] });
+    mesh(g, G.torus(0.075, 0.01, 4, 18, Math.PI), 0xfbe6dc, { p: [0, 0.018, 0], r: [Math.PI / 2, 0, 0], s: [1.35, 1, 1], cast: false }); // viền mỡ
+    for (let i = 0; i < 5; i++) mesh(g, G.box(0.05, 0.002, 0.005), 0xf7dcd6, { p: [-0.05 + i * 0.025, 0.037, -0.03 + (i % 3) * 0.03], r: [0, i * 1.1, 0], cast: false }); // vân mỡ
+  },
+  tbone: (g) => {
+    mesh(g, G.cyl(0.08, 0.08, 0.035, 18), 0xc8443c, { p: [0, 0.018, 0], s: [1.3, 1, 1] });
+    mesh(g, G.torus(0.08, 0.01, 4, 18), 0xfbe6dc, { p: [0, 0.018, 0], r: [Math.PI / 2, 0, 0], s: [1.3, 1, 1], cast: false });
+    mesh(g, G.box(0.012, 0.04, 0.13), 0xf6f1e4, { p: [0.01, 0.02, 0] }); // xương chữ T: thân
+    mesh(g, G.box(0.08, 0.04, 0.014), 0xf6f1e4, { p: [-0.03, 0.02, -0.055] }); // gạch ngang
+    for (let i = 0; i < 4; i++) mesh(g, G.box(0.04, 0.002, 0.005), 0xf7dcd6, { p: [0.05 + (i % 2) * 0.02, 0.037, -0.03 + i * 0.025], r: [0, i, 0], cast: false });
+  },
+  beef_ribs: (g) => {
+    for (let i = 0; i < 3; i++) {
+      const r = group(g, { p: [-0.05 + i * 0.05, 0.03, 0] });
+      mesh(r, G.box(0.045, 0.05, 0.13), 0xc8443c, { p: [0, 0, -0.01] });
+      mesh(r, G.box(0.046, 0.012, 0.131), 0xfbe6dc, { p: [0, 0.026, -0.01], cast: false });
+      mesh(r, G.cyl(0.014, 0.014, 0.05, 8), 0xf6f1e4, { p: [0, 0, 0.075], r: [Math.PI / 2, 0, 0] }); // đầu xương
+    }
+  },
+  pork_knuckle: (g) => {
+    const k = group(g, { p: [0, 0.05, 0], r: [0, 0, 0.1] });
+    mesh(k, G.sphere(0.065, 14, 12), 0xf2b8a8, { p: [-0.03, 0, 0], s: [1.2, 1, 1] });
+    mesh(k, G.cyl(0.045, 0.065, 0.02, 16), 0xe07a72, { p: [-0.1, 0, 0], r: [0, 0, Math.PI / 2] }); // mặt cắt đỏ
+    mesh(k, G.cyl(0.018, 0.018, 0.021, 10), 0xf6f1e4, { p: [-0.105, 0, 0], r: [0, 0, Math.PI / 2], cast: false }); // tuỷ xương
+    mesh(k, G.cyl(0.02, 0.018, 0.08, 8), 0xf6f1e4, { p: [0.07, 0, 0], r: [0, 0, Math.PI / 2] });
+    for (const z of [-0.012, 0.012]) mesh(k, G.sphere(0.02, 6, 5), 0xf6f1e4, { p: [0.115, 0, z] });
+  },
+  // ---- Đồ Việt cho xe lề đường ----
+  hu_tieu_noodle: (g) => {
+    // Vắt hủ tiếu khô trắng trong, buộc dây lạt
+    for (let i = 0; i < 2; i++) {
+      const v = group(g, { p: [(i - 0.5) * 0.09, 0.025 + i * 0.03, 0], r: [0, i * 0.5, 0] });
+      mesh(v, G.box(0.13, 0.04, 0.08), 0xf3efe2);
+      for (let k = 0; k < 4; k++) mesh(v, G.box(0.131, 0.004, 0.004), 0xe2dccb, { p: [0, 0.021, -0.03 + k * 0.02], cast: false }); // sợi
+      mesh(v, G.box(0.012, 0.042, 0.082), 0xd9b86a, { cast: false }); // lạt
+    }
+  },
+  instant_noodle: (g) => {
+    // Gói mì: túi giấy đỏ cam, chữ vàng, hình tô mì
+    mesh(g, G.box(0.16, 0.035, 0.12), 0xe2453a, { p: [0, 0.018, 0] });
+    mesh(g, G.box(0.1, 0.002, 0.03), 0xf2c230, { p: [-0.02, 0.037, -0.03], cast: false });
+    mesh(g, G.cyl(0.025, 0.018, 0.004, 10), 0xf6f1e4, { p: [0.04, 0.037, 0.025], cast: false });
+    mesh(g, G.cyl(0.02, 0.02, 0.005, 10), 0xe8b04a, { p: [0.04, 0.039, 0.025], cast: false });
+    for (const sx of [-1, 1]) mesh(g, G.box(0.01, 0.03, 0.12), 0xc8362f, { p: [sx * 0.082, 0.018, 0], cast: false }); // mép hàn
+  },
+  bean_sprout: (g) => {
+    // Nắm giá: thân trắng ngà, đầu vàng
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4;
+      const s = group(g, { p: [Math.cos(a) * 0.03, 0.012, Math.sin(a) * 0.025], r: [Math.PI / 2, 0, a] });
+      mesh(s, G.cyl(0.006, 0.006, 0.1, 5), 0xf6f3e4);
+      mesh(s, G.sphere(0.011, 6, 4), 0xe8d46a, { p: [0, 0.05, 0], cast: false });
+    }
+  },
+  herbs: (g) => {
+    // Bó rau thơm: lá xanh đậm / nhạt, cuống buộc
+    mesh(g, G.cyl(0.006, 0.006, 0.08, 4), 0x5f9e4a, { p: [-0.05, 0.01, 0], r: [0, 0, Math.PI / 2] });
+    for (let i = 0; i < 7; i++) mesh(g, G.sphere(0.03, 6, 4), i % 2 ? 0x4f9e4a : 0x7cc35c, { p: [0.01 + (i % 3) * 0.03, 0.02 + (i % 2) * 0.015, -0.035 + (i % 4) * 0.022], s: [1.2, 0.45, 0.8], cast: false });
+    mesh(g, G.torus(0.01, 0.003, 3, 8), 0xd9342b, { p: [-0.04, 0.01, 0], r: [0, Math.PI / 2, 0], cast: false });
+  },
+  daikon: (g) => {
+    mesh(g, G.capsule(0.03, 0.12), 0xf6f3ea, { p: [0, 0.03, 0], r: [0, 0, Math.PI / 2] });
+    mesh(g, G.cone(0.02, 0.04, 6), 0xeeeadd, { p: [-0.1, 0.03, 0], r: [0, 0, Math.PI / 2] });
+    for (let i = 0; i < 3; i++) mesh(g, G.sphere(0.025, 6, 4), 0x6fb35a, { p: [0.1 + i * 0.012, 0.04 + (i - 1) * 0.012, (i - 1) * 0.015], s: [1.6, 0.4, 0.7], cast: false }); // lá
+  },
+  cha_lua: (g) => {
+    // Đòn chả lụa gói lá chuối, một đầu cắt lộ mặt chả hồng nhạt
+    mesh(g, G.cyl(0.045, 0.045, 0.14, 14), 0x5f9e4a, { p: [-0.01, 0.045, 0], r: [0, 0, Math.PI / 2] });
+    mesh(g, G.cyl(0.046, 0.046, 0.008, 14), 0x3f7a35, { p: [-0.04, 0.045, 0], r: [0, 0, Math.PI / 2], cast: false }); // dây lạt
+    mesh(g, G.cyl(0.044, 0.044, 0.03, 14), 0xf2dccf, { p: [0.075, 0.045, 0], r: [0, 0, Math.PI / 2] }); // mặt cắt
+    mesh(g, G.cyl(0.04, 0.04, 0.02, 14), 0xf0d2c2, { p: [0.11, 0.04, 0.03], r: [0, 0.4, Math.PI / 2] }); // khoanh chả
+  },
+  pate: (g) => {
+    mesh(g, G.cyl(0.05, 0.05, 0.05, 16), 0xd9b23a, { p: [0, 0.025, 0] });
+    mesh(g, G.cyl(0.051, 0.051, 0.025, 16), 0xc8362f, { p: [0, 0.025, 0], cast: false }); // nhãn
+    mesh(g, G.cyl(0.046, 0.046, 0.004, 16), 0xe8c55a, { p: [0, 0.051, 0], cast: false }); // nắp
+    mesh(g, G.torus(0.012, 0.003, 3, 8), 0xaeb5bb, { p: [0.025, 0.054, 0], r: [Math.PI / 2, 0, 0], cast: false }); // khoen giật
+  },
+  cha_bong: (g) => {
+    // Hũ nhựa trong đựng chà bông bông xốp vàng nâu
+    mesh(g, G.cyl(0.045, 0.04, 0.08, 12), 0xf3efe6, { p: [0, 0.04, 0] }).material = toon(0xf3efe6, { transparent: true, opacity: 0.6 });
+    mesh(g, G.cyl(0.04, 0.036, 0.07, 12), 0xd99a52, { p: [0, 0.036, 0], cast: false });
+    for (let i = 0; i < 5; i++) mesh(g, G.ico(0.018, 0), 0xe0a860, { p: [Math.cos(i * 1.3) * 0.02, 0.085, Math.sin(i * 1.3) * 0.02], cast: false });
+    mesh(g, G.cyl(0.048, 0.048, 0.012, 12), 0xc8362f, { p: [0.07, 0.006, 0.03] }); // nắp đặt bên
+  },
   paddy_rice: (g) => sack(g, 0xc9a066, 0x8a5a35, 0xe8c55a),
 };
 

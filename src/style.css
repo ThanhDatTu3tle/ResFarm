@@ -1625,7 +1625,8 @@ button.side .badge {
 }
 
 .title-logo .logo-icon {
-  font-size: 44px;
+  width: 64px;
+  height: 64px;
   display: inline-block;
   animation: logo-bob 2.4s ease-in-out infinite;
 }
@@ -1921,7 +1922,8 @@ button.cuisine-card.on {
     padding: 8px 20px 10px;
   }
   .title-logo .logo-icon {
-    font-size: 30px;
+    width: 40px;
+    height: 40px;
   }
   .cuisine-card p {
     display: none;
@@ -5195,3 +5197,50 @@ button { -webkit-tap-highlight-color: transparent; }
   text-shadow: none !important;
 }
 .dlg-frame button.toggle-row.is-on { border-color: #8cc47f !important; background: #f2f9ec !important; }
+
+/* ===== Bộ icon 2D riêng (src/ui/icons): thay emoji, cao bằng chữ, cỡ theo font-size của chỗ đặt ===== */
+svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; display: inline-block; flex: none; overflow: visible; }
+
+/* ===== Thẻ giấy Thực đơn / Siêu thị / Kho: mép rách lởm chởm, hơi cong =====
+   Lớp giấy vẽ ở ::before (nằm dưới nội dung) để cắt mép rách bằng clip-path mà không cắt băng keo tên / tooltip.
+   Nền giấy giữ như cũ (dòng kẻ mờ + kem sáng). */
+#drawer.modal .dish-card {
+  background: transparent;
+  box-shadow: none;
+  isolation: isolate;
+  filter: drop-shadow(0 3px 3px rgba(94, 52, 22, 0.22));
+}
+#drawer.modal .dish-card::before {
+  display: block;
+  content: '';
+  position: absolute;
+  inset: 0;
+  top: 0;
+  left: 0;
+  width: auto;
+  height: auto;
+  transform: none;
+  z-index: -1;
+  box-shadow: none;
+  border-radius: 2px;
+  background:
+    /* mép cong: góc dưới phải hơi vểnh (sáng), mép trái hơi tối như tờ giấy uốn */
+    radial-gradient(120% 60% at 100% 100%, rgba(255, 255, 255, 0.55), transparent 40%),
+    linear-gradient(90deg, rgba(120, 80, 40, 0.1), transparent 12%, transparent 85%, rgba(120, 80, 40, 0.08)),
+    linear-gradient(180deg, transparent 70%, rgba(120, 80, 40, 0.07)),
+    repeating-linear-gradient(180deg, transparent 0 21px, rgba(140, 110, 70, 0.08) 21px 22px),
+    radial-gradient(circle at 20% 10%, #fffdf6, #fbf2dc 70%);
+  /* mép rách nhỏ: vài vết khuyết li ti ở rìa */
+  clip-path: polygon(0 1.9%, 18% 0, 19% 2.3%, 20.5% 0, 63% 0.4%, 64% 3.0%, 65.5% 0.3%, 100% 0, 99.4% 22%, 100% 23%, 97.7% 24.5%, 100% 26%, 99.6% 71%, 100% 100%, 82% 99.5%, 80.5% 96.6%, 79% 99.6%, 36% 100%, 35% 97.7%, 33.5% 99.7%, 0.3% 100%, 0.8% 78%, 0 76.5%, 2.1% 75%, 0 60%, 0.5% 34%, 0 32%);
+}
+#drawer.modal .dish-card:nth-child(3n + 2)::before {
+  clip-path: polygon(0 0, 41% 0.6%, 42% 3.4%, 43.5% 0.4%, 86% 0, 100% 1.9%, 99.5% 46%, 97.3% 47.5%, 100% 49%, 100% 99.4%, 57% 100%, 56% 97.3%, 54.5% 99.8%, 12% 99.6%, 0 100%, 0.4% 63%, 2.3% 61.5%, 0 60%, 0.6% 18%, 0 17%);
+}
+#drawer.modal .dish-card:nth-child(3n)::before {
+  clip-path: polygon(0.4% 0, 29% 0.3%, 30% 2.8%, 31.5% 0, 100% 0.5%, 99.6% 37%, 100% 38.5%, 97.9% 40%, 100% 41%, 99.5% 88%, 100% 100%, 69% 99.6%, 67.8% 96.8%, 66.5% 99.7%, 0 100%, 0.6% 52%, 0 50.5%, 1.9% 49%, 0 47%);
+}
+/* Giấy hơi cong: lệch nhẹ khác nhau từng tờ, mép dưới hơi phồng */
+#drawer.modal .dish-card:nth-child(3n + 1) { transform: rotate(-0.7deg); }
+#drawer.modal .dish-card:nth-child(3n + 2) { transform: rotate(0.5deg) translateY(1px); }
+#drawer.modal .dish-card:nth-child(3n) { transform: rotate(-0.3deg) skewX(-0.4deg); }
+#drawer.modal .dish-card.off::before { filter: saturate(0.6) brightness(0.97); }

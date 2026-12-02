@@ -1,4 +1,5 @@
 import { randInt, randRange } from '../../core/rng';
+import { stallItems } from './market';
 import { seasonPriceFactor } from '../calendar';
 import { addReputation, addXp, earn, farmUnlocked, hasAll, removeAll, stockOf } from '../helpers';
 import type { ItemStack } from '../../data';
@@ -84,7 +85,7 @@ export function sellPrice(ctx: SimContext, itemId: string): number {
 function orderableItems(ctx: SimContext): string[] {
   const { content, state } = ctx;
   const ids = new Set<string>();
-  for (const s of content.stalls.all()) for (const id of s.items) ids.add(id);
+  for (const s of content.stalls.all()) for (const id of stallItems(ctx, s.id)) ids.add(id);
   if (farmUnlocked(ctx)) for (const p of content.producers.all()) if (p.level <= state.level) for (const y of p.yields) ids.add(y.item);
   return [...ids].filter((id) => content.items.has(id) && !content.items.get(id).infinite && content.items.get(id).basePrice > 0);
 }

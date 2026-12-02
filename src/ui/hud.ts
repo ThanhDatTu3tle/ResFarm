@@ -14,7 +14,7 @@ import { questChapters } from '../data/quests';
 import { mealCoachTip } from './coach';
 import { acceptingGuests, inShift } from '../sim/systems/customers';
 import { billDue, billTotal, crewMembers, maxEnergyOf, mealBudget, missingEnergy, orderedEnergy } from '../sim/systems/crew';
-import { priceOf } from '../sim/systems/market';
+import { priceOf, stallItems } from '../sim/systems/market';
 import { stockOf } from '../sim/helpers';
 import { clockText, coins } from './format';
 import { panels, type UiState } from './panels';
@@ -498,8 +498,7 @@ export function buyHtml(game: Game, ui: UiState): string {
   const { state, content, ctx } = game;
   const stallId = ui.stallView;
   if (!stallId || !ui.buyItem || !content.stalls.has(stallId)) return '';
-  const def = content.stalls.get(stallId);
-  if (!def.items.includes(ui.buyItem)) return '';
+  if (!stallItems(ctx, stallId).includes(ui.buyItem)) return '';
   const item = content.items.get(ui.buyItem);
   const price = priceOf(ctx, stallId, item.id);
   const factor = state.market.priceFactor[item.id] ?? 1;

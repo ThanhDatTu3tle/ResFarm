@@ -1,4 +1,4 @@
-import { roomFor, siteCuisine, type PropDef, type RoomDef, type TableDef } from '../data';
+import { CURB_CART, curbCart, roomFor, siteCuisine, type PropDef, type RoomDef, type StreetCartKind, type TableDef } from '../data';
 import type { PropState } from './state';
 import type { SimContext } from './types';
 
@@ -38,7 +38,7 @@ const SEAT_RADIUS = 12;
  */
 export function roomOf(ctx: SimContext): RoomDef {
   const def = ctx.content.room;
-  const base = roomFor(ctx.content, siteCuisine(ctx.state));
+  const base = cartRoom(ctx, roomFor(ctx.content, siteCuisine(ctx.state)));
   const tier = def.tiers[ctx.state.restaurant.tier - 1] ?? def.tiers[0];
   const extra = widthExtra(ctx);
   const dh = tier.height - def.height;
@@ -61,6 +61,49 @@ export function roomOf(ctx: SimContext): RoomDef {
     waiterHome: move(base.waiterHome),
     walls: base.walls?.map((w) => ({ ...w, y1: w.y1 + dy, y2: w.y2 + dy + grow })),
   });
+}
+
+/**
+ * Xe hủ tiếu / xe bánh mì (giai đoạn xe đẩy): xe ra sát vỉa hè, quầy line (bàn nhựa) ngay sau lưng 2 đầu bếp, bồi bàn đứng
+ * lấy món phía trong quầy; dãy bàn lùi vào hàng sau. Xe + đầu bếp + quầy là khối cố định (walls): khách, bồi bàn đi vòng.
+ * Xe ốc dạo dùng sạp ốc nên giữ mặt bằng quán ốc.
+ */
+function cartRoom(ctx: SimContext, room: RoomDef): RoomDef {
+  const kind = curbCart(ctx.content, ctx.state);
+  if (!kind) return room;
+  const U = CURB_CART.unit;
+  const cx = room.width / 2 + CURB_CART.x[kind]! * U;
+  const cartY = room.height + 0.4 * U - CURB_CART.back * U;
+  const passY = cartY - (CURB_CART.chef + CURB_CART.pass) * U;
+  const [l, r] = CURB_CART.span[kind]!;
+  const side = CURB_CART.side[kind];
+  if (side) {
+    // Quầy line dọc cạnh phải xe (0.8 m x 1.2 m): khối xe + chỗ đầu bếp, khối quầy riêng (bồi bàn đứng bên phải quầy)
+    const p = { x: cx + side[0] * U, y: cartY - side[1] * U };
+    const chefY = cartY - CURB_CART.chef * U;
+    const clutter = CURB_CART.clutter[kind];
+    const walls = [
+      ...(clutter ? [clutter] : []),
+      { x1: cx - l * U, y1: chefY - 24, x2: p.x - 0.4 * U, y2: cartY + 0.5 * U },
+      { x1: p.x - 0.4 * U, y1: p.y - 0.6 * U - 6, x2: p.x + 0.4 * U + 4, y2: cartY + 0.5 * U },
+    ];
+    return {
+      ...room,
+      pass: p,
+      passStand: { x: p.x + 0.4 * U + 26, y: p.y },
+      waiterHome: { x: p.x + 0.4 * U + 50, y: p.y - 70 },
+      walls: [...(room.walls ?? []), ...walls],
+    };
+  }
+  const block = { x1: cx - l * U, y1: passY - 24, x2: cx + r * U, y2: cartY + 0.5 * U };
+  return {
+    ...room,
+    dining: { ...room.dining, y1: 15, y2: passY - 45 },
+    pass: { x: cx, y: passY },
+    passStand: { x: cx, y: passY - 46 },
+    waiterHome: { x: cx + 70, y: passY - 50 },
+    walls: [...(room.walls ?? []), block],
+  };
 }
 
 /**
@@ -125,10 +168,12 @@ function withCounterSeats(ctx: SimContext, t: TableDef): TableDef {
 export function activeTables(ctx: SimContext): TableDef[] {
   const { state, content } = ctx;
   const r = state.restaurant;
+  const curb = curbCart(content, state);
   const base = content.tables
     .all()
     .filter((t) => (!t.requiresUpgrade || state.upgrades.includes(t.requiresUpgrade)) && (!t.cuisines || t.cuisines.includes(siteCuisine(state))) && !r.confiscated?.includes(t.id) && !r.storedTables?.includes(t.id))
     .map((t) => (t.byCuisine?.[siteCuisine(state)] ? { ...t, ...t.byCuisine[siteCuisine(state)] } : t))
+    .map((t) => (curb && t.byCuisine?.oc ? curbTable(ctx, curb, t) : t))
     .map((t) => {
       // Vị trí mặc định theo hạng: lấy mốc cao nhất đã tới
       const at = (Array.isArray(t.fromTier) ? t.fromTier : t.fromTier ? [t.fromTier] : []).filter((f) => r.tier >= f.tier).pop();
@@ -137,6 +182,13 @@ export function activeTables(ctx: SimContext): TableDef[] {
     .map((t) => (t.wall === 'east' ? alongEastWall(ctx, t) : t));
   const extra = r.extraTables.filter((e) => !r.storedTables?.includes(e.id)).map((e) => extraTableDef(ctx, e.id, e.kind));
   return [...base.map((t) => withCounterSeats(ctx, t)), ...extra].map((t) => withRotation(t, r.layout[t.id]?.rot ?? !!t.rot));
+}
+
+/** Xe sát vỉa hè: bàn lùi vào hàng sau; bàn `CURB_CART.front` ra hàng trước, sát tường tôn bên phải. */
+function curbTable(ctx: SimContext, kind: StreetCartKind, t: TableDef): TableDef {
+  if (CURB_CART.front[kind] !== t.id) return { ...t, y: CURB_CART.tableY };
+  const W = roomFor(ctx.content, 'oc').width;
+  return { ...t, x: W - 15 - t.w / 2, y: CURB_CART.frontY };
 }
 
 /** Bàn theo id (gồm cả bàn mua thêm); null nếu không có. */
