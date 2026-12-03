@@ -50,6 +50,7 @@ import { decorModel } from './three/showcase';
 import { makeProp } from './three/props';
 import { makePet } from './three/people';
 import { openViewer } from './viewer3d';
+import { GROUPS, kitchenNotice, levelNotice, noticeHtml, shopNotice, tierNotice, type Notice, type NoticeGroup } from './unlocks';
 
 /** Số lần vẽ lại DOM mỗi giây (cảnh 3D vẫn vẽ mỗi khung hình). */
 const DOM_FPS = 8;
@@ -166,6 +167,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     <div id="settings"></div>
     <div id="calendar"></div>
     <div id="bankrupt"></div>
+    <div id="notice"></div>
     <div id="rename"></div>
     <div id="friends"></div>
     <div id="service"></div>
@@ -200,6 +202,21 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
   const areas: Area[] = [greenhouse, farm, restaurant, market, stall];
   const stage = new Stage($('scene') as HTMLCanvasElement, game, areas);
   if (visit) stage.clockMinute = Number.isFinite(visitAt) && visitAt >= 0 && visitAt < 24 * 60 ? visitAt : 10 * 60;
+  /** Hàng đợi thông báo "vừa mở khóa" (lên cấp / bếp / hạng quán): hiện lần lượt, game tạm dừng trong lúc mở. */
+  const notices: Notice[] = [];
+  const pushNotice = (n: Notice | null) => {
+    if (n && !game.state.tutorial) notices.push(n);
+  };
+  // Chỉ bản dev: ?notice=level2 | kitchen2 | tier2 | shop mở sẵn một thông báo mở khóa để xem giao diện
+  if (import.meta.env.DEV) {
+    const q = params.get('notice') ?? '';
+    const lv = /^level(\d+)$/.exec(q);
+    const dev = (n: Notice | null) => n && notices.push(n); // bỏ qua điều kiện hướng dẫn
+    if (lv) dev(levelNotice(game, Number(lv[1])));
+    else if (q.startsWith('kitchen')) dev(kitchenNotice(game, Number(q.slice(7)) || 2));
+    else if (q.startsWith('tier')) dev(tierNotice(game, Number(q.slice(4)) || 2));
+    else if (q === 'shop') dev(shopNotice(game));
+  }
   const ui: UiState = {
     area: areas.find((a) => a.id === params.get('area') && (farmUnlocked(game.ctx) || (a.id !== 'farm' && a.id !== 'greenhouse')))?.id ?? 'restaurant',
     drawer: panels.find((p) => p.id === params.get('tab'))?.id ?? null,
@@ -580,6 +597,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       toast(`🏠 Chúc mừng! Từ ${line.cart.name} giờ đã có ${line.shop.name}!`, 'good');
       sound.play('fanfare');
       restaurant.celebrateUpgrade(() => setTimeout(() => sound.play('firework'), 600));
+      setTimeout(() => pushNotice(shopNotice(game)), 2600);
     }, 600);
   });
   game.bus.on('restaurant/upgraded', (e) => {
@@ -603,6 +621,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
         sound.play('fanfare');
         restaurant.celebrateUpgrade(() => setTimeout(() => sound.play('firework'), 600));
         setTimeout(() => stage.areaId === 'restaurant' && stage.unfocus(2.4), 700);
+        setTimeout(() => pushNotice(tierNotice(game, e.tier)), 3200);
       }, 450);
     }, 650);
   });
@@ -618,12 +637,16 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       toast('🧑‍🍳 Đầu bếp mới vào bếp! Giao món cho từng người ở bảng Nhân viên.', 'good', '', 4200);
       sound.play('bell');
     }
+    if (e.tier > lastKitchen.tier) pushNotice(kitchenNotice(game, e.tier));
     lastKitchen = { tier: e.tier, chefs: e.chefs };
   });
 
   // ---------- Sự kiện sim -> thông báo ----------
   let lastNoFoodToast = 0;
-  game.bus.on('level/up', (e) => toast(`🎉 Quán lên cấp ${e.level}!`, 'good'));
+  game.bus.on('level/up', (e) => {
+    toast(`🎉 Quán lên cấp ${e.level}!`, 'good');
+    pushNotice(levelNotice(game, e.level));
+  });
   game.bus.on('day/ended', save);
   game.bus.on('weather/changed', (e) => {
     const w = content.weathers.get(e.id);
@@ -695,6 +718,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     morph($('friends'), friendsHtml(friends, content, onlineEnabled || (import.meta.env.DEV && params.get('friends') === 'demo')));
     morph($('calendar'), calendarHtml(game, ui));
     morph($('bankrupt'), state.bankrupt ? bankruptHtml() : policePending(game.ctx) ? policeHtml() : '');
+    morph($('notice'), noticeHtml(notices[0], notices.length - 1));
     morph($('rename'), renameHtml(ui));
     morph($('guide'), ui.guide == null ? '' : guideHtml(ui.guide, uiAttr, 'Chơi tiếp'));
     morph($('questdlg'), questHtml(game, ui));
@@ -1056,7 +1080,25 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     } else if (action === 'decorView') ui.decorView = arg === 'on' && !!ui.decorPreview;
     else if (action === 'shopTab') ui.shopTab = arg;
     else if (action === 'invTab') ui.invTab = arg;
-    else if (action === 'menuTab') ui.menuTab = arg === 'learn' ? 'learn' : 'have';
+    else if (action === 'menuTab') {
+      ui.menuTab = arg === 'learn' ? 'learn' : 'have';
+      ui.menuFocus = null;
+    } else if (action === 'noticeClose') notices.shift();
+    else if (action === 'noticeTry') {
+      // Xem thử theo nhóm: mở đúng bảng của nhóm đó (Thực đơn thì nhấn các món mới mở khóa, rê chuột / chạm vào là thôi nhấn)
+      const n = notices.shift();
+      const drawer = GROUPS[arg as NoticeGroup]?.drawer;
+      if (n && drawer) {
+        ui.drawer = drawer;
+        if (arg === 'menu') {
+          ui.menuTab = 'learn';
+          ui.menuFocus = n.items.flatMap((it) => (it.recipe ? [it.recipe] : []));
+          setTimeout(() => root.querySelector('.dish-card.focus')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 250);
+        }
+        if (arg === 'farm') ui.farmFocus = null;
+        if (arg === 'menu') setArea('restaurant');
+      }
+    }
     else if (action === 'itemTip') ui.itemTip = ui.itemTip === arg ? null : arg;
     else if (action === 'speed') ui.speed = Number(arg);
     else if (action === 'settings') ui.settings = arg === 'close' ? false : !ui.settings;
@@ -1464,10 +1506,11 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     last = now;
     // Mở bảng Cài đặt, bảng gọi món cho đội hay hoá đơn ăn uống thì game tạm dừng; đóng lại chạy tiếp ở tốc độ đã chọn
     // Sắp xếp bàn ghế, mở Siêu thị (mua đồ nâng cấp) cũng tạm dừng để người chơi thong thả
-    const speed = visit ? 1 : game.state.bankrupt || !!policePending(game.ctx) || ui.settings || ui.editLayout || ui.drawer === 'shop' || ui.calendar != null || ui.rename != null || friends.open || ui.mealOpen || billDue(game.ctx) ? 0 : ui.speed;
+    const speed = visit ? 1 : game.state.bankrupt || !!policePending(game.ctx) || notices.length > 0 || ui.settings || ui.editLayout || ui.drawer === 'shop' || ui.calendar != null || ui.rename != null || friends.open || ui.mealOpen || billDue(game.ctx) ? 0 : ui.speed;
     game.tick(dt * speed * content.balance.minutesPerSecond);
     // Xem trước nội thất chỉ khi bảng Siêu thị còn mở
     if (ui.drawer !== 'shop') ui.decorPreview = null;
+    if (ui.drawer !== 'menu') ui.menuFocus = null;
     if (!ui.decorPreview) ui.decorView = false;
     restaurant.previewDecor = ui.decorPreview ?? null;
     stage.env.selectedSlot = ui.selectedSlot;

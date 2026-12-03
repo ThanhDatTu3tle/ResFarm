@@ -133,6 +133,8 @@ export interface Party {
   walking?: number;
   /** Khách trong đoàn du lịch (sự kiện xe du lịch): tới bằng minibus đỗ trước quán. */
   tour?: boolean;
+  /** Khách mua mang về (hạng lề đường): đứng ở chỗ đứng (tableId = take1 / take2), ghi món rồi nhận túi, không ăn tại chỗ. */
+  takeaway?: boolean;
 }
 
 /** Một đơn đặt hàng từ khách ngoài (systems/contracts.ts). */
@@ -581,7 +583,7 @@ export function createInitialState(content: Content, seed: number, cuisine: Cuis
   const line = start.line && content.lines.has(start.line) && content.lines.get(start.line).shop.cuisine === cuisine ? content.lines.get(start.line) : content.lines.get(DEFAULT_LINE[cuisine]);
   const cart = !!start.cart && !!line.cart.ready;
   const starters = lineRecipes(content, { cuisine, line: line.id })
-    .filter((r) => (cart ? line.cart.menu.includes(r.id) && (r.id === line.cart.menu[0] || (r.unlock.level <= 1 && r.unlock.cost === 0)) : r.unlock.level <= 1 && r.unlock.cost === 0))
+    .filter((r) => (cart ? line.cart.menu.includes(r.id) && (r.id === line.cart.menu[0] || line.cart.free?.includes(r.id) || (r.unlock.level <= 1 && r.unlock.cost === 0)) : r.unlock.level <= 1 && r.unlock.cost === 0))
     .map((r) => r.id);
   const inventory: Record<string, number> = {};
   for (const s of cart ? line.cart.startInventory : content.cuisines.get(cuisine).startInventory) inventory[s.item] = s.qty;

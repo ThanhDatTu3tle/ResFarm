@@ -289,9 +289,9 @@ export function oldWallLamps(r: THREE.Object3D, d: StreetDims): (night: number) 
 }
 
 /** Sạp dù che bếp, bàn ốc (dài theo hạng bếp), bếp nướng than, bàn sơ chế (đầu bếp thứ 4). Trả về hàm cập nhật (lửa lập loè). */
-export function buildStreetKitchen(r: THREE.Object3D, d: StreetDims, mats: StreetMats, chefs: number, shelter: RainShelter, tier = 1, kind: 'snail' | StreetCartKind = 'snail'): (env: Env, dt: number) => void {
+export function buildStreetKitchen(r: THREE.Object3D, d: StreetDims, mats: StreetMats, chefs: number, shelter: RainShelter, tier = 1, kind: 'snail' | StreetCartKind = 'snail', extra: StreetExtra = {}): (env: Env, dt: number) => void {
   // Xe ốc dạo dùng luôn sạp ốc (bàn inox rổ ốc + bếp ga chảo xào + bếp nướng than) - đẹp hơn xe gỗ
-  if (kind !== 'snail' && kind !== 'oc') return buildStreetCart(r, d, chefs, shelter, kind);
+  if (kind !== 'snail' && kind !== 'oc') return buildStreetCart(r, d, chefs, shelter, kind, extra);
   const s = streetSpots(d);
   const STEEL = 0xc8d0d5;
 
@@ -401,7 +401,7 @@ export function standingSign(name: string, trim: THREE.Material, subtitle = 'Ố
  * tấm biển đỏ "HỦ TIẾU", bánh xe đạp, phách tre treo đầu xe) dưới một cây dù lớn; đầu bếp phó đứng bàn sơ chế nhỏ.
  * Trả hàm cập nhật: hơi nồi bay lên, than lập loè.
  */
-function buildStreetCart(r: THREE.Object3D, d: StreetDims, chefs: number, shelter: RainShelter, kind: StreetCartKind): (env: Env, dt: number) => void {
+function buildStreetCart(r: THREE.Object3D, d: StreetDims, chefs: number, shelter: RainShelter, kind: StreetCartKind, extra: StreetExtra): (env: Env, dt: number) => void {
   const s = streetSpots(d, kind);
   const made = makeStreetCart(kind);
   const cart = made.g;
@@ -475,6 +475,7 @@ function buildStreetCart(r: THREE.Object3D, d: StreetDims, chefs: number, shelte
     return { m, phase: k / 5 };
   });
   return (env, dt) => {
+    if (made.hacao) made.hacao.visible = extra.hasHaCao?.() ?? false;
     grill?.update(env.t, env.night, dt);
     if (streetLamp) {
       streetLamp.light.intensity = env.night * 7;
@@ -550,6 +551,12 @@ function snailCartTop(cart: THREE.Object3D, dark: number): CartTop {
   return { glow, hot: [0.5, 1.45] };
 }
 
+/** Thứ phụ thuộc state game mà cảnh xe cần hỏi mỗi khung hình. */
+export interface StreetExtra {
+  /** Đã học há cảo chưa: có thì xe bánh mì bày thêm xửng hấp há cảo cạnh xửng bánh bao. */
+  hasHaCao?: () => boolean;
+}
+
 /** Xe đẩy lề đường dựng sẵn (gốc ở giữa đáy xe, mặt bán quay +z): trong cảnh quán và ở màn chọn nghề. */
 export interface StreetCartModel {
   g: THREE.Group;
@@ -559,6 +566,8 @@ export interface StreetCartModel {
   hot: [number, number];
   /** Xe có mái bạt riêng: kích thước mái (che mưa), không cần dù. */
   roof?: { w: number; d: number; h: number };
+  /** Xửng hấp há cảo (xe bánh mì): chỉ hiện khi đã học món. */
+  hacao?: THREE.Object3D;
 }
 
 export function makeStreetCart(kind: StreetCartKind): StreetCartModel {
@@ -677,7 +686,20 @@ function makeBanhMiCart(): StreetCartModel {
     mesh(g, G.sphere(0.06, 10, 8), 0xfaf6ee, { p: [x, 1.08, 0.22 + (k % 2) * 0.03], s: [1, 0.78, 1] });
     mesh(g, G.sphere(0.011, 6, 4), 0xd9342b, { p: [x, 1.125, 0.22 + (k % 2) * 0.03], cast: false });
   }
-  mesh(g, G.box(0.14, 0.2, 0.08), 0xd9b27a, { p: [1.25, 1.12, -0.22] }); // xấp túi giấy
+  mesh(g, G.box(0.14, 0.2, 0.08), 0xd9b27a, { p: [1.25, 1.12, -0.3] }); // xấp túi giấy
+
+  // Xửng tre há cảo (viền vàng, 2 tầng + nắp đan) ngay cạnh xửng bánh bao: chỉ hiện sau khi học há cảo
+  const hc = group(g, { p: [1.19, 1.02, 0.14] });
+  hc.visible = false;
+  const BAMBOO = 0xd9b26a;
+  const YELLOW = 0xf2c230;
+  for (let k = 0; k < 2; k++) {
+    mesh(hc, G.cyl(0.19, 0.19, 0.11, 16), BAMBOO, { p: [0, 0.07 + k * 0.125, 0] });
+    for (const y of [0.02 + k * 0.125, 0.12 + k * 0.125]) mesh(hc, G.torus(0.192, 0.012, 4, 20), YELLOW, { p: [0, 0.01 + y, 0], r: [Math.PI / 2, 0, 0], cast: false });
+  }
+  mesh(hc, G.cone(0.2, 0.09, 16), BAMBOO, { p: [0, 0.33, 0] }); // nắp đan
+  mesh(hc, G.torus(0.2, 0.014, 4, 20), YELLOW, { p: [0, 0.29, 0], r: [Math.PI / 2, 0, 0], cast: false });
+  mesh(hc, G.sphere(0.025, 6, 4), YELLOW, { p: [0, 0.385, 0] }); // núm nắp
 
   // Bếp nướng than nhỏ chân cao bên trái xe: vỉ nướng thịt
   const gr = group(g, { p: [-L / 2 - 0.42, 0, 0.35] });
@@ -702,7 +724,7 @@ function makeBanhMiCart(): StreetCartModel {
     mesh(bk, G.capsule(0.055, 0.24), k % 3 ? 0xe39a4a : 0xd9873a, { p: [Math.cos(a) * ring, 0.4 + (k < 7 ? 0 : 0.08), Math.sin(a) * ring * 0.85], r: [Math.PI / 2 - 0.45, a + 1.2, 0], cast: false });
   }
 
-  return { g, glow, hot: [0.8, 1.62], roof: { w: 3.3, d: 2.4, h: 2.6 } };
+  return { g, glow, hot: [0.8, 1.62], roof: { w: 3.3, d: 2.4, h: 2.6 }, hacao: hc };
 }
 
 /**
@@ -813,4 +835,22 @@ function curvedAwning(g: THREE.Group, L: number, RW: number, RH: number): void {
     mesh(roof, G.cyl(0.006, 0.006, 0.08, 4), 0x2a2a2a, { p: [bx, -CR - 0.08 - sag, RD / 2 - 0.06], cast: false });
     mesh(roof, G.sphere(0.04, 8, 6), bulb, { p: [bx, -CR - 0.14 - sag, RD / 2 - 0.06], cast: false });
   }
+}
+
+/** Ghế đá ngoài bãi cỏ (khách chờ bàn ngồi, tối đa 4 người): tấm đá dài + hai chân đá + lưng tựa. Gốc ở tâm mặt đất, người ngồi nhìn về +z. */
+export const STONE_BENCH = { len: 2.2, seat: 0.43, spots: [-0.75, -0.25, 0.25, 0.75] };
+export function makeStoneBench(): THREE.Group {
+  const g = new THREE.Group();
+  const L = STONE_BENCH.len;
+  const stone = 0xb9b6ae;
+  const dark = 0x9a978f;
+  for (const sx of [-1, 1]) {
+    mesh(g, G.box(0.14, 0.34, 0.52), dark, { p: [sx * (L / 2 - 0.2), 0.17, 0] }); // chân đá
+    mesh(g, G.box(0.1, 0.42, 0.1), dark, { p: [sx * (L / 2 - 0.2), 0.62, -0.25] }); // trụ lưng tựa
+  }
+  mesh(g, G.box(L, 0.1, 0.52), stone, { p: [0, STONE_BENCH.seat - 0.05, 0] }); // mặt ngồi
+  mesh(g, G.box(L - 0.1, 0.22, 0.08), stone, { p: [0, 0.7, -0.27], r: [-0.12, 0, 0] }); // lưng tựa
+  mesh(g, G.box(L + 0.04, 0.02, 0.56), 0xd2cfc6, { p: [0, STONE_BENCH.seat + 0.005, 0], cast: false }); // mép sáng mặt ngồi
+  for (const [x, z] of [[-0.7, 0.1], [0.55, -0.12]]) mesh(g, G.cyl(0.07, 0.08, 0.01, 8), 0x8fb06a, { p: [x, STONE_BENCH.seat + 0.015, z], cast: false }); // đốm rêu
+  return g;
 }

@@ -97,6 +97,7 @@ export const balance: Balance = {
   // Nhân viên thuê đi chậm hơn bồi bàn (người chơi) - speedMul; từ 2 người: mỗi sáng sickChance có 1 người bệnh nghỉ
   // Khách tới: đi bộ / gửi xe máy / đậu ô tô mất bấy nhiêu phút trước khi vào hàng chờ; đi từ cửa vào ghế theo quãng đường
   arrival: { walk: 2, moto: 4, car: 4.5, bus: 4, seatUnitsPerMinute: 150 },
+  takeaway: { chance: 0.3, pack: 1 },
   helpers: { hireCost: 300, names: ['Bé Mận', 'Anh Bin', 'Chị Hoa', 'Cu Tèo'], speedMul: 0.6, sickChance: 0.2 },
   // Người làm vườn: chậm hơn bác nông dân một chút; nghỉ cùng giờ với bác
   farmUnlock: { level: 20, tier: 3 },

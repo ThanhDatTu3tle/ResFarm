@@ -31,6 +31,11 @@ export function shopRank(ctx: SimContext): 1 | 2 | 3 {
   return ctx.state.restaurant.tier >= 4 ? 3 : 2;
 }
 
+/** Có anh shipper không: quán lề đường (xe đẩy, Quán Ốc) chưa có, từ quán ăn trở lên mới có (giao đơn hàng nguyên liệu, giao tận nơi). */
+export function hasShipper(ctx: SimContext): boolean {
+  return shopRank(ctx) >= 2;
+}
+
 /** Hàng sạp đang bày bán theo hạng quán. */
 export function stallItems(ctx: SimContext, stallId: string): string[] {
   const rank = shopRank(ctx);

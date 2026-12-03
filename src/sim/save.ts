@@ -1,5 +1,5 @@
 import { farmTools } from '../data/farmhands';
-import { DEFAULT_LINE, decorFor, lineRecipes, defaultDecor, roomFor, type Content, type CuisineId } from '../data';
+import { DEFAULT_LINE, decorFor, lineRecipes, defaultDecor, roomFor, TAKEAWAY_IDS, type Content, type CuisineId } from '../data';
 import { EventBus } from '../core/events';
 import { canPlaceTable } from './layout';
 import { resolveOverlaps } from './systems/home';
@@ -201,7 +201,7 @@ function reconcile(state: GameState, content: Content): GameState {
   profile.pets = profile.pets.filter((id) => content.pets.has(id));
   profile.petsOut = [...new Set(profile.petsOut ?? [])].filter((id) => profile.pets.includes(id));
   for (const id of Object.keys(state.regulars)) if (!content.regulars.has(id)) delete state.regulars[id];
-  const tableIds = new Set([...content.tables.all().filter((t) => !t.cuisines || t.cuisines.includes(state.cuisine)).map((t) => t.id), ...r.extraTables.map((t) => t.id)]);
+  const tableIds = new Set([...content.tables.all().filter((t) => !t.cuisines || t.cuisines.includes(state.cuisine)).map((t) => t.id), ...r.extraTables.map((t) => t.id), ...TAKEAWAY_IDS]);
   r.parties = r.parties.filter((p) => p.tableId == null || tableIds.has(p.tableId));
   for (const p of r.parties) if (p.regular && !content.regulars.has(p.regular)) p.regular = null;
   // Nông trại: dụng cụ còn trong data, số người làm vườn theo chỗ đã mở, việc trỏ tới ô không còn thì bỏ

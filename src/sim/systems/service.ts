@@ -269,6 +269,7 @@ export const serviceSystem: System = {
       if (blocked) return fail(blocked);
       const party = ctx.state.restaurant.parties.find((p) => p.id === cmd.partyId);
       if (!party || party.phase !== 'readyToOrder') return fail('Khách chưa chọn xong món.');
+      if ((party.walking ?? 0) > 0) return fail('Khách đang đi tới chỗ đứng, chờ khách tới nơi đã.');
       if (party.called) return fail('Đang tới ghi món cho bàn này rồi.');
       if (party.want && !hasAll(ctx, ctx.content.recipes.get(party.want).ingredients)) return fail(`Khách muốn ${ctx.content.recipes.get(party.want).name} nhưng quán đang thiếu nguyên liệu - ra Chợ mua trước đã.`);
       party.called = true;

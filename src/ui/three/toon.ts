@@ -297,32 +297,54 @@ export function textSprite(text: string, color: string, size = 0.7): THREE.Sprit
   return sprite;
 }
 
-/** Thanh tiến độ / kiên nhẫn luôn quay về camera. */
+/**
+ * Thanh tiến độ / kiên nhẫn luôn quay về camera: viên thuốc mỏng bo tròn hai đầu (nền nâu trong, phần tô cũng bo tròn).
+ * Vẽ canvas theo mức (làm tròn 1/48) + màu nên chỉ vẽ lại khi đổi nấc.
+ */
 export class Bar3D {
   readonly group = new THREE.Group();
-  private fill: THREE.Sprite;
-  private fillMat: THREE.SpriteMaterial;
+  private sprite: THREE.Sprite;
+  private canvas = document.createElement('canvas');
+  private tex: THREE.CanvasTexture;
+  private key = '';
 
-  constructor(
-    private width = 0.9,
-    height = 0.13,
-  ) {
-    const back = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x3b2a1e, depthTest: false, transparent: true, opacity: 0.75 }));
-    back.scale.set(width + 0.06, height + 0.06, 1);
-    this.fillMat = new THREE.SpriteMaterial({ color: 0x5a9e4b, depthTest: false });
-    this.fill = new THREE.Sprite(this.fillMat);
-    this.fill.scale.set(width, height, 1);
-    back.renderOrder = 10;
-    this.fill.renderOrder = 11;
-    this.group.add(back, this.fill);
+  constructor(width = 0.9, height = 0.075) {
+    this.canvas.width = 192;
+    this.canvas.height = 24;
+    this.tex = new THREE.CanvasTexture(this.canvas);
+    this.tex.colorSpace = THREE.SRGBColorSpace;
+    this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex, depthTest: false, transparent: true }));
+    this.sprite.scale.set(width + 0.04, height, 1);
+    this.sprite.renderOrder = 10;
+    this.group.add(this.sprite);
+    this.set(1);
   }
 
   /** frac 0..1; mood = true thì đổi màu xanh -> vàng -> đỏ khi tụt. */
   set(frac: number, mood = false): void {
-    const f = Math.max(0.02, Math.min(1, frac));
-    this.fill.scale.x = this.width * f;
-    this.fill.center.x = 0.5 / f; // neo mép trái của phần tô vào mép trái của thanh
-    if (mood) this.fillMat.color.setHex(f > 0.5 ? 0x5a9e4b : f > 0.25 ? 0xe0a030 : 0xd04a3a);
+    const f = Math.round(Math.max(0.02, Math.min(1, frac)) * 48) / 48;
+    const color = mood ? (f > 0.5 ? '#6dbb55' : f > 0.25 ? '#efb23a' : '#e2574a') : '#6dbb55';
+    const key = `${f}|${color}`;
+    if (key === this.key) return;
+    this.key = key;
+    const c = this.canvas.getContext('2d')!;
+    const { width: W, height: H } = this.canvas;
+    c.clearRect(0, 0, W, H);
+    c.fillStyle = 'rgba(70,48,32,0.78)';
+    c.beginPath();
+    c.roundRect(0, 0, W, H, H / 2);
+    c.fill();
+    const pad = 3;
+    const iw = Math.max(H - pad * 2, (W - pad * 2) * f);
+    c.fillStyle = color;
+    c.beginPath();
+    c.roundRect(pad, pad, iw, H - pad * 2, (H - pad * 2) / 2);
+    c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.35)'; // vệt sáng mảnh phía trên cho đỡ cứng
+    c.beginPath();
+    c.roundRect(pad + 4, pad + 1.5, Math.max(0, iw - 8), 3, 1.5);
+    c.fill();
+    this.tex.needsUpdate = true;
   }
 }
 

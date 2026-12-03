@@ -3,14 +3,14 @@ import { createContent, type CuisineId } from '../src/data';
 import { Game } from '../src/sim/game';
 import { modifier } from '../src/sim/helpers';
 import { deserialize, readSnapshot, serialize } from '../src/sim/save';
-import { canPlaceTable, roomOf, seatSpots, serviceSpot, tablePos } from '../src/sim/layout';
+import { canPlaceTable, roomOf, seatSpots, serviceSpot, tablePos, takeawayStands } from '../src/sim/layout';
 import { activeTables, findSeats, spawnParty } from '../src/sim/systems/customers';
 import { priceOf, shopRank, stallItems } from '../src/sim/systems/market';
 import { calendarOf, festivalOf, seasonalPrice } from '../src/sim/calendar';
 import { DAYS_PER_SEASON } from '../src/data/calendar';
 import { FARM_DAY } from '../src/data/farm';
 import { autoServeCommands } from '../src/sim/systems/service';
-import { billDue, maxEnergyOf, missingEnergy, seatOf, seatsLeft } from '../src/sim/systems/crew';
+import { billDue, crewMembers, maxEnergyOf, missingEnergy, seatOf, seatsLeft } from '../src/sim/systems/crew';
 import { maxHelpers, zoneTables } from '../src/sim/systems/helpers';
 import { fullKitPlan } from '../src/sim/systems/home';
 import { sellPrice } from '../src/sim/systems/contracts';
@@ -158,7 +158,7 @@ describe('chợ', () => {
   it('sạp thịt bày hàng theo hạng quán: lề đường ít loại, nhà hàng đủ loại', () => {
     const oc = new Game(content, { seed: 1, cuisine: 'oc' });
     expect(shopRank(oc.ctx)).toBe(1);
-    expect(stallItems(oc.ctx, 'meat').length).toBeLessThanOrEqual(5);
+    expect(stallItems(oc.ctx, 'meat').length).toBeLessThanOrEqual(7);
     expect(oc.dispatch({ type: 'market/buy', stallId: 'meat', itemId: 'tbone', qty: 1 }).ok).toBe(false);
     const vn = new Game(content, { seed: 1, cuisine: 'vn' });
     expect(shopRank(vn.ctx)).toBe(2);
@@ -174,8 +174,9 @@ describe('chợ', () => {
     const jp = new Game(content, { seed: 1, cuisine: 'jp' });
     expect(stallItems(vn.ctx, 'meat')).toContain('cha_lua');
     expect(stallItems(jp.ctx, 'meat')).not.toContain('cha_lua');
-    expect(stallItems(jp.ctx, 'dry')).not.toContain('pate');
-    expect(jp.dispatch({ type: 'market/buy', stallId: 'dry', itemId: 'pate', qty: 1 }).ok).toBe(false);
+    expect(stallItems(vn.ctx, 'meat')).toContain('pate');
+    expect(stallItems(jp.ctx, 'meat')).not.toContain('pate');
+    expect(jp.dispatch({ type: 'market/buy', stallId: 'meat', itemId: 'pate', qty: 1 }).ok).toBe(false);
   });
 });
 
@@ -926,7 +927,8 @@ describe('ao nhiều loại', () => {
     const game = new Game(content, { seed: 7, cuisine: 'vn', line: 'vn_pho', cart: true });
     const { state, ctx } = game;
     expect(state.stage).toBe('cart');
-    expect(state.menu.unlocked).toEqual(['hu_tieu_go']);
+    expect([...state.menu.unlocked].sort()).toEqual(['hu_tieu_go', 'mi_go', 'mi_goi_trung']); // 3 món có sẵn; hủ tiếu khô + mì tươi khô mở ở cấp 1
+
     const ocRoom = roomOf(new Game(content, { seed: 7, cuisine: 'oc' }).ctx);
     expect(roomOf(ctx).height).toBe(ocRoom.height); // vỉa hè như quán ốc
     // Xe sát vỉa hè: quầy line ngay cạnh phải xe (hàng trước), bàn bốn ra hàng trước bên kia, các bàn khác lùi vào hàng sau
@@ -3107,5 +3109,75 @@ describe('Chỗ ngồi ở hàng rong', () => {
     game.dispatch({ type: 'crew/autoOrder' });
     expect(seatOf(game.ctx, 'shipper')).not.toBe('hutieu');
     for (const s of game.content.stalls.all().filter((x) => x.menu)) expect(seatsLeft(game.ctx, s.id)).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('Khách mua mang về + quán lề đường không có shipper', () => {
+  const quiet = (opts: ConstructorParameters<typeof Game>[1]): Game => {
+    const game = new Game(content, opts);
+    game.state.restaurant.spawnTimer = 1e9;
+    game.state.weather = { id: 'cloudy', minutesLeft: 1e9 };
+    game.state.clock.minute = 8 * 60;
+    return game;
+  };
+
+  it('hạng lề đường (xe đẩy, Quán Ốc) không có anh shipper: không trong danh sách đội, không có đơn đặt hàng, không giao được; từ Quán ăn mới có', () => {
+    for (const opts of [{ seed: 7, cuisine: 'vn' as const, line: 'vn_pho', cart: true }, { seed: 7, cuisine: 'oc' as const }]) {
+      const game = quiet(opts);
+      expect(crewMembers(game.ctx).some((m) => m.who === 'shipper')).toBe(false);
+      expect(game.state.contracts).toHaveLength(0);
+      game.state.contracts.push({ id: 999, client: 'x', icon: '🏫', items: [], reward: 1, xp: 1, status: 'open' });
+      expect(game.dispatch({ type: 'contract/deliver', contractId: 999 }).ok).toBe(false);
+    }
+    const shop = quiet({ seed: 7, cuisine: 'vn' });
+    expect(crewMembers(shop.ctx).some((m) => m.who === 'shipper')).toBe(true);
+  });
+
+  it('khách mua mang về: đứng ở chỗ đứng (không phải bàn), gọi món không cần menu, bưng món tới tận chỗ, trả tiền rồi đi, không để bàn dơ', () => {
+    const game = quiet({ seed: 7, cuisine: 'vn', line: 'vn_pho', cart: true });
+    const { state, ctx } = game;
+    expect(takeawayStands(ctx).map((t) => t.id)).toEqual(['take1', 'take2']);
+    expect(activeTables(ctx).some((t) => t.takeaway)).toBe(false);
+    const p = spawnParty(ctx, { takeaway: true });
+    expect(p).toMatchObject({ takeaway: true, tableId: 'take1', size: 1, phase: 'readyToOrder' });
+    const q = spawnParty(ctx, { takeaway: true });
+    expect(q.tableId).toBe('take2');
+    expect(spawnParty(ctx, { takeaway: true }).takeaway).toBeUndefined(); // hết chỗ đứng: khách này thành khách ăn tại chỗ
+    state.restaurant.parties = state.restaurant.parties.filter((x) => x === p);
+    // Khách đi tới chỗ đứng rồi mới gọi món (không có bước menu)
+    expect(game.dispatch({ type: 'service/takeOrder', partyId: p.id }).ok).toBe(false);
+    for (let i = 0; i < 30 && (p.walking ?? 0) > 0; i++) game.tick(1);
+    expect(game.dispatch({ type: 'service/menu', partyId: p.id }).ok).toBe(false);
+    const money = state.money;
+    for (let i = 0; i < 400 && state.restaurant.parties.includes(p); i++) {
+      serve(game);
+      game.tick(1);
+    }
+    expect(state.restaurant.parties.includes(p)).toBe(false);
+    expect(state.money).toBeGreaterThan(money);
+    expect(state.restaurant.dirty.take1 ?? []).toHaveLength(0);
+    expect(state.stats.today.guestsServed).toBeGreaterThanOrEqual(1);
+    // Chỗ đứng trống lại cho khách sau
+    expect(spawnParty(ctx, { takeaway: true }).tableId).toBe('take1');
+  });
+
+  it('chỉ có ở hạng lề đường: quán ăn không có chỗ đứng; tự tới có khách mang về trong một ngày ở xe đẩy và Quán Ốc', () => {
+    expect(takeawayStands(quiet({ seed: 7, cuisine: 'vn' }).ctx)).toHaveLength(0);
+    for (const opts of [{ seed: 3, cuisine: 'vn' as const, line: 'vn_pho', cart: true }, { seed: 3, cuisine: 'oc' as const }, { seed: 3, cuisine: 'vn' as const, line: 'vn_banhmi', cart: true }]) {
+      const game = new Game(content, opts);
+      let seen = 0;
+      game.bus.on('party/arrived', (e) => {
+        if (game.state.restaurant.parties.find((p) => p.id === e.partyId)?.takeaway) seen++;
+      });
+      runDay(game);
+      expect(seen).toBeGreaterThan(0);
+    }
+  });
+
+  it('lưu / đọc ván: khách mua mang về đang đứng vẫn còn', () => {
+    const game = quiet({ seed: 7, cuisine: 'vn', line: 'vn_pho', cart: true });
+    const p = spawnParty(game.ctx, { takeaway: true });
+    const loaded = deserialize(serialize(game.state), content)!;
+    expect(loaded.restaurant.parties.find((x) => x.id === p.id)).toMatchObject({ takeaway: true, tableId: 'take1' });
   });
 });

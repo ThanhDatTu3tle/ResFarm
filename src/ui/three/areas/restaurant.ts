@@ -12,10 +12,11 @@ import { isManager, ZONE_GOOD, ZONE_MAX, ZONE_RADIUS, zoneTables } from '../../.
 import { policePending } from '../../../sim/systems/events';
 import { animateProp, makeProp } from '../props';
 import { activeTables, moodOf, PEEK } from '../../../sim/systems/customers';
+import { hasShipper } from '../../../sim/systems/market';
 import { greetSpot, isReserved, menuStandSpot, needOf } from '../../../sim/systems/service';
-import { adultShape, animateCreature, animatePerson, LOOKS, makeBush, makeDish, makePerson, randomShape } from '../models';
+import { adultShape, animateCreature, animatePerson, LOOKS, makeBush, makeDish, makePerson, makeTakeawayBag, randomShape, TAKEAWAY_BAG } from '../models';
 import { buildSeat, counterExtras, decorateInterior, seatStyle, signText, tableExtras, type InteriorAnimator } from '../cuisine';
-import { buildStreetGround, buildStreetKitchen, HUTIEU_NAME, HUTIEU_POLE, oldWallLamps, streetClutter, standingSign, streetSpots } from '../street';
+import { buildStreetGround, buildStreetKitchen, HUTIEU_NAME, HUTIEU_POLE, makeStoneBench, oldWallLamps, STONE_BENCH, streetClutter, standingSign, streetSpots } from '../street';
 import { buildNeighborhood } from '../neighborhood';
 import { buildRattanArmchair, buildSpindleChair, buildTurnedTable } from '../furniturevn';
 import { FLOOR_TILE, floorTexture, MURAL_H, MURAL_W, muralTexture, WALL_TILE, wallTileTexture } from '../floortex';
@@ -91,10 +92,13 @@ interface PartyFx {
   dishes: THREE.Sprite | null;
   dishesKey: string;
   holder: THREE.Group;
+  /** Câu rao của khách mua mang về (hiện từ lúc tới chỗ đứng tới khi bồi bàn ghi món). */
+  speech?: THREE.Sprite | null;
 }
 
 /** Seed hình ảnh theo id bàn (mỗi bàn gỗ lệch một kiểu, cố định giữa các lần tải). */
 const seedOf = (id: string) => [...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7);
+const TAKEAWAY_LINE = 'Em mua mang về anh/chị ơi!';
 const UNIT = 55; // số đơn vị toạ độ 2D ứng với 1 mét trong cảnh
 
 /** Bảng tên khách quen: nền kem viền hồng, tên + dãy tim. */
@@ -154,6 +158,9 @@ interface Actor {
   out?: [number, number] | null;
   /** Đã tới chỗ đứng sau ghế (đang vào ghế / đang ngồi). */
   atOut?: boolean;
+  /** Khách mua mang về: đứng chờ (không ngồi), không đi qua cửa quán, nhận túi đồ cầm tay rồi đi. */
+  takeaway?: boolean;
+  bag?: THREE.Object3D;
 }
 
 /** Đường vòng qua bàn ghế đang đi: điểm rẽ kế tiếp + đích lúc tính + mốc thời gian. */
@@ -397,7 +404,10 @@ export class RestaurantArea implements Area {
     const country = countryOf(game.ctx);
     const hutieu = this.cartKind() === 'hutieu' ? streetSpots(this.dims(), 'hutieu').cart : null;
     const feed: [number, number, number] | undefined = hutieu ? [hutieu.x + HUTIEU_POLE.dx, HUTIEU_POLE.h, hutieu.z + HUTIEU_POLE.dz] : undefined;
-    this.curb = new Curbside(this.root, { halfW: this.halfW, frontZ: this.frontZ, backZ: this.backZ, door: this.door, hasRoad: this.street, grassLot: this.street, terrazzo: this.site === 'vn', japan: country === 'vn' ? undefined : country, vietPoles: country === 'vn', feed });
+    // Quán lề đường: ghế đá trên bãi cỏ sát mép quán, gần cột điện - khách chưa có bàn ngồi chờ (tối đa 4 người)
+    const benchAt = this.street ? { x: -this.halfW - 0.75, z: this.frontZ - 1.3 } : undefined;
+    this.curb = new Curbside(this.root, { halfW: this.halfW, frontZ: this.frontZ, backZ: this.backZ, door: this.door, hasRoad: this.street, grassLot: this.street, terrazzo: this.site === 'vn', japan: country === 'vn' ? undefined : country, vietPoles: country === 'vn', feed, benchAt });
+    if (benchAt) this.buildWaitBench(benchAt);
     // Xóm quanh quán: dãy nhà sau hẻm, nhà mặt tiền + cây xanh hai bên ngoài bãi xe (neighborhood.ts)
     const hood = group(this.root);
     this.neighborhood = buildNeighborhood(hood, { halfW: this.halfW, backZ: this.backZ, frontZ: this.frontZ, street: this.street, eastExtra: this.eastExtra });
@@ -506,9 +516,22 @@ export class RestaurantArea implements Area {
     });
   }
 
+  /** Ghế đá cho khách chờ bàn (quán lề đường): quay mặt vào quán (+x), 4 chỗ ngồi; khách thừa đứng ngay phía trước ghế. */
+  private buildWaitBench(at: { x: number; z: number }): void {
+    const bench = makeStoneBench();
+    bench.position.set(at.x, 0, at.z);
+    bench.rotation.y = Math.PI / 2;
+    this.root.add(bench);
+    // Quay +90°: trục x của ghế thành -z của cảnh
+    this.waitSeats = STONE_BENCH.spots.map((lx) => ({ x: at.x, z: at.z - lx, face: Math.PI / 2 }));
+    this.waitStand = [-1.5, -0.5, 0.5, 1.5].map((k) => ({ x: at.x + 1.0, z: at.z + k * 0.6, face: Math.PI / 2 }));
+  }
+
   private cashierStaff: THREE.Group | null = null;
   /** Ghế chờ (toạ độ cảnh): khách xếp hàng ngồi đây đợi bàn. */
-  private waitSeats: { x: number; z: number }[] = [];
+  private waitSeats: { x: number; z: number; face?: number }[] = [];
+  /** Chỗ đứng chờ thêm (quán lề đường): khách quá 4 chỗ ghế đá thì đứng cạnh ghế, không đứng chen giữa bàn. */
+  private waitStand: { x: number; z: number; face: number }[] = [];
 
   /** Một ghế ăn đơn theo phong cách quán (ghế bàn khách / ghế chờ). Gốc ở tâm đất, khách nhìn về +z. */
   private diningChair(chair: THREE.Object3D, seed: number): void {
@@ -563,6 +586,11 @@ export class RestaurantArea implements Area {
 
   /** Anh shipper + xe máy trước cửa (bên phải cửa ra vào). */
   private updateShipper(env: Env): void {
+    // Quán lề đường (xe đẩy, Quán Ốc) chưa có anh shipper: không có người lẫn xe máy
+    if (!hasShipper(this.game.ctx)) {
+      if (this.shipper) this.shipper.person.visible = this.shipper.bike.visible = this.shipper.badge.visible = false;
+      return;
+    }
     if (!this.shipper) {
       const person = makeShipper();
       const bike = makeShipperBike();
@@ -1036,7 +1064,7 @@ export class RestaurantArea implements Area {
   private buildStreetChefs(): void {
     const staff = this.game.state.restaurant.staff.map((s) => this.game.content.staff.get(s.id));
     this.rainShelter = { x1: 0, x2: 0, z1: 0, z2: 0, y: 0 };
-    this.streetAnim = buildStreetKitchen(this.root, this.dims(), this.mats, staff.length, this.rainShelter, this.game.state.restaurant.kitchenTier, this.cart ? (this.game.content.lines.get(this.game.state.line).cart.kind ?? 'hutieu') : 'snail');
+    this.streetAnim = buildStreetKitchen(this.root, this.dims(), this.mats, staff.length, this.rainShelter, this.game.state.restaurant.kitchenTier, this.cart ? (this.game.content.lines.get(this.game.state.line).cart.kind ?? 'hutieu') : 'snail', { hasHaCao: () => this.game.state.menu.unlocked.includes('ha_cao') });
     this.buildPass();
     this.buildWaiter();
     const spots = streetSpots(this.dims(), this.cartKind()).chefs;
@@ -1134,6 +1162,13 @@ export class RestaurantArea implements Area {
     g.userData.nameTag = tag;
   }
 
+  /** Món này của khách mua mang về (hạng lề đường): hiện thành hộp trong bịch nilon thay vì đĩa. */
+  private isTakeaway(orderId: number): boolean {
+    const r = this.game.state.restaurant;
+    const o = r.orders.find((x) => x.id === orderId);
+    return !!o && !!r.parties.find((p) => p.id === o.partyId)?.takeaway;
+  }
+
   /** Món đang trên tay bồi bàn: đĩa có model món, hoặc menu / sổ ghi món khi đang đi làm việc đó. */
   private setWaiterHand(key: string, recipeIds: string[] | null, w: { hand: THREE.Group; handKey: string } = this.waiter): void {
     if (w.handKey === key) return;
@@ -1146,7 +1181,7 @@ export class RestaurantArea implements Area {
       if (n > 1) mesh(w.hand, G.box(0.3 * Math.min(n, 2) + 0.12, 0.03, n > 2 ? 0.62 : 0.34), 0x8a5a35, { p: [0, -0.02, 0] });
       recipeIds.forEach((recipeId, i) => {
         const plate = group(w.hand, { p: n > 1 ? [((i % 2) - 0.5) * 0.3 * (n > 1 ? 1 : 0), 0, n > 2 ? (Math.floor(i / 2) - 0.5) * 0.3 : 0] : [0, 0, 0], s: n > 1 ? 0.72 : 1 });
-        mesh(plate, G.cyl(0.2, 0.14, 0.04, 14), 0xffffff);
+        if (recipeId !== TAKEAWAY_BAG) mesh(plate, G.cyl(0.2, 0.14, 0.04, 14), 0xffffff);
         const food = makeDish(recipeId);
         if (food) {
           food.position.y = 0.02;
@@ -1369,6 +1404,17 @@ export class RestaurantArea implements Area {
       fx.dishesKey = dishKey;
     }
 
+    // Khách mua mang về: nói to cho bồi bàn biết mình không ngồi ăn
+    const shout = !!party.takeaway && party.phase === 'readyToOrder' && arrived && !(party.walking ?? 0);
+    if (shout && !fx.speech) {
+      fx.speech = speechSprite(TAKEAWAY_LINE, 0.2);
+      fx.speech.position.set(0, 0.5, 0);
+      fx.holder.add(fx.speech);
+    } else if (!shout && fx.speech) {
+      fx.holder.remove(fx.speech);
+      fx.speech = null;
+    }
+
     // Bồi bàn đang cầm món của bàn này: bong bóng nhún lên cho dễ thấy
     const wants = party.phase === 'waitingFood' && state.restaurant.waiter.carrying.some((id) => state.restaurant.orders.find((o) => o.id === id)?.partyId === party.id);
     const beat = 1 + Math.max(0, Math.sin(env.t * 6 + party.id)) * 0.18;
@@ -1407,8 +1453,9 @@ export class RestaurantArea implements Area {
       let g = this.passPlates.get(o.id);
       if (!g) {
         g = group(plates);
-        mesh(g, G.cyl(0.2, 0.14, 0.04, 14), 0xffffff);
-        const food = makeDish(o.recipeId);
+        const bag = this.isTakeaway(o.id);
+        if (!bag) mesh(g, G.cyl(0.2, 0.14, 0.04, 14), 0xffffff);
+        const food = makeDish(bag ? TAKEAWAY_BAG : o.recipeId);
         if (food) {
           food.position.y = 0.02;
           g.add(food);
@@ -1472,7 +1519,7 @@ export class RestaurantArea implements Area {
 
     const carrying = sim.carrying.map((id) => state.restaurant.orders.find((o) => o.id === id)).filter((o) => !!o);
     const task = sim.tasks[0];
-    if (carrying.length) this.setWaiterHand(`dish:${sim.carrying.join(',')}`, carrying.map((o) => o!.recipeId), w);
+    if (carrying.length) this.setWaiterHand(`dish:${sim.carrying.map((id) => (this.isTakeaway(id) ? 'b' : '') + id).join(',')}`, carrying.map((o) => (this.isTakeaway(o!.id) ? TAKEAWAY_BAG : o!.recipeId)), w);
     else if (task?.kind === 'menu') this.setWaiterHand('menu', null, w);
     else if (task?.kind === 'takeOrder') this.setWaiterHand('note', null, w);
     else if (task?.kind === 'clean') this.setWaiterHand('clean', null, w);
@@ -2266,6 +2313,11 @@ export class RestaurantArea implements Area {
       this.nameSign = { text: key, g };
       return;
     }
+    if (this.cartKind() === 'banhmi') {
+      // Xe bánh mì: không có bảng tên chân đứng (nó che mất ghế đá), tên xe đã in trên thân xe
+      this.nameSign = { text: key, g: group(this.root) };
+      return;
+    }
     if (this.street) {
       // Quán ốc: bảng tên chân đứng bên trái bàn ốc
       const at = streetSpots(this.dims(), this.cartKind()).sign(this.game.state.restaurant.kitchenTier);
@@ -2525,6 +2577,7 @@ export class RestaurantArea implements Area {
     const seenParties = new Set<number>();
     let queueX = 1.4;
     let waitIdx = 0;
+    let standIdx = 0;
     // Trước cửa: nhóm mới tới bằng xe thì xe chạy vào bãi trước, khách xuống xe rồi mới đi vào
     const present = new Set([...this.actors.keys()].map((k) => Number(k.split(':')[0])));
     this.curb.update(env.t, dt * Math.max(1, speed), env.night, parties, present, this.firstFrame);
@@ -2533,6 +2586,7 @@ export class RestaurantArea implements Area {
       if (!this.firstFrame && this.curb.holding(party.id)) continue;
       const table = party.tableId ? tableById(ctx, party.tableId) : null;
       const spots = table ? seatSpots(table, tablePos(ctx, table)) : null;
+      const take = !!party.takeaway;
       let cx = 0;
       let cz = 0;
       for (let i = 0; i < party.size; i++) {
@@ -2540,8 +2594,9 @@ export class RestaurantArea implements Area {
         seen.add(key);
         const spot = spots?.[party.seats[i]];
         const wait = !spot && waitIdx < this.waitSeats.length ? this.waitSeats[waitIdx++] : null;
-        const tx = spot ? this.wx(spot.x) : wait ? wait.x : this.waitSeats.length ? this.waitSeats[0].x + (waitIdx++ - this.waitSeats.length) * 0.55 : queueX + i * 0.55;
-        const tz = spot ? this.wz(spot.y) : wait ? wait.z : this.waitSeats.length ? this.waitSeats[0].z - 0.75 : this.queueZ;
+        const stand = !spot && !wait && this.waitStand.length ? this.waitStand[standIdx++ % this.waitStand.length] : null;
+        const tx = spot ? this.wx(spot.x) : wait ? wait.x : stand ? stand.x : this.waitSeats.length ? this.waitSeats[0].x + (waitIdx++ - this.waitSeats.length) * 0.55 : queueX + i * 0.55;
+        const tz = spot ? this.wz(spot.y) : wait ? wait.z : stand ? stand.z : this.waitSeats.length ? this.waitSeats[0].z - 0.75 : this.queueZ;
         let actor = this.actors.get(key);
         if (!actor) {
           const regular = i === 0 && party.regular ? content.regulars.get(party.regular) : null;
@@ -2553,27 +2608,34 @@ export class RestaurantArea implements Area {
           const [sx, sz] = this.firstFrame ? [tx, tz] : this.curb.spawnOf(party.id);
           g.position.set(sx + (this.firstFrame ? 0 : (i % 3) * 0.3 - 0.3), 0, sz);
           this.root.add(g);
-          this.actors.set(key, (actor = { g, tx, tz, face: 0, restY: 0, leaving: false, via: this.firstFrame ? [] : this.curb.entryVia(party.id), seated: false, eating: false, atOut: this.firstFrame }));
+          this.actors.set(key, (actor = { g, tx, tz, face: 0, restY: 0, leaving: false, via: this.firstFrame || take ? [] : this.curb.entryVia(party.id), seated: false, eating: false, atOut: this.firstFrame, takeaway: take }));
           if (regular) actor.regular = this.decorateRegular(g, regular.name, heartsOf(ctx, regular.id), env.t);
           if (party.vip && i === 0) this.decorateVip(g);
         }
         if (actor.regular) this.updateRegularTag(actor, env);
-        actor.seated = !!spot || !!wait;
-        actor.eating = party.phase === 'eating';
+        actor.seated = (!!spot && !take) || !!wait;
+        actor.eating = party.phase === 'eating' && !take;
+        // Mua mang về xong: túi đồ (hộp trong bịch nilon) cầm lủng lẳng trên tay phải khi rời đi
+        if (take && party.phase === 'eating' && !actor.bag) {
+          const bag = makeTakeawayBag();
+          bag.position.set(0.02, -0.66, 0.06);
+          (actor.g.userData.rig.armR as THREE.Object3D).add(bag);
+          actor.bag = bag;
+        }
         if (actor.tx !== tx || actor.tz !== tz) actor.atOut = false;
         actor.tx = tx;
         actor.tz = tz;
         // Chỗ đứng sau ghế: lùi 34 đơn vị khỏi bàn theo hướng ghế → đĩa (ngoài vùng bàn kèm ghế, để đi vòng không xuyên bàn mình)
-        if (spot) {
+        if (spot && !take) {
           const ox = spot.x - spot.dishX;
           const oy = spot.y - spot.dishY;
           const n = Math.hypot(ox, oy) || 1;
           actor.out = [this.wx(spot.x + (ox / n) * 34), this.wz(spot.y + (oy / n) * 34)];
         } else actor.out = null;
-        actor.face = spot ? Math.atan2(this.wx(spot.dishX) - tx, this.wz(spot.dishY) - tz) : Math.PI;
+        actor.face = take ? Math.PI : spot ? Math.atan2(this.wx(spot.dishX) - tx, this.wz(spot.dishY) - tz) : wait?.face ?? stand?.face ?? Math.PI;
         // Bàn bệt quán Nhật: khách ngồi đôn sát đất (hạ người xuống, chân khuất dưới sàn / gầm bàn)
       const low = this.furnStyle === 'zataku_jp' ? -0.21 : 0.14;
-      actor.restY = spot ? (table!.shared || table!.bar ? 0.4 : low) : wait ? low : 0;
+      actor.restY = spot && !take ? (table!.shared || table!.bar ? 0.4 : low) : wait ? low : 0;
         cx += tx / party.size;
         cz += tz / party.size;
       }
@@ -2603,7 +2665,7 @@ export class RestaurantArea implements Area {
       fx.bar.set(patience, true);
 
       // Đĩa thức ăn
-      if (table && spots) {
+      if (table && spots && !take) {
         party.orderIds.forEach((id, i) => {
           const order = orders.find((o) => o.id === id);
           const spot = spots[party.seats[i]];
@@ -2670,7 +2732,7 @@ export class RestaurantArea implements Area {
         // Ra về: ra cửa, rồi tới xe của nhóm (bãi giữ xe) hoặc đi bộ dọc vỉa hè
         actor.exitSet = true;
         const out = this.curb.exitOf(Number(key.split(':')[0]));
-        actor.via = [...(actor.out && actor.atOut ? [actor.out] : []), this.door, ...out.slice(0, -1)];
+        actor.via = actor.takeaway ? out.slice(0, -1) : [...(actor.out && actor.atOut ? [actor.out] : []), this.door, ...out.slice(0, -1)];
         [actor.tx, actor.tz] = out[out.length - 1];
       }
       const pos = actor.g.position;

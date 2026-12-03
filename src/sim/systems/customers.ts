@@ -4,7 +4,7 @@ import { festivalOf, seasonalPrice } from '../calendar';
 import { tutorialHoldsGuests, tutorialLunch } from './tutorial';
 import { rand, randInt, randRange, weightedIndex } from '../../core/rng';
 import { addReputation, addXp, earn, hasAll, modifier, removeAll } from '../helpers';
-import { activeTables, occupiedSeats, roomOf, tableById, tablePos } from '../layout';
+import { activeTables, occupiedSeats, roomOf, tableById, tablePos, takeawayStands } from '../layout';
 import type { Party } from '../state';
 import { favoriteOf, pickRegular, regularPaid, regularTipBonus } from './regulars';
 
@@ -50,7 +50,7 @@ export const customerSystem: System = {
       r.spawnTimer -= dt;
       if (r.spawnTimer <= 0) {
         r.spawnTimer = nextSpawnDelay(ctx);
-        if (r.parties.filter((p) => p.phase === 'queue').length < b.maxQueue) spawnParty(ctx);
+        if (r.parties.filter((p) => p.phase === 'queue').length < b.maxQueue) spawnParty(ctx, { takeaway: takeawayRoll(ctx) });
       }
     }
 
@@ -92,7 +92,7 @@ export const customerSystem: System = {
           // Đang đi vào chỗ: chưa tính kiên nhẫn; ngồi xuống rồi mới gọi menu
           if ((p.walking ?? 0) > 0) {
             p.walking = Math.max(0, p.walking! - dt);
-            if (!p.walking) ctx.bus.emit('party/needs', { partyId: p.id, need: 'menu' });
+            if (!p.walking) ctx.bus.emit('party/needs', { partyId: p.id, need: p.takeaway ? 'order' : 'menu' });
             if (inShift(ctx)) break;
           }
           // Đóng cửa mà khách chưa gọi món: mời khách về (không trừ uy tín) để cả đội nghỉ
@@ -119,7 +119,8 @@ export const customerSystem: System = {
           const mine = r.orders.filter((o) => o.partyId === p.id);
           if (mine.length && mine.every((o) => o.status === 'served')) {
             p.phase = 'eating';
-            p.timer = eatMinutes(ctx, p.size);
+            // Khách mua mang về nhận túi rồi đi luôn (không ngồi ăn)
+            p.timer = p.takeaway ? b.takeaway.pack : eatMinutes(ctx, p.size);
             break;
           }
           // Tâm trạng chỉ tụt khi có món đã nấu xong mà chưa mang tới (việc của người chơi)
@@ -189,6 +190,21 @@ export function findSeats(ctx: SimContext, size: number): { tableId: string; sea
   return best && { tableId: best.tableId, seats: best.seats };
 }
 
+/**
+ * Khách mới tới có là người mua mang về không (hạng lề đường, còn chỗ đứng): xác suất `balance.takeaway.chance`.
+ * Chỉ tung xúc xắc khi có chỗ đứng để ván không đổi kết quả ở các quán khác.
+ */
+function takeawayRoll(ctx: SimContext): boolean {
+  if (!freeStand(ctx)) return false;
+  return rand(ctx.state.rng) < ctx.content.balance.takeaway.chance;
+}
+
+/** Chỗ đứng mua mang về còn trống (chưa khách nào đứng). */
+function freeStand(ctx: SimContext): string | null {
+  const used = new Set(ctx.state.restaurant.parties.map((p) => p.tableId));
+  return takeawayStands(ctx).find((t) => !used.has(t.id))?.id ?? null;
+}
+
 function nextSpawnDelay(ctx: SimContext): number {
   const { state, content } = ctx;
   const b = content.balance;
@@ -249,10 +265,11 @@ function walkToSeat(ctx: SimContext, tableId: string): number {
 }
 
 /** Thêm một nhóm khách vào hàng chờ. `opts`: nhóm đặc biệt của sự kiện (vd nhà phê bình đi một mình). */
-export function spawnParty(ctx: SimContext, opts: { size?: number; vip?: string; want?: string; tutorial?: boolean; tour?: boolean } = {}): Party {
+export function spawnParty(ctx: SimContext, opts: { size?: number; vip?: string; want?: string; tutorial?: boolean; tour?: boolean; takeaway?: boolean } = {}): Party {
   const { state, content } = ctx;
+  const stand = opts.takeaway ? freeStand(ctx) : null;
   const regular = opts.vip || opts.tutorial || opts.tour ? null : pickRegular(ctx);
-  let size = opts.size ?? Math.max(1, weightedIndex(state.rng, content.balance.partySizeWeights));
+  let size = stand ? 1 : (opts.size ?? Math.max(1, weightedIndex(state.rng, content.balance.partySizeWeights)));
   if (regular) size = Math.min(size, content.balance.regulars.maxPartySize);
   // Không có bàn đủ chỗ thì nhóm nhỏ lại cho vừa bàn lớn nhất đang có (quán nhỏ chỉ có bàn bốn)
   size = Math.min(size, Math.max(1, ...activeTables(ctx).map((t) => t.maxParty ?? (t.shared ? 1 : t.seats))));
@@ -277,7 +294,11 @@ export function spawnParty(ctx: SimContext, opts: { size?: number; vip?: string;
     ...(opts.want ? { want: opts.want } : {}),
   };
   // Đi bộ dọc vỉa hè / gửi xe ngoài bãi rồi mới vào hàng chờ (khách của sự kiện, ngày hướng dẫn thì vào ngay)
-  if (opts.tour) {
+  if (stand) {
+    // Mua mang về: không xếp hàng, tới thẳng chỗ đứng rồi gọi món (đi bộ / gửi xe xong còn bước tới chỗ đứng)
+    Object.assign(party, { takeaway: true, tableId: stand, seats: [0], phase: 'readyToOrder', walking: content.balance.arrival[arrivalMode(party.id)] + 1 });
+    party.patience = party.patienceMax = content.balance.service.orderPatience * modifier(ctx, 'patience');
+  } else if (opts.tour) {
     party.tour = true;
     party.walking = content.balance.arrival.bus; // cả đoàn xuống xe cùng lúc
   } else if (!opts.vip && !opts.tutorial) party.walking = content.balance.arrival[arrivalMode(party.id)];
@@ -356,7 +377,7 @@ function pay(ctx: SimContext, party: Party): void {
   bumpQuest(ctx, 'serve');
   if (tip > 0) bumpQuest(ctx, 'happy');
   // Khách về để lại chén dĩa dơ ở chỗ ngồi: bồi bàn phải dọn mới xếp khách mới vào được
-  if (party.tableId) state.restaurant.dirty[party.tableId] = [...(state.restaurant.dirty[party.tableId] ?? []), ...party.seats];
+  if (party.tableId && !party.takeaway) state.restaurant.dirty[party.tableId] = [...(state.restaurant.dirty[party.tableId] ?? []), ...party.seats];
   const visit = regularPaid(ctx, party);
   if (visit?.fav) addReputation(ctx, b.regulars.favoriteRep);
   leave(ctx, party, 'paid', total, tip);

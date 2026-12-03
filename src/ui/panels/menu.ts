@@ -44,7 +44,7 @@ export const menuPanel: Panel = {
     };
     const have = recipes.filter((r) => state.menu.unlocked.includes(r.id)).sort((a, b) => (lowRank(a) === lowRank(b) ? 0 : lowRank(a) < lowRank(b) ? -1 : 1));
     // Món chưa học: học được ngay lên trước, rồi theo cấp
-    const learn = recipes.filter((r) => !state.menu.unlocked.includes(r.id)).sort((a, b) => a.unlock.level - b.unlock.level);
+    const learn = recipes.filter((r) => !state.menu.unlocked.includes(r.id)).sort((a, b) => Number(ui.menuFocus?.includes(b.id) ?? 0) - Number(ui.menuFocus?.includes(a.id) ?? 0) || a.unlock.level - b.unlock.level);
     const tab = ui.menuTab === 'learn' && learn.length ? 'learn' : 'have';
 
     const haveCard = (r: RecipeDef) => {
@@ -61,7 +61,7 @@ export const menuPanel: Panel = {
     const learnCard = (r: RecipeDef) => {
       const levelOk = state.level >= r.unlock.level;
       const canBuy = levelOk && state.money >= r.unlock.cost;
-      return `<div class="dish-card locked${levelOk ? '' : ' far'}${ui.itemTip?.startsWith(`m-${r.id}:`) ? ' tip-open' : ''}" data-key="${r.id}">
+      return `<div class="dish-card locked${levelOk ? '' : ' far'}${ui.menuFocus?.includes(r.id) ? ' focus' : ''}${ui.itemTip?.startsWith(`m-${r.id}:`) ? ' tip-open' : ''}" data-key="${r.id}">
         ${dishTop(game, r, levelOk ? '' : `🔒 Cấp ${r.unlock.level}`, '')}
         ${ingredients(game, r, ui)}
         <button class="dc-btn"${cmd({ type: 'menu/unlock', recipeId: r.id })}${canBuy ? '' : ' disabled'}>${levelOk ? `Học món · ${coins(r.unlock.cost)}` : `🔒 Cấp ${r.unlock.level}`}</button>

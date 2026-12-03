@@ -1,5 +1,5 @@
 import { randInt, randRange } from '../../core/rng';
-import { stallItems } from './market';
+import { hasShipper, stallItems } from './market';
 import { seasonPriceFactor } from '../calendar';
 import { addReputation, addXp, earn, farmUnlocked, hasAll, removeAll, stockOf } from '../helpers';
 import type { ItemStack } from '../../data';
@@ -94,6 +94,7 @@ function rollContracts(ctx: SimContext): void {
   const { state, content } = ctx;
   const b = content.balance.contracts;
   state.contracts = [];
+  if (!hasShipper(ctx)) return; // quán lề đường không có shipper nên không nhận đơn đặt hàng
   const pool = orderableItems(ctx);
   if (!pool.length) return;
   const count = b.perDay + (state.level >= b.extraAtLevel ? 1 : 0);
@@ -119,6 +120,7 @@ function rollContracts(ctx: SimContext): void {
 /** Anh shipper đi giao được không: đang đi giao, đang ở chợ với đội, hoặc kiệt sức thì không. */
 export function shipperBlocked(ctx: SimContext): string | null {
   const s = ctx.state.restaurant.shipper;
+  if (!hasShipper(ctx)) return 'Quán lề đường chưa có shipper - lên hạng Quán ăn mới có anh shipper giao hàng.';
   if (s.trip) return 'Anh shipper đang đi giao đơn khác - đợi anh về nhé.';
   if (ctx.state.crew.restaurantAway) return 'Anh shipper đang ăn ở chợ cùng cả đội.';
   if (s.fainted) return 'Anh shipper kiệt sức rồi - bồi dưỡng ở bảng Nhân viên.';
