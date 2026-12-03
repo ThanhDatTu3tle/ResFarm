@@ -176,7 +176,7 @@ export const shopPanel: Panel = {
     ];
     const cur = tabs.find((t) => t.id === uiState.shopTab) ?? tabs[0];
     const tabBar = `<div class="menu-tabs shop-tabs">${tabs.map((t) => `<button class="${t.id === cur.id ? 'on' : ''}"${ui(`shopTab:${t.id}`)}>${esc(t.label)}</button>`).join('')}</div>`;
-    return `${previewBar}${tabBar}<div class="dish-page shop-page" data-key="shop-${cur.id}">${cur.html}</div>`;
+    return `${previewBar}${tabBar}<div class="dish-scroll" data-key="shop-scroll"><div class="dish-page shop-page" data-key="shop-${cur.id}">${cur.html}</div></div>`;
   },
 };
 

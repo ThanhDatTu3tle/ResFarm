@@ -721,16 +721,22 @@ export class StallArea implements Area {
 
   /** Người trong đội đang ăn ở tiệm (crew.meals): ngồi ghế đẩu, quay vào bàn, món ăn hiện trên đầu. */
   private updateEaters(env: Env): void {
-    const meals = this.stallId ? this.game.state.crew.meals.filter((l) => l.stallId === this.stallId) : [];
+    // Mỗi người ngồi ở hàng của món gọi đầu tiên (seatOf trong sim), giữ nguyên ghế tới khi ăn xong
+    const first = new Map<string, (typeof this.game.state.crew.meals)[number]>();
+    for (const l of this.game.state.crew.meals) if (!first.has(l.who)) first.set(l.who, l);
+    const meals = [...first.values()].filter((l) => l.stallId === this.stallId);
     for (const [who, g] of this.eaters) {
       if (meals.some((l) => l.who === who)) continue;
       this.content.remove(g);
       this.eaters.delete(who);
     }
     if (!this.seats.length) return;
-    meals.forEach((l, i) => {
+    meals.forEach((l) => {
       let g = this.eaters.get(l.who);
       if (!g) {
+        const used = new Set([...this.eaters.values()].map((e) => e.userData.seat as number));
+        let i = 0;
+        while (used.has(i)) i++;
         const seat = this.seats[i % this.seats.length];
         g = group(this.content, { p: seat.p });
         const p = crewLook(this.game, l.who);
@@ -738,6 +744,7 @@ export class StallArea implements Area {
         p.rotation.y = Math.atan2(seat.table[0] - seat.p[0], seat.table[1] - seat.p[2]);
         g.add(p);
         g.userData.person = p;
+        g.userData.seat = i;
         // Đĩa trên mặt bàn (mặt bàn cao 0.83, ghế 0.45): dịch về phía tâm bàn
         const [tx, tz] = seat.table;
         const plate = group(g, { p: [(tx - seat.p[0]) * 0.5, 0.4, (tz - seat.p[2]) * 0.5] });

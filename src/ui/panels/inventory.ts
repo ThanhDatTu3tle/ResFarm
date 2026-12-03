@@ -71,6 +71,6 @@ export const inventoryPanel: Panel = {
     });
     const cur = tabs.find((t) => t.id === ui.invTab) ?? tabs.find((t) => t.count) ?? tabs[0];
     const tabBar = `<div class="menu-tabs inv-tabs">${tabs.map((t) => `<button class="${t.id === cur.id ? 'on' : ''}"${uiAttr(`invTab:${t.id}`)}>${esc(t.label)}${t.count ? `<span class="tab-count">${t.count}</span>` : ''}</button>`).join('')}</div>`;
-    return `${tabBar}<p class="muted inv-note">Kho thừa hàng thì bán lại cho chợ bằng nửa giá gốc (rau đúng mùa rẻ hơn). Có đơn đặt hàng thì giao ở bảng Đơn hàng sẽ lời hơn.</p><div class="dish-page shop-page inv-page" data-key="inv-${cur?.id}">${cur?.html ?? ''}</div>`;
+    return `${tabBar}<p class="muted inv-note">Kho thừa hàng thì bán lại cho chợ bằng nửa giá gốc (rau đúng mùa rẻ hơn). Có đơn đặt hàng thì giao ở bảng Đơn hàng sẽ lời hơn.</p><div class="dish-scroll" data-key="inv-scroll"><div class="dish-page shop-page inv-page" data-key="inv-${cur?.id}">${cur?.html ?? ''}</div></div>`;
   },
 };

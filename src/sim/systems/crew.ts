@@ -118,8 +118,40 @@ export function billTotal(ctx: SimContext): number {
 }
 
 /** Các món ở hàng rong (kèm id hàng). */
-function vendorDishes(ctx: SimContext): { stallId: string; dish: StaffDishDef }[] {
-  return ctx.content.stalls.all().flatMap((s) => (s.menu ?? []).map((dish) => ({ stallId: s.id, dish })));
+function vendorDishes(ctx: SimContext, who?: string): { stallId: string; dish: StaffDishDef }[] {
+  const all = ctx.content.stalls.all().filter((s) => s.menu?.length);
+  let stalls = all;
+  if (who) {
+    // Đã ngồi ở hàng nào thì gọi thêm ở hàng đó; chưa ngồi thì chỉ hàng còn chỗ (hết chỗ cả thì đành chen)
+    const seat = seatOf(ctx, who);
+    const open = all.filter((s) => seatsLeft(ctx, s.id) > 0);
+    stalls = seat ? all.filter((s) => s.id === seat) : open.length ? open : all;
+  }
+  return stalls.flatMap((s) => s.menu!.map((dish) => ({ stallId: s.id, dish })));
+}
+
+/** Chỗ ngồi của người này trong bữa đang ăn = hàng của món gọi đầu tiên (null = chưa ngồi đâu). */
+export function seatOf(ctx: SimContext, who: string): string | null {
+  return ctx.state.crew.meals.find((l) => l.who === who)?.stallId ?? null;
+}
+
+/** Số chỗ ngồi của hàng rong / tiệm ăn vặt cho người trong đội (`StallDef.seats`, mặc định 4). */
+export function stallSeats(ctx: SimContext, stallId: string): number {
+  return ctx.content.stalls.has(stallId) ? (ctx.content.stalls.get(stallId).seats ?? 4) : 0;
+}
+
+/** Số chỗ còn trống ở hàng này (mỗi người chiếm một chỗ ở hàng của món gọi đầu tiên). */
+export function seatsLeft(ctx: SimContext, stallId: string): number {
+  const seated = new Map<string, string>();
+  for (const l of ctx.state.crew.meals) if (!seated.has(l.who)) seated.set(l.who, l.stallId);
+  let n = 0;
+  for (const id of seated.values()) if (id === stallId) n++;
+  return stallSeats(ctx, stallId) - n;
+}
+
+/** Người này gọi được món ở hàng đó không: đã ngồi đâu rồi (món mang tới chỗ) hoặc hàng còn chỗ. */
+export function canSitAt(ctx: SimContext, who: string, stallId: string): boolean {
+  return seatOf(ctx, who) != null || seatsLeft(ctx, stallId) > 0;
 }
 
 /** Tiền còn dùng được cho bữa ăn: tiền đang có trừ hoá đơn chưa trả và các món đã gọi. */
@@ -170,7 +202,7 @@ function autoPick(ctx: SimContext, p: PendingMeal): void {
   if (hadMeal && missing <= 0) return;
   for (let n = 0; n < 4; n++) {
     const budget = mealBudget(ctx);
-    const affordable = vendorDishes(ctx).filter((d) => d.dish.price <= budget);
+    const affordable = vendorDishes(ctx, p.who).filter((d) => d.dish.price <= budget);
     if (!affordable.length) break;
     const enough = affordable.filter((d) => d.dish.energy >= missing);
     const pick = enough.length ? enough[randInt(state.rng, 0, enough.length - 1)] : affordable.reduce((a, b) => (b.dish.energy > a.dish.energy ? b : a));
@@ -201,10 +233,13 @@ function autoPickFair(ctx: SimContext, people: PendingMeal[]): void {
     hungry.sort((a, b) => Number(ate.has(a.who)) - Number(ate.has(b.who)) || ratio(a.who) - ratio(b.who));
     const p = hungry[0];
     const budget = mealBudget(ctx);
-    const affordable = vendorDishes(ctx).filter((d) => d.dish.price <= budget);
+    const affordable = vendorDishes(ctx, p.who).filter((d) => d.dish.price <= budget);
     if (!affordable.length) break;
     const missing = missingEnergy(ctx, p.who);
-    const enough = affordable.filter((d) => d.dish.energy >= missing).sort((a, b) => a.dish.price - b.dish.price);
+    // Rẻ nhất đủ no; cùng giá thì hàng còn nhiều chỗ hơn (cả đội ngồi rải ra các hàng)
+    const enough = affordable
+      .filter((d) => d.dish.energy >= missing)
+      .sort((a, b) => a.dish.price - b.dish.price || seatsLeft(ctx, b.stallId) - seatsLeft(ctx, a.stallId));
     const pick = enough[0] ?? affordable.reduce((a, b) => (b.dish.energy / b.dish.price > a.dish.energy / a.dish.price ? b : a));
     addMeal(ctx, p, pick.stallId, pick.dish);
     ate.add(p.who);
@@ -387,6 +422,7 @@ export const crewSystem: System = {
       const stall = ctx.content.stalls.has(cmd.stallId) ? ctx.content.stalls.get(cmd.stallId) : null;
       const dish = stall?.menu?.[cmd.dish];
       if (!dish) return fail('Hàng này không có món đó.');
+      if (!canSitAt(ctx, cmd.who, cmd.stallId)) return fail(`${stall!.name} hết chỗ ngồi rồi - chọn hàng khác nhé.`);
       if (dish.price > mealBudget(ctx)) return fail('Không đủ tiền cho món này - chọn món rẻ hơn nhé.');
       serveMeal(ctx, p, cmd.stallId, dish);
       return ok();

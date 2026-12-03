@@ -74,7 +74,7 @@ export const menuPanel: Panel = {
     </div>`;
     const list = tab === 'have' ? have.map(haveCard) : learn.map(learnCard);
     // Lưới 4 thẻ mỗi hàng (đọc từ trái sang phải), nhiều món thì cuộn dọc
-    return tabs + `<div class="dish-row" data-key="row-${tab}"><div class="dish-page">${list.join('') || '<p class="muted">Chưa có món nào.</p>'}</div></div>`;
+    return tabs + `<div class="dish-row dish-scroll" data-key="row-${tab}"><div class="dish-page">${list.join('') || '<p class="muted">Chưa có món nào.</p>'}</div></div>`;
   },
 };
 
