@@ -472,20 +472,23 @@ export class MarketArea implements Area {
    */
   private updateEaters(env: Env): void {
     const { state } = this.game;
-    const meals = state.crew.meals;
+    // Mỗi người ngồi ở hàng của món gọi đầu tiên (giống seatOf trong sim), giữ nguyên ghế tới khi ăn xong
+    const first = new Map<string, (typeof state.crew.meals)[number]>();
+    for (const l of state.crew.meals) if (!first.has(l.who)) first.set(l.who, l);
     for (const [who, g] of this.eaters) {
-      if (meals.some((l) => l.who === who)) continue;
+      if (first.get(who)?.stallId === g.userData.stall) continue;
       this.root.remove(g);
       this.eaters.delete(who);
     }
-    const perStall = new Map<string, number>();
-    for (const l of meals) {
+    for (const l of first.values()) {
       const c = this.centers.get(l.stallId);
       if (!c) continue;
-      const n = perStall.get(l.stallId) ?? 0;
-      perStall.set(l.stallId, n + 1);
       let g = this.eaters.get(l.who);
       if (!g) {
+        // Ghế trống đầu tiên của hàng đó
+        const used = new Set([...this.eaters.values()].filter((e) => e.userData.stall === l.stallId).map((e) => e.userData.seat as number));
+        let n = 0;
+        while (used.has(n)) n++;
         const seat = l.stallId === this.kioskId ? this.kioskSeats[n % this.kioskSeats.length] : undefined;
         const p = crewLook(this.game, l.who);
         p.position.y = 0.3;
@@ -494,13 +497,15 @@ export class MarketArea implements Area {
           g = group(this.root, { p: [seat.x, 0, seat.z] });
           p.rotation.y = seat.face;
         } else {
-          // Hai hàng ghế trước quầy, mỗi hàng 4 người
+          // Một dãy 4 ghế trước hàng rong (StallDef.seats); hết chỗ mà vẫn phải chen thì thêm dãy sau
           g = group(this.root, { p: [c.x - 1.35 + (n % 4) * 0.9, 0, c.z + 1.9 + Math.floor(n / 4) * 0.9] });
           mesh(g, G.box(0.4, 0.3, 0.4), 0x4a9bd8, { p: [0, 0.15, 0] });
           p.rotation.y = Math.PI;
         }
         g.add(p);
         g.userData.person = p;
+        g.userData.stall = l.stallId;
+        g.userData.seat = n;
         const dish = emojiSprite(l.icon, 0.4);
         dish.position.set(0, 2.05, 0);
         g.add(dish);

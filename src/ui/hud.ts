@@ -13,7 +13,7 @@ import { currentQuest } from '../sim/systems/quests';
 import { questChapters } from '../data/quests';
 import { mealCoachTip } from './coach';
 import { acceptingGuests, inShift } from '../sim/systems/customers';
-import { billDue, billTotal, crewMembers, maxEnergyOf, mealBudget, missingEnergy, orderedEnergy } from '../sim/systems/crew';
+import { billDue, billTotal, canSitAt, crewMembers, maxEnergyOf, mealBudget, missingEnergy, orderedEnergy, seatOf, seatsLeft, stallSeats } from '../sim/systems/crew';
 import { priceOf, stallItems } from '../sim/systems/market';
 import { stockOf } from '../sim/helpers';
 import { clockText, coins } from './format';
@@ -453,15 +453,20 @@ export function mealHtml(game: Game, ui: UiState): string {
   const who = people.find((m) => m.who === ui.mealWho);
   const mine = who ? c.meals.filter((l) => l.who === who.who) : [];
   const vendors = content.stalls.all().filter((s) => s.menu?.length && (!ui.mealStall || s.id === ui.mealStall));
+  const seat = who ? seatOf(ctx, who.who) : null;
   const menus = vendors
-    .map(
-      (s) => `<h3 data-key="v-${s.id}">${s.icon} ${esc(s.name)}</h3><div class="meal-menu">${s
+    .map((s) => {
+      // Mỗi hàng có số chỗ ngồi: người chưa ngồi đâu thì chỉ gọi được ở hàng còn chỗ
+      const left = Math.max(0, seatsLeft(ctx, s.id));
+      const sit = who ? canSitAt(ctx, who.who, s.id) : false;
+      const tag = seat === s.id ? '<small class="seat-tag here">🪑 đang ngồi đây</small>' : `<small class="seat-tag${left ? '' : ' full'}">🪑 ${left ? `còn ${left}/${stallSeats(ctx, s.id)} chỗ` : 'hết chỗ'}</small>`;
+      return `<h3 data-key="v-${s.id}">${s.icon} ${esc(s.name)} ${tag}</h3><div class="meal-menu">${s
         .menu!.map(
           (d, i) =>
-            `<button class="meal-dish" data-key="${s.id}-${i}"${cmd({ type: 'crew/order', who: ui.mealWho ?? '', stallId: s.id, dish: i })}${who && d.price <= budget ? '' : ' disabled'}><span class="big">${d.icon}</span><b>${esc(d.name)}</b><small>+${d.energy} ⚡ · ${coins(d.price)}</small></button>`,
+            `<button class="meal-dish" data-key="${s.id}-${i}"${cmd({ type: 'crew/order', who: ui.mealWho ?? '', stallId: s.id, dish: i })}${who && sit && d.price <= budget ? '' : ' disabled'}><span class="big">${d.icon}</span><b>${esc(d.name)}</b><small>+${d.energy} ⚡ · ${coins(d.price)}</small></button>`,
         )
-        .join('')}</div>`,
-    )
+        .join('')}</div>`;
+    })
     .join('');
   const right = who
     ? `<div class="meal-for" data-key="for-${who.who}"><span>Đang chọn cho <b>${who.icon} ${esc(who.name)}</b></span>

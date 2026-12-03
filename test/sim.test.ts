@@ -10,7 +10,7 @@ import { calendarOf, festivalOf, seasonalPrice } from '../src/sim/calendar';
 import { DAYS_PER_SEASON } from '../src/data/calendar';
 import { FARM_DAY } from '../src/data/farm';
 import { autoServeCommands } from '../src/sim/systems/service';
-import { billDue, maxEnergyOf, missingEnergy } from '../src/sim/systems/crew';
+import { billDue, maxEnergyOf, missingEnergy, seatOf, seatsLeft } from '../src/sim/systems/crew';
 import { maxHelpers, zoneTables } from '../src/sim/systems/helpers';
 import { fullKitPlan } from '../src/sim/systems/home';
 import { sellPrice } from '../src/sim/systems/contracts';
@@ -3085,4 +3085,27 @@ it('quán vỉa hè (Quán Ốc, xe đẩy) không mua / treo được tranh tư
     const again = deserialize(serialize(game.state), content)!;
     expect(again.restaurant.props.find((p) => p.uid === 'old')?.stored).toBe(true);
   }
+});
+
+describe('Chỗ ngồi ở hàng rong', () => {
+  it('hàng hết chỗ thì không gọi được, tự chọn thì ngồi hàng khác', () => {
+    const game = quietGame();
+    game.state.money = 1000;
+    game.state.restaurant.waiter.energy = 1; // đói: gọi được vài món
+    const c = game.state.crew;
+    const dish = game.content.stalls.get('hutieu').menu![0];
+    // 4 người (ngoài đội) đã ngồi kín xe hủ tiếu
+    for (let i = 0; i < 4; i++) c.meals.push({ who: `x${i}`, name: 'x', stallId: 'hutieu', dish: dish.name, icon: dish.icon, price: 0, energy: 0, until: 1e9, kind: 'lunch' });
+    expect(seatsLeft(game.ctx, 'hutieu')).toBe(0);
+    c.pending.push({ who: 'waiter', name: 'Bồi bàn', kind: 'lunch', deadline: 1e9, back: 1e9 }, { who: 'shipper', name: 'Shipper', kind: 'lunch', deadline: 1e9, back: 1e9 });
+    const r = game.dispatch({ type: 'crew/order', who: 'waiter', stallId: 'hutieu', dish: 0 });
+    expect(r.ok).toBe(false);
+    expect(game.dispatch({ type: 'crew/order', who: 'waiter', stallId: 'cafe', dish: 0 }).ok).toBe(true);
+    // Đã ngồi ở cà phê dạo thì vẫn gọi thêm được món hàng khác (mang tới chỗ)
+    expect(game.dispatch({ type: 'crew/order', who: 'waiter', stallId: 'hutieu', dish: 0 }).ok).toBe(true);
+    expect(seatOf(game.ctx, 'waiter')).toBe('cafe');
+    game.dispatch({ type: 'crew/autoOrder' });
+    expect(seatOf(game.ctx, 'shipper')).not.toBe('hutieu');
+    for (const s of game.content.stalls.all().filter((x) => x.menu)) expect(seatsLeft(game.ctx, s.id)).toBeGreaterThanOrEqual(0);
+  });
 });

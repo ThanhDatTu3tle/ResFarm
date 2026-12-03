@@ -267,6 +267,8 @@ export interface StallDef {
    * Có `menu` thì `items` để trống.
    */
   menu?: StaffDishDef[];
+  /** Hàng rong / tiệm ăn vặt: số chỗ ngồi cho người trong đội (mặc định 4). Hết chỗ thì người khác phải ăn hàng khác. */
+  seats?: number;
 }
 
 /** Một món ở hàng rong: giá, năng lượng hồi lại cho người ăn. */

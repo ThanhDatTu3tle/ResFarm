@@ -2789,6 +2789,25 @@ button.meal-dish b {
   margin: 6px 0 2px;
   font-size: 14px;
 }
+/* Số chỗ ngồi còn trống của hàng rong (hết chỗ thì món khoá) */
+.meal-dialog .seat-tag {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #e6f4e1;
+  color: #3d7a32;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.meal-dialog .seat-tag.full {
+  background: #fbe0dc;
+  color: #b23b2c;
+}
+.meal-dialog .seat-tag.here {
+  background: #fff1cc;
+  color: #8a5a00;
+}
 .meal-dialog .dialog-foot {
   position: sticky;
   bottom: -16px;
@@ -5244,3 +5263,32 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; display: inline-b
 #drawer.modal .dish-card:nth-child(3n + 2) { transform: rotate(0.5deg) translateY(1px); }
 #drawer.modal .dish-card:nth-child(3n) { transform: rotate(-0.3deg) skewX(-0.4deg); }
 #drawer.modal .dish-card.off::before { filter: saturate(0.6) brightness(0.97); }
+
+/* ===== Lưới thẻ Thực đơn / Siêu thị / Kho: mọi thẻ cao bằng nhau (bằng thẻ cao nhất), nút bấm luôn nằm dưới cùng thẳng hàng =====
+   Lưới không tự cuộn nữa (chiều cao tự co theo nội dung) nên hàng 1fr = hàng cao nhất; khung cuộn là .dish-scroll bọc ngoài. */
+#drawer.modal .dish-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  align-self: stretch;
+  width: 100%;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  padding-right: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: #b9783f #ecdcb8;
+}
+#drawer.modal .dish-scroll::-webkit-scrollbar { width: 6px; }
+#drawer.modal .dish-scroll::-webkit-scrollbar-track { background: #ecdcb8; border-radius: 6px; }
+#drawer.modal .dish-scroll::-webkit-scrollbar-thumb { background: #b9783f; border-radius: 6px; }
+#drawer.modal .dish-row.dish-scroll { display: block; }
+#drawer.modal .dish-scroll > .dish-page {
+  grid-auto-rows: 1fr;
+  align-items: stretch;
+  height: auto !important;
+  max-height: none;
+  overflow: visible !important;
+  padding-right: 0;
+}
+#drawer.modal .dish-page > .dish-card { display: flex; flex-direction: column; }
+#drawer.modal .dish-page > .dish-card > .dc-btn,
+#drawer.modal .dish-page > .dish-card > .si-btns { margin-top: auto !important; }

@@ -9,7 +9,7 @@ export const stalls: StallDef[] = [
   // Tiệm ăn vặt cạnh quầy đồ khô + hàng rong trên vỉa hè: chỉ bán đồ ăn cho cả đội giờ nghỉ (không bán nguyên liệu).
   // Năng lượng hồi tăng dần: cà phê < bánh tráng < hủ tiếu < Tiệm 25caaaaa.
   {
-    id: 'snack', name: 'Tiệm 25caaaaa', icon: '🧋', markup: 1, calls: ['Trà sữa mới pha đây!', 'Cả đội ghé làm ly nước nè!', 'Mời vào, mời vào!'], kind: 'kiosk', items: [],
+    id: 'snack', name: 'Tiệm 25caaaaa', icon: '🧋', markup: 1, calls: ['Trà sữa mới pha đây!', 'Cả đội ghé làm ly nước nè!', 'Mời vào, mời vào!'], kind: 'kiosk', items: [], seats: 10, // 5 bàn tròn × 2 ghế đẩu bên trong tiệm
     menu: [
       { name: 'Matcha đá xay', icon: '🍵', price: 30, energy: 16 },
       { name: 'Xiên que chiên', icon: '🍢', price: 34, energy: 18 },
