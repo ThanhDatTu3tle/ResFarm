@@ -273,6 +273,9 @@ export const CURB_CART = {
   unit: 55,
 };
 
+/** Id các chỗ đứng cho khách mua mang về (bàn ảo - layout.takeawayStands). */
+export const TAKEAWAY_IDS = ['take1', 'take2'];
+
 /** Kiểu xe đẩy sát vỉa hè đang bán (giai đoạn xe đẩy của dòng hủ tiếu / bánh mì), null nếu không phải. */
 export function curbCart(c: Content, s: { stage?: ShopStage; line: string }): StreetCartKind | null {
   if (s.stage !== 'cart') return null;

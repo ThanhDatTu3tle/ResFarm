@@ -6,7 +6,7 @@ import { createContent, type CuisineId } from '../data';
 import { regulars } from '../data/regulars';
 import type { HairStyle, PersonBuild } from '../data';
 import { cleanOwner, OWNER_OUTFITS, type OwnerProfile } from '../sim/state';
-import { adultShape, animateCreature, animatePerson, FARMER_SHAPE, LOOKS, makeAnimals, makeBush, makeCrate, makeCrop, makeDish, hasCropModel, makeLampPost, makePerson, makeTree, type Pose } from '../ui/three/models';
+import { adultShape, animateCreature, animatePerson, FARMER_SHAPE, LOOKS, makeAnimals, makeBush, makeCrate, makeCrop, makeDish, makeTakeawayBag, hasCropModel, makeLampPost, makePerson, makeTree, type Pose } from '../ui/three/models';
 import { makeCashierStaff, makeHelperPerson, makeOwner, makePet, makePolice, makeRegular, makeShipper, makeShipperBike, makeWaiter } from '../ui/three/people';
 import { CrayonPass } from '../ui/three/crayon';
 import { makeShopfront, shopkeeper } from '../ui/three/cuisine';
@@ -251,6 +251,7 @@ function foodSections(): Section[] {
       .filter((r) => r.cuisine === c)
       .map((r) => ({ name: r.name, emoji: r.icon, make: makeDish(r.id) ? () => plated(r.id)! : undefined })),
   }));
+  dishes.push({ title: 'Mua mang về', desc: 'Khách mua mang về (hạng lề đường): mọi món hiện thành hộp xốp trong bịch nilon, bồi bàn bưng ra tận chỗ khách đứng.', entries: [{ name: 'Phần mang về', emoji: '🛍️', make: makeTakeawayBag }] });
   const crops: Entry[] = [];
   const animals: Entry[] = [];
   for (const p of content.producers.all()) {

@@ -9,6 +9,7 @@ export const items: ItemDef[] = [
   { id: 'salt', name: 'Muối', icon: '🧂', category: 'staple', infinite: true, basePrice: 0 },
   { id: 'fish_sauce', name: 'Nước mắm', icon: '🍶', category: 'staple', infinite: true, basePrice: 0 },
   { id: 'soy_sauce', name: 'Nước tương', icon: '🫙', category: 'staple', infinite: true, basePrice: 0 },
+  { id: 'glutinous_rice', name: 'Gạo nếp', icon: '🍚', category: 'staple', infinite: true, basePrice: 0, countries: ['vn'] },
   { id: 'miso', name: 'Tương miso', icon: '🥣', category: 'staple', infinite: true, basePrice: 0 },
   { id: 'gochujang', name: 'Tương ớt Hàn', icon: '🥫', category: 'staple', infinite: true, basePrice: 0 },
 
@@ -21,10 +22,12 @@ export const items: ItemDef[] = [
   { id: 'chili', name: 'Ớt', icon: '🌶️', category: 'vegetable', basePrice: 3 },
   { id: 'cucumber', name: 'Dưa leo', icon: '🥒', category: 'vegetable', basePrice: 4 },
   { id: 'mushroom', name: 'Nấm', icon: '🍄', category: 'vegetable', basePrice: 5 },
+  { id: 'wood_ear', name: 'Nấm mèo', icon: '🍄', category: 'vegetable', basePrice: 5, countries: ['vn'] },
 
   // Thịt
   { id: 'pork', name: 'Thịt heo', icon: '🥓', category: 'meat', basePrice: 14 },
   { id: 'chicken', name: 'Thịt gà', icon: '🍗', category: 'meat', basePrice: 12 },
+  { id: 'meatball', name: 'Bò viên', icon: '🍡', category: 'meat', basePrice: 20, countries: ['vn'] }, // giá ngang thịt bò
   { id: 'beef', name: 'Thịt bò', icon: '🥩', category: 'meat', basePrice: 20 },
   // Thịt theo hạng quán (sạp thịt bày thêm khi quán lên hạng - ItemDef.rank)
   { id: 'sausage', name: 'Xúc xích', icon: '🌭', category: 'meat', basePrice: 12 },
@@ -43,6 +46,8 @@ export const items: ItemDef[] = [
 
   // Đồ Việt cho xe lề đường (chỉ bán cho ván Việt Nam - ItemDef.countries)
   { id: 'cha_lua', name: 'Chả lụa', icon: '🍥', category: 'meat', basePrice: 10, countries: ['vn'] },
+  { id: 'pate', name: 'Pate', icon: '🥫', category: 'meat', basePrice: 6, countries: ['vn'] }, // sạp thịt cô Bủm
+  { id: 'lap_xuong', name: 'Lạp xưởng', icon: '🌭', category: 'dry', basePrice: 12, countries: ['vn'] }, // sạp đồ khô
 
   // Hải sản
   { id: 'fish', name: 'Cá', icon: '🐟', category: 'seafood', basePrice: 12 },
@@ -65,12 +70,15 @@ export const items: ItemDef[] = [
   // Trứng sữa
   { id: 'egg', name: 'Trứng', icon: '🥚', category: 'dairy', basePrice: 4 },
   { id: 'milk', name: 'Sữa', icon: '🥛', category: 'dairy', basePrice: 6 },
+  { id: 'quail_egg', name: 'Trứng cút', icon: '🥚', category: 'dairy', basePrice: 3, countries: ['vn'] }, // sạp đồ khô
 
   // Đồ khô - chỉ mua được ngoài chợ
   { id: 'noodle', name: 'Bánh phở', icon: '🍜', category: 'dry', basePrice: 5 },
   { id: 'hu_tieu_noodle', name: 'Sợi hủ tiếu', icon: '🍜', category: 'dry', basePrice: 4, countries: ['vn'] },
+  { id: 'fresh_noodle', name: 'Sợi mì tươi', icon: '🍜', category: 'dry', basePrice: 4, countries: ['vn'] },
+  { id: 'fried_garlic', name: 'Tỏi phi', icon: '🧄', category: 'dry', basePrice: 4, countries: ['vn'] },
+  { id: 'fried_shallot', name: 'Hành phi', icon: '🧅', category: 'dry', basePrice: 4, countries: ['vn'] },
   { id: 'instant_noodle', name: 'Mì gói', icon: '🍜', category: 'dry', basePrice: 3, countries: ['vn', 'kr'] },
-  { id: 'pate', name: 'Pate', icon: '🥫', category: 'dry', basePrice: 6, countries: ['vn'] },
   { id: 'cha_bong', name: 'Chà bông', icon: '🧶', category: 'dry', basePrice: 7, countries: ['vn'] },
   { id: 'rice_noodle', name: 'Bún', icon: '🍥', category: 'dry', basePrice: 4 },
   { id: 'wheat_noodle', name: 'Mì sợi', icon: '🍝', category: 'dry', basePrice: 4 },

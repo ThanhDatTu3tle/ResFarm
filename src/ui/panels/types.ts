@@ -53,6 +53,8 @@ export interface UiState {
   decorView?: boolean;
   /** Tab đang xem ở dialog Thực đơn: món đang có / món chưa học. */
   menuTab?: 'have' | 'learn';
+  /** Món (id) đang được nhấn trong tab Món chưa học: vừa mở khóa, bấm "Xem thử" ở thông báo. */
+  menuFocus?: string[] | null;
   /** Tab đang mở ở dialog Siêu thị (đồ trang trí, thú cưng, bàn, sàn / tường / bàn ghế, thiết bị, nâng hạng). */
   shopTab?: string;
   /** Tab đang mở ở dialog Kho (một nhóm nguyên liệu, hoặc 'gifts' = quà / đồ trang trí cất kho). */

@@ -1,4 +1,4 @@
-import { activeTables, footprint, placedProps, propRect, roomOf, tablePos, type Point, type Rect } from './layout';
+import { activeTables, footprint, placedProps, propRect, roomOf, tablePos, takeawayStands, type Point, type Rect } from './layout';
 import type { SimContext } from './types';
 import { siteCuisine } from '../data';
 
@@ -10,6 +10,8 @@ import { siteCuisine } from '../data';
  */
 const CELL = 15;
 const CLEAR = 10;
+/** Khối cố định (xe, quầy line, đồ chất): nới thêm để người đi vòng không cạ vào góc. */
+const WALL_PAD = 10;
 
 interface Grid {
   key: string;
@@ -25,10 +27,10 @@ let cached: Grid | null = null;
 
 function bodiesOf(ctx: SimContext): Rect[] {
   // Cả bàn lẫn ghế (khách đang ngồi ở ghế): người phục vụ không đi xuyên qua ghế / khách
-  const rects = activeTables(ctx).map((t) => footprint(t, tablePos(ctx, t)));
+  const rects = [...activeTables(ctx), ...takeawayStands(ctx)].map((t) => footprint(t, tablePos(ctx, t)));
   // Khối bếp / quầy cố định (quầy chữ L quán Nhật, bếp sát cửa quán Việt)
   const room = roomOf(ctx);
-  rects.push(...(room.walls ?? []));
+  rects.push(...(room.walls ?? []).map((w) => ({ x1: w.x1 - WALL_PAD, y1: w.y1 - WALL_PAD, x2: w.x2 + WALL_PAD, y2: w.y2 + WALL_PAD }))); // nới khối cố định: người đi vòng không lướt sát góc quầy / xe
   // Tường trước hai bên cửa (quán trong nhà): không đi tắt ra ngoài rồi vòng vào - vd vào ghế chờ sau quầy cashier sát tường
   if (siteCuisine(ctx.state) !== 'oc') {
     const door = room.width / 2;

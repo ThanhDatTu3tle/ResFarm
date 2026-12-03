@@ -349,6 +349,34 @@ const MAKERS: Record<string, (g: THREE.Group) => void> = {
       mesh(v, G.box(0.012, 0.042, 0.082), 0xd9b86a, { cast: false }); // lạt
     }
   },
+  meatball: (g) => {
+    // Đĩa nhỏ bò viên: mấy viên tròn nâu có vân sáng
+    mesh(g, G.cyl(0.1, 0.09, 0.02, 14), 0xf3efe6, { p: [0, 0.01, 0] });
+    for (const [x, z, y] of [[-0.04, -0.02, 0.05], [0.04, -0.03, 0.05], [0, 0.04, 0.05], [0.0, 0.0, 0.09]]) {
+      mesh(g, G.sphere(0.036, 10, 8), 0x9a6b4b, { p: [x, y, z] });
+      mesh(g, G.sphere(0.012, 6, 5), 0xc89b78, { p: [x - 0.012, y + 0.022, z - 0.012], cast: false });
+    }
+  },
+  fresh_noodle: (g) => {
+    // Vắt mì tươi vàng, rắc bột
+    for (let i = 0; i < 2; i++) {
+      const v = group(g, { p: [(i - 0.5) * 0.09, 0.025 + i * 0.03, 0], r: [0, i * 0.5, 0] });
+      mesh(v, G.box(0.13, 0.04, 0.08), 0xf2d27a);
+      for (let k = 0; k < 4; k++) mesh(v, G.box(0.131, 0.004, 0.004), 0xe2b94f, { p: [0, 0.021, -0.03 + k * 0.02], cast: false });
+    }
+  },
+  fried_garlic: (g) => {
+    // Hũ nhựa trong đựng tỏi phi vàng
+    mesh(g, G.cyl(0.045, 0.04, 0.08, 12), 0xf3efe6, { p: [0, 0.04, 0] }).material = toon(0xf3efe6, { transparent: true, opacity: 0.6 });
+    mesh(g, G.cyl(0.04, 0.036, 0.06, 12), 0xe8c76a, { p: [0, 0.032, 0], cast: false });
+    mesh(g, G.cyl(0.048, 0.048, 0.012, 12), 0x3f8f4a, { p: [0.07, 0.006, 0.03] }); // nắp đặt bên
+  },
+  fried_shallot: (g) => {
+    // Hũ nhựa trong đựng hành phi nâu
+    mesh(g, G.cyl(0.045, 0.04, 0.08, 12), 0xf3efe6, { p: [0, 0.04, 0] }).material = toon(0xf3efe6, { transparent: true, opacity: 0.6 });
+    mesh(g, G.cyl(0.04, 0.036, 0.06, 12), 0xa8662a, { p: [0, 0.032, 0], cast: false });
+    mesh(g, G.cyl(0.048, 0.048, 0.012, 12), 0xc8362f, { p: [0.07, 0.006, 0.03] }); // nắp đặt bên
+  },
   instant_noodle: (g) => {
     // Gói mì: túi giấy đỏ cam, chữ vàng, hình tô mì
     mesh(g, G.box(0.16, 0.035, 0.12), 0xe2453a, { p: [0, 0.018, 0] });
@@ -396,6 +424,28 @@ const MAKERS: Record<string, (g: THREE.Group) => void> = {
     mesh(g, G.cyl(0.04, 0.036, 0.07, 12), 0xd99a52, { p: [0, 0.036, 0], cast: false });
     for (let i = 0; i < 5; i++) mesh(g, G.ico(0.018, 0), 0xe0a860, { p: [Math.cos(i * 1.3) * 0.02, 0.085, Math.sin(i * 1.3) * 0.02], cast: false });
     mesh(g, G.cyl(0.048, 0.048, 0.012, 12), 0xc8362f, { p: [0.07, 0.006, 0.03] }); // nắp đặt bên
+  },
+  glutinous_rice: (g) => sack(g, 0xf8f3e3, 0x3f8a3a, 0xfbf6ea),
+  quail_egg: (g) => {
+    for (const [x, z] of [[-0.04, 0], [0.03, 0.03], [0.02, -0.04], [-0.02, 0.05], [0.07, -0.01]]) {
+      mesh(g, G.sphere(0.022, 10, 8), 0xe9dcc0, { p: [x, 0.022, z], s: [1, 1.2, 1] });
+      for (const [dx, dy] of [[-0.008, 0.012], [0.01, 0.004], [0.0, -0.01]]) mesh(g, G.sphere(0.005, 4, 3), 0x6a4a2a, { p: [x + dx, 0.024 + dy, z + 0.018], cast: false }); // đốm nâu
+    }
+  },
+  lap_xuong: (g) => {
+    // Chùm lạp xưởng đỏ nâu buộc dây, nằm trên khay
+    for (const z of [-0.035, 0.0, 0.035]) {
+      const s = group(g, { p: [0, 0.03, z], r: [0, z * 3, 0] });
+      mesh(s, G.capsule(0.022, 0.12), 0xa8302a, { r: [0, 0, Math.PI / 2] });
+      for (const x of [-0.03, 0.03]) mesh(s, G.box(0.008, 0.046, 0.046), 0xf3e2d0, { p: [x, 0, 0], cast: false }); // dây buộc
+      for (const x of [-0.04, 0.0, 0.04]) mesh(s, G.sphere(0.006, 4, 3), 0xf0c0b0, { p: [x, 0.02, 0.004], cast: false }); // mỡ
+    }
+  },
+  wood_ear: (g) => {
+    for (const [x, z, r] of [[-0.04, 0, 0.2], [0.04, 0.02, 1.0], [0.0, -0.045, 2.0]]) {
+      mesh(g, G.sphere(0.05, 8, 6), 0x2f2420, { p: [x, 0.018, z], s: [1.1, 0.28, 0.85], r: [0, r, 0] });
+      mesh(g, G.sphere(0.03, 6, 4), 0x4a3a30, { p: [x + 0.015, 0.03, z], s: [1, 0.3, 0.8], cast: false });
+    }
   },
   paddy_rice: (g) => sack(g, 0xc9a066, 0x8a5a35, 0xe8c55a),
 };

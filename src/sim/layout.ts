@@ -1,4 +1,4 @@
-import { CURB_CART, curbCart, roomFor, siteCuisine, type PropDef, type RoomDef, type StreetCartKind, type TableDef } from '../data';
+import { CURB_CART, curbCart, roomFor, siteCuisine, TAKEAWAY_IDS, type PropDef, type RoomDef, type StreetCartKind, type TableDef } from '../data';
 import type { PropState } from './state';
 import type { SimContext } from './types';
 
@@ -90,8 +90,9 @@ function cartRoom(ctx: SimContext, room: RoomDef): RoomDef {
     return {
       ...room,
       pass: p,
-      passStand: { x: p.x + 0.4 * U + 26, y: p.y },
-      waiterHome: { x: p.x + 0.4 * U + 50, y: p.y - 70 },
+      passStand: { x: p.x + 0.4 * U + 40, y: p.y },
+      // Đứng chờ phía trước quầy line (phía vỉa hè), xa hai chỗ đứng của khách mua mang về bên trái xe
+      waiterHome: { x: p.x, y: cartY + 0.5 * U + 40 },
       walls: [...(room.walls ?? []), ...walls],
     };
   }
@@ -193,7 +194,32 @@ function curbTable(ctx: SimContext, kind: StreetCartKind, t: TableDef): TableDef
 
 /** Bàn theo id (gồm cả bàn mua thêm); null nếu không có. */
 export function tableById(ctx: SimContext, id: string): TableDef | null {
-  return activeTables(ctx).find((t) => t.id === id) ?? null;
+  return activeTables(ctx).find((t) => t.id === id) ?? takeawayStands(ctx).find((t) => t.id === id) ?? null;
+}
+
+/**
+ * Chỗ đứng của khách mua mang về (chỉ hạng lề đường - xe đẩy + Quán Ốc): bàn ảo 1 chỗ nằm ngoài `activeTables` (không vẽ bàn,
+ * không xếp khách ăn tại chỗ). Xe hủ tiếu: ngay trước cột điện bên trái xe; xe bánh mì: cạnh cột đèn góc trái; Quán Ốc: cạnh
+ * bảng "Quán Nhà Vườn" sát bãi cỏ. Khách đứng quay mặt vào quầy bếp, bồi bàn tới giao từ phía vỉa hè (serviceSpot).
+ */
+export function takeawayStands(ctx: SimContext): TableDef[] {
+  if (siteCuisine(ctx.state) !== 'oc' || ctx.state.tutorial) return [];
+  const room = roomFor(ctx.content, 'oc');
+  const kind = curbCart(ctx.content, ctx.state);
+  const U = CURB_CART.unit;
+  let at: Point[];
+  if (kind) {
+    // Trước mặt xe, ngoài khối xe (walls): hàng đứng trên vỉa hè
+    const cartY = room.height + 0.4 * U - CURB_CART.back * U;
+    const y = cartY + 0.5 * U + 26;
+    const cx = room.width / 2 + CURB_CART.x[kind]! * U;
+    // Xe hủ tiếu: cột điện cách tâm xe -1.95 m; xe bánh mì: cột đèn sát mép trái khu quán (cách mép trái 8)
+    at = kind === 'hutieu' ? [{ x: cx - 2.15 * U, y }, { x: cx - 1.4 * U, y }] : [{ x: 30, y }, { x: 72, y }];
+  } else {
+    // Quán Ốc: bảng tên ở (W/2 - 4.75 m, kitchenDepth - 0.35 m): khách đứng phía dưới bảng, sát bãi cỏ bên trái
+    at = [{ x: 12, y: room.kitchenDepth + 28 }, { x: 56, y: room.kitchenDepth + 28 }];
+  }
+  return TAKEAWAY_IDS.map((id, i) => ({ id, name: 'Khách mua mang về', seats: 1, takeaway: true, fixed: true, x: at[i].x, y: at[i].y, w: 20, h: 20 }));
 }
 
 /** Bàn sát tường phải: dời theo tường khi quán nới về phía Đông, giữ ở giữa tường bên khi quán sâu thêm. */
@@ -230,6 +256,8 @@ const turn = (at: Point, dx: number, dy: number): Point => ({ x: at.x - dy, y: a
 
 /** Vị trí các ghế quanh bàn đặt tại `at`, theo chỉ số ghế (khớp với Party.seats). */
 export function seatSpots(t: TableDef, at: Point = t): Spot[] {
+  // Chỗ đứng mua mang về: đứng tại chỗ, túi đồ nằm trước mặt (phía quầy bếp)
+  if (t.takeaway) return [{ x: at.x, y: at.y, dishX: at.x, dishY: at.y - 14 }];
   if (t.rotated) {
     const base = withRotation(t, false);
     return seatSpots(base, { x: 0, y: 0 }).map((s) => {
@@ -417,6 +445,7 @@ export function findFreeSpot(ctx: SimContext, rectAt: (x: number, y: number) => 
  * bàn đôi (ghế hai bên) thì đứng phía trước bàn, bàn khác thì đứng ở đầu bàn bên phải.
  */
 export function serviceSpot(t: TableDef, at: Point, seats: number[]): Point {
+  if (t.takeaway) return { x: at.x, y: at.y + 34 };
   if (t.rotated) {
     const s = serviceSpot(withRotation(t, false), { x: 0, y: 0 }, seats);
     return turn(at, s.x, s.y);

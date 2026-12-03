@@ -42,16 +42,24 @@ function dish(cuisine: CuisineId, id: string, name: string, icon: string, ingred
 
 export const recipes: RecipeDef[] = [
   // ---------- 🇻🇳 Quán Việt ----------
-  dish('vn', 'hu_tieu_go', 'Hủ tiếu gõ', '🥢', 'hu_tieu_noodle pork bean_sprout water', 18, 30, 1, 60, 1.2),
-  dish('vn', 'mi_goi_trung', 'Mì gói trứng', '🍜', 'instant_noodle egg scallion water', 12, 26, 1, 40),
+  // Xe hủ tiếu: 3 món có sẵn ở xe (cart.menu[0] + cart.free trong lines.ts: hủ tiếu gõ, mì gõ, mì gói trứng; ở Quán Việt vẫn phải mở bằng tiền); hủ tiếu khô + mì khô mở ở cấp người chơi 2, 150 xu. Món khô kèm chén nước lèo (water). Mọi món đều có bò viên.
+  // Giá vốn (1 đơn vị mỗi thứ, giá gốc): hủ tiếu gõ / mì gõ / hủ tiếu khô / mì khô = 50 (sợi 4 + heo 14 + giá 2 + hành lá 2 + tỏi phi 4 + hành phi 4 + bò viên 20); mì gói trứng = 31 (mì 3 + trứng 4 + giá 2 + hành lá 2 + bò viên 20).
+  dish('vn', 'hu_tieu_go', 'Hủ tiếu gõ', '🥢', 'hu_tieu_noodle pork bean_sprout scallion fried_garlic fried_shallot meatball water', 18, 65, 1, 60, 1.2),
+  dish('vn', 'mi_go', 'Mì gõ', '🍜', 'fresh_noodle pork bean_sprout scallion fried_garlic fried_shallot meatball water', 18, 65, 1, 60, 1.2),
+  dish('vn', 'mi_goi_trung', 'Mì gói trứng', '🍜', 'instant_noodle egg bean_sprout scallion meatball water', 12, 40, 1, 40),
+  dish('vn', 'hu_tieu_kho', 'Hủ tiếu khô', '🥢', 'hu_tieu_noodle pork bean_sprout scallion fried_garlic fried_shallot meatball water', 20, 65, 2, 150, 1.1),
+  dish('vn', 'mi_kho', 'Mì khô', '🍝', 'fresh_noodle pork bean_sprout scallion fried_garlic fried_shallot meatball water', 20, 65, 2, 150, 1.1),
   dish('vn', 'egg_rice', 'Cơm trứng chiên', '🍳', 'rice oil egg:2', 15, 21, 1, 0),
   dish('vn', 'stir_cabbage', 'Rau cải xào', '🥗', 'cabbage:2 oil salt', 12, 20, 1, 0),
   dish('vn', 'tomato_soup', 'Canh cà chua trứng', '🍲', 'tomato:2 egg water', 18, 27, 1, 0),
   dish('vn', 'chicken_rice', 'Cơm gà', '🍛', 'rice chicken onion', 25, 38, 2, 150),
-  dish('vn', 'banh_mi', 'Bánh mì thịt', '🥖', 'bread pork cucumber', 15, 40, 1, 180, 1.3),
-  dish('vn', 'banh_mi_cha_lua', 'Bánh mì chả lụa pate', '🥖', 'bread cha_lua pate cucumber', 16, 44, 1, 120, 1.2),
-  dish('vn', 'banh_mi_cha_bong', 'Bánh mì chà bông', '🥖', 'bread cha_bong pate daikon carrot', 16, 42, 2, 150),
-  dish('vn', 'banh_bao', 'Bánh bao nhân thịt', '🥟', 'flour pork egg mushroom sausage', 24, 46, 2, 220, 1.2),
+  // Xe bánh mì: bánh mì thịt (có sẵn ở xe), bánh bao thịt + xôi mặn (free ở xe), há cảo mở ở cấp người chơi 2 (150 xu, xe có thêm xửng hấp há cảo).
+  // Giá vốn (1 đơn vị mỗi thứ, giá gốc): bánh mì thịt 38 (bánh mì 4 + heo 14 + dưa leo 4 + chả lụa 10 + pate 6); bánh bao thịt 19 (bột 2 + heo 14 + trứng cút 3);
+  // xôi mặn 31 (nếp 0 + pate 6 + lạp xưởng 12 + trứng cút 3 + chả lụa 10); há cảo 25 (bột 2 + heo 14 + nấm mèo 5 + cà rốt 4).
+  dish('vn', 'banh_mi', 'Bánh mì thịt', '🥖', 'bread pork cucumber cha_lua pate', 15, 50, 1, 60, 1.3),
+  dish('vn', 'banh_bao', 'Bánh bao thịt', '🥟', 'flour pork quail_egg', 20, 30, 1, 50, 1.2),
+  dish('vn', 'xoi_man', 'Xôi mặn', '🍚', 'glutinous_rice pate lap_xuong quail_egg cha_lua', 16, 45, 1, 50, 1.1),
+  dish('vn', 'ha_cao', 'Há cảo', '🥟', 'flour pork wood_ear carrot', 22, 40, 2, 150, 1.1),
   dish('vn', 'com_tam', 'Cơm tấm sườn', '🍱', 'rice pork egg fish_sauce', 28, 42, 2, 180, 1.3),
   dish('vn', 'braised_pork', 'Thịt kho trứng', '🥘', 'pork egg:2 fish_sauce', 30, 44, 2, 200),
   dish('vn', 'hu_tieu', 'Hủ tiếu Nam Vang', '🍜', 'hu_tieu_noodle pork shrimp bean_sprout water', 26, 50, 2, 250),

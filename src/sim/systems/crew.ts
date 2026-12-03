@@ -3,6 +3,7 @@ import type { StaffDishDef } from '../../data';
 import { farmUnlocked, spend } from '../helpers';
 import { isManager } from './helpers';
 import { roomOf } from '../layout';
+import { hasShipper } from './market';
 import type { BreakKind, MealLine, PendingMeal, Vitals, WaiterState } from '../state';
 
 /** Hoá đơn lần trước đã báo chưa (theo state, không lưu vào save - chỉ để phát sự kiện một lần). */
@@ -48,7 +49,8 @@ export function crewMembers(ctx: SimContext): CrewMember[] {
     { who: 'waiter', name: isManager(ctx, 'waiter') ? 'Quản lý (bạn)' : 'Bồi bàn (bạn)', icon: isManager(ctx, 'waiter') ? '🤵' : '🙋', role: 'waiter', group: 'restaurant', vitals: r.waiter },
     // Nhân viên bệnh nghỉ ở nhà: không đi làm, không ra chợ ăn cùng đội
     ...r.helpers.filter((h) => !h.sick).map((h): CrewMember => ({ who: h.id, name: h.name, icon: '🧑‍🍳', role: 'helper', group: 'restaurant', vitals: h })),
-    { who: 'shipper', name: 'Anh shipper', icon: '🛵', role: 'shipper', group: 'restaurant', vitals: r.shipper },
+    // Quán lề đường chưa có shipper
+    ...(hasShipper(ctx) ? [{ who: 'shipper', name: 'Anh shipper', icon: '🛵', role: 'shipper', group: 'restaurant', vitals: r.shipper } as CrewMember] : []),
     // Shipper thuê thêm (giao tận nơi, giai đoạn 18)
     ...r.couriers.map((c): CrewMember => ({ who: c.id, name: `${c.name} (shipper)`, icon: '🛵', role: 'shipper', group: 'restaurant', vitals: c })),
     ...(farmUnlocked(ctx) ? [{ who: 'farmer', name: 'Bác nông dân', icon: '👨‍🌾', role: 'farmer', group: 'farm', vitals: state.farm.farmer } as CrewMember] : []),

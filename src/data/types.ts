@@ -75,6 +75,8 @@ export interface ShopLineDef {
     icon: string;
     ready?: boolean;
     menu: string[];
+    /** Món có sẵn ngay từ đầu ở xe (ngoài món đầu tiên của menu); ở quán vẫn mở bằng tiền như thường. */
+    free?: string[];
     startInventory: ItemStack[];
     blurb: string;
     /** Kiểu xe dựng trong cảnh (street.ts buildStreetCart) và dòng chữ nhỏ dưới bảng tên. */
@@ -294,6 +296,8 @@ export interface TableDef {
   fixed?: boolean;
   /** Chỉ có ở các phong cách quán này (bỏ trống = mọi quán). Quán ốc vỉa hè không có quầy ghế đơn trước bếp. */
   cuisines?: CuisineId[];
+  /** Chỗ đứng của khách mua mang về (bàn ảo 1 chỗ, chỉ hạng lề đường - layout.takeawayStands): không vẽ bàn, không xếp khách ăn tại chỗ. */
+  takeaway?: boolean;
   /** Bàn đang xoay 90° (w/h đã đổi chỗ; ghế xếp theo hai cạnh còn lại). Chỉ có ở bàn trả về từ activeTables(). */
   rotated?: boolean;
   /** Bàn mua thêm: loại bàn (TableKindDef) - bán lại được. */
@@ -587,6 +591,12 @@ export interface Balance {
   resellRate: number;
   /** Nhân viên phục vụ thuê thêm: phí thuê, tên lần lượt. */
   arrival: { walk: number; moto: number; car: number; bus: number; seatUnitsPerMinute: number };
+  /**
+   * Khách mua mang về (hạng lề đường: xe đẩy + Quán Ốc, systems/customers.ts): mỗi khách mới tới có `chance` là người mua mang về nếu còn
+   * chỗ đứng (`TAKEAWAY`); khách đứng đợi ở chỗ đứng (không xếp bàn), bồi bàn ghi món và bưng món tới tận chỗ như bưng tới bàn,
+   * nhận túi `pack` phút rồi đi. Lên hạng quán ăn thì hết khách mang về.
+   */
+  takeaway: { chance: number; pack: number };
   helpers: { hireCost: number; names: string[]; speedMul: number; sickChance: number };
   /** Người làm vườn: giá thuê, cấp mở từng chỗ (chỗ thứ i mở ở cấp levels[i]), tên, tốc độ (m/phút game), phút làm 1 việc, chỗ đứng chờ. */
   /** Nông trại khoá tới khi người chơi đủ cấp + quán đủ hạng (ẩn khu, bác nông dân, nhiệm vụ nông trại). */

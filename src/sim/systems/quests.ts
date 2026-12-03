@@ -1,6 +1,7 @@
 import type { QuestDef, QuestGoalKind } from '../../data';
 import { addXp, farmUnlocked } from '../helpers';
 import { tally } from './achievements';
+import { hasShipper } from './market';
 import { fail, ok, type SimContext, type System } from '../types';
 
 /**
@@ -18,8 +19,8 @@ export const questSystem: System = {
   update(ctx) {
     const q = ctx.state.quests;
     let def = currentQuest(ctx);
-    // Nông trại còn khoá: bỏ qua nhiệm vụ nông trại (không thưởng), sang nhiệm vụ kế
-    while (def && !q.done && FARM_GOALS.includes(def.goal.kind) && !farmUnlocked(ctx)) {
+    // Nông trại còn khoá: bỏ qua nhiệm vụ nông trại (không thưởng), sang nhiệm vụ kế; quán lề đường không có shipper nên bỏ nhiệm vụ giao hàng
+    while (def && !q.done && ((FARM_GOALS.includes(def.goal.kind) && !farmUnlocked(ctx)) || (def.goal.kind === 'contract' && !hasShipper(ctx)))) {
       Object.assign(q, { index: q.index + 1, progress: 0, done: false });
       def = currentQuest(ctx);
     }

@@ -3,6 +3,7 @@ import type { Game } from '../../sim/game';
 import { maxEnergyOf } from '../../sim/systems/crew';
 import { stockOf } from '../../sim/helpers';
 import { openContracts, shipperBlocked } from '../../sim/systems/contracts';
+import { hasShipper } from '../../sim/systems/market';
 import { callingTakeouts, takeoutItems, takeoutOpen } from '../../sim/systems/takeout';
 import { hasAll } from '../../sim/helpers';
 import type { TakeoutOrder } from '../../sim/state';
@@ -85,6 +86,10 @@ export const contractsPanel: Panel = {
   },
   render(game: Game, ui) {
     const { state, content, ctx } = game;
+    // Quán lề đường chưa có anh shipper: không có đơn đặt hàng nguyên liệu
+    if (!hasShipper(ctx)) {
+      return `<h3 class="section">📦 Đơn hàng nguyên liệu</h3><p class="muted">🛵 Quán lề đường chưa có anh shipper nên chưa nhận được đơn đặt hàng. Lên hạng Quán ăn là có anh shipper chở hàng giúp bạn.</p>`;
+    }
     const blocked = shipperBlocked(ctx);
     const s = state.restaurant.shipper;
     const shipperLine = s.trip

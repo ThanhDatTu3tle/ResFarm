@@ -266,6 +266,18 @@ function bowl(g: THREE.Group, soup: number, rim = 0xf3e9d2, r = 0.15): void {
   mesh(g, G.cyl(r * 0.88, r * 0.88, 0.01, 16), soup, { p: [0, 0.1, 0], cast: false }); // mặt nước nhô hơn miệng tô 5mm (trùng mặt thì nhấp nháy xoáy)
 }
 
+/** Món khô: đĩa sợi trộn tương + thịt, hành phi, kèm chén nước lèo nhỏ bên cạnh. */
+function dryNoodle(g: THREE.Group, noodle: number): void {
+  mesh(g, G.cyl(0.14, 0.1, 0.035, 16), 0xf3e9d2, { p: [-0.03, 0.018, 0] });
+  for (let i = 0; i < 3; i++) mesh(g, G.torus(0.03 + i * 0.022, 0.007, 4, 18), noodle, { p: [-0.03, 0.045 + i * 0.004, 0], r: [Math.PI / 2, 0, 0], cast: false });
+  mesh(g, G.box(0.06, 0.008, 0.04), 0xe0a07a, { p: [-0.01, 0.062, 0.05], cast: false }); // thịt
+  for (const [x, z] of [[-0.07, -0.04], [-0.03, -0.06], [0.02, -0.03]]) mesh(g, G.ico(0.014, 0), 0xb8782e, { p: [x, 0.06, z], cast: false }); // hành phi
+  mesh(g, G.sphere(0.02, 6, 5), 0x5fae57, { p: [-0.07, 0.058, 0.04], s: [1, 0.4, 1], cast: false });
+  const cup = group(g, { p: [0.14, 0, 0.04] }); // chén nước lèo
+  mesh(cup, G.cyl(0.05, 0.034, 0.05, 12), 0xf3e9d2, { p: [0, 0.025, 0] });
+  mesh(cup, G.cyl(0.044, 0.044, 0.006, 12), 0xe9c97a, { p: [0, 0.05, 0], cast: false });
+}
+
 function friedEgg(g: THREE.Group, x: number, y: number, z: number, s = 1): void {
   mesh(g, G.sphere(0.08, 12, 6), EGG_WHITE, { p: [x, y, z], s: [s, 0.18 * s, s * 0.9], cast: false });
   mesh(g, G.sphere(0.035, 10, 8), YOLK, { p: [x + 0.01, y + 0.015, z], s: [1, 0.7, 1], cast: false });
@@ -370,6 +382,16 @@ const DISHES: Record<string, (g: THREE.Group) => void> = {
     mesh(g, G.box(0.06, 0.008, 0.04), 0xe0a07a, { p: [0.0, 0.106, 0.06], cast: false }); // thịt
     mesh(g, G.sphere(0.02, 6, 5), 0x5fae57, { p: [-0.03, 0.108, -0.06], s: [1, 0.4, 1], cast: false });
   },
+  mi_go: (g) => {
+    // Mì tươi nước: sợi vàng, thịt, hành phi
+    bowl(g, 0xf3e3b8, 0xffffff, 0.16);
+    for (let i = 0; i < 3; i++) mesh(g, G.torus(0.035 + i * 0.025, 0.006, 4, 18), 0xf2d27a, { p: [0, 0.1, 0], r: [Math.PI / 2, 0, 0], cast: false });
+    mesh(g, G.box(0.06, 0.008, 0.04), 0xe0a07a, { p: [0.03, 0.108, 0.05], cast: false }); // thịt
+    for (const [x, z] of [[-0.04, -0.05], [0.0, -0.06], [0.05, -0.03]]) mesh(g, G.ico(0.014, 0), 0xb8782e, { p: [x, 0.11, z], cast: false }); // hành phi
+    mesh(g, G.sphere(0.02, 6, 5), 0x5fae57, { p: [-0.05, 0.108, 0.03], s: [1, 0.4, 1], cast: false }); // hành lá
+  },
+  hu_tieu_kho: (g) => dryNoodle(g, 0xfffaf0),
+  mi_kho: (g) => dryNoodle(g, 0xf2d27a),
   bun_bo: (g) => {
     bowl(g, 0xe0662f, 0xffffff, 0.16);
     for (let i = 0; i < 3; i++) mesh(g, G.torus(0.04 + i * 0.022, 0.006, 4, 18), 0xfffaf0, { p: [0, 0.1, 0], r: [Math.PI / 2, 0, 0], cast: false });
@@ -400,20 +422,6 @@ const DISHES: Record<string, (g: THREE.Group) => void> = {
     friedEgg(g, 0.03, 0.11, 0.02, 0.7);
     for (const [x, z] of [[-0.06, 0.05], [-0.03, 0.07], [0.07, -0.05]]) mesh(g, G.cyl(0.006, 0.006, 0.02, 5), 0x5fae57, { p: [x, 0.112, z], r: [Math.PI / 2, 0, 0], cast: false }); // hành lá
   },
-  banh_mi_cha_lua: (g) => {
-    const b = group(g, { p: [0, 0.04, 0], r: [0, -0.4, 0] });
-    mesh(b, G.capsule(0.045, 0.2), 0xe0a050, { r: [0, 0, Math.PI / 2] });
-    for (const x of [-0.06, 0, 0.06]) mesh(b, G.cyl(0.03, 0.03, 0.008, 12), 0xf2dccf, { p: [x, 0.025, 0.012], r: [Math.PI / 2 - 0.4, 0, 0], cast: false }); // khoanh chả lụa
-    mesh(b, G.box(0.2, 0.008, 0.05), 0xb98a55, { p: [0, 0.016, 0.012], cast: false }); // pate
-    mesh(b, G.box(0.18, 0.01, 0.052), 0x7cc35c, { p: [0, 0.042, 0.016], cast: false }); // dưa leo, rau
-  },
-  banh_mi_cha_bong: (g) => {
-    const b = group(g, { p: [0, 0.04, 0], r: [0, 0.3, 0] });
-    mesh(b, G.capsule(0.045, 0.2), 0xe0a050, { r: [0, 0, Math.PI / 2] });
-    for (let i = 0; i < 8; i++) mesh(b, G.ico(0.016, 0), 0xd99a52, { p: [-0.09 + i * 0.026, 0.04 + (i % 2) * 0.008, 0.012], cast: false }); // chà bông
-    mesh(b, G.box(0.17, 0.008, 0.05), 0xf08a3a, { p: [0, 0.03, 0.02], cast: false }); // đồ chua cà rốt
-    mesh(b, G.box(0.17, 0.008, 0.05), 0xf6f3ea, { p: [0, 0.024, 0.008], cast: false }); // củ cải
-  },
   banh_bao: (g) => {
     for (const [x, z] of [[-0.06, 0.02], [0.06, -0.01]]) {
       const bb = group(g, { p: [x, 0, z] });
@@ -422,6 +430,27 @@ const DISHES: Record<string, (g: THREE.Group) => void> = {
       mesh(bb, G.sphere(0.012, 6, 4), 0xd9342b, { p: [0, 0.108, 0], cast: false });
     }
     mesh(g, G.cyl(0.12, 0.12, 0.004, 16), 0xe8d9a8, { p: [0, 0.002, 0], cast: false }); // giấy lót
+  },
+
+  xoi_man: (g) => {
+    mesh(g, G.cyl(0.1, 0.085, 0.03, 16), 0xffffff, { p: [0, 0.015, 0] }); // đĩa
+    mesh(g, G.sphere(0.085, 14, 8), 0xf7f1df, { p: [0, 0.035, 0], s: [1, 0.55, 1] }); // nắm xôi
+    mesh(g, G.box(0.1, 0.008, 0.05), 0xb98a55, { p: [-0.01, 0.075, 0.0], r: [0, 0.4, 0], cast: false }); // pate
+    for (const [x, z] of [[-0.04, 0.03], [0.03, 0.04]]) mesh(g, G.cyl(0.012, 0.012, 0.05, 8), 0xb8362f, { p: [x, 0.08, z], r: [0.2, 0, Math.PI / 2], cast: false }); // lạp xưởng
+    for (const [x, z] of [[0.05, -0.02], [-0.06, -0.03]]) {
+      mesh(g, G.sphere(0.017, 8, 6), 0xf4ead2, { p: [x, 0.083, z], s: [1, 1.15, 1] }); // trứng cút luộc
+      mesh(g, G.sphere(0.008, 6, 4), 0xf2c24a, { p: [x, 0.089, z + 0.008], cast: false });
+    }
+    mesh(g, G.box(0.04, 0.008, 0.04), 0xf0d2c2, { p: [0.0, 0.085, 0.045], r: [0, 0.5, 0], cast: false }); // chả lụa
+    mesh(g, G.sphere(0.03, 6, 4), 0xd99a52, { p: [0.0, 0.09, -0.04], s: [1.2, 0.4, 1], cast: false }); // hành phi
+  },
+  ha_cao: (g) => {
+    mesh(g, G.cyl(0.12, 0.12, 0.012, 16), 0xe8d9a8, { p: [0, 0.006, 0] }); // lót xửng
+    for (const [x, z, r] of [[-0.06, 0.02, 0.5], [0.06, 0.03, -0.4], [0.0, -0.06, 0.1]]) {
+      const h = group(g, { p: [x, 0.012, z], r: [0, r, 0] });
+      mesh(h, G.sphere(0.052, 12, 8), 0xfbe6df, { p: [0, 0.02, 0], s: [1.15, 0.7, 0.8] }); // vỏ trong hồng nhạt
+      for (let k = 0; k < 5; k++) mesh(h, G.box(0.004, 0.022, 0.03), 0xf2d3cb, { p: [-0.04 + k * 0.02, 0.05, 0], r: [0.4, 0, (k - 2) * 0.25], cast: false }); // nếp gấp
+    }
   },
 
   // ----- Quán Nhật -----
@@ -729,9 +758,31 @@ const DISHES: Record<string, (g: THREE.Group) => void> = {
   },
 };
 
+/** Id "món" đặc biệt: phần mang về - hộp giấy bên trong bịch nilon (mọi món của khách mua mang về đều hiện như vậy). */
+export const TAKEAWAY_BAG = 'bag';
+
+/**
+ * Phần mang về: hộp xốp trắng có nắp đỏ đựng trong bịch nilon trong suốt, miệng bịch thắt nút + hai quai. Gốc ở đáy bịch,
+ * cao khoảng 0.34 (nút bịch trên cùng - cầm tay thì treo từ đó).
+ */
+export function makeTakeawayBag(): THREE.Group {
+  const g = group(null);
+  const film = () => toon(0xff9a8e, { transparent: true, opacity: 0.5 }); // bịch nilon đỏ nhạt trong suốt
+  mesh(g, G.box(0.22, 0.11, 0.16), 0xf3dfb4, { p: [0, 0.075, 0] }); // hộp giấy kraft
+  mesh(g, G.box(0.225, 0.03, 0.165), 0xd9342b, { p: [0, 0.13, 0], cast: false }); // nắp đỏ
+  mesh(g, G.box(0.06, 0.112, 0.162), 0xfff3d6, { p: [0, 0.075, 0], cast: false }); // dải giấy dán giữa hộp
+  // Bịch phồng quanh hộp, vuốt nhọn lên miệng
+  mesh(g, G.cyl(0.15, 0.19, 0.21, 12), film(), { p: [0, 0.115, 0], s: [1, 1, 0.82], cast: false });
+  mesh(g, G.cyl(0.03, 0.15, 0.11, 12), film(), { p: [0, 0.275, 0], s: [1, 1, 0.82], cast: false });
+  mesh(g, G.sphere(0.04, 8, 6), 0xe8584a, { p: [0, 0.345, 0], s: [1, 0.8, 1], cast: false }); // nút thắt
+  for (const sx of [-1, 1]) mesh(g, G.torus(0.045, 0.012, 4, 10), 0xe8584a, { p: [sx * 0.05, 0.37, 0], r: [0, 0, sx * 0.5], cast: false }); // hai quai
+  return g;
+}
+
 const DISH_ALIAS: Record<string, string> = { hu_tieu_go: 'hu_tieu' };
 
 export function makeDish(recipeId: string): THREE.Group | null {
+  if (recipeId === TAKEAWAY_BAG) return makeTakeawayBag();
   // Món chưa có model riêng thì mượn model món gần giống (hủ tiếu gõ của xe đẩy = tô hủ tiếu)
   const build = DISHES[recipeId] ?? DISHES[DISH_ALIAS[recipeId] ?? ''];
   if (!build) return null;

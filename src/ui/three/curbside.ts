@@ -73,6 +73,8 @@ export interface CurbDims {
   vietPoles?: boolean;
   /** Đỉnh cột điện cạnh xe hủ tiếu: kéo dây điện võng nối sang 2 cột ngoài đường gần nhất. */
   feed?: [number, number, number];
+  /** Ghế đá khách chờ trên bãi cỏ (tâm, mét): bỏ các chỗ đậu xe máy đè lên ghế. */
+  benchAt?: { x: number; z: number };
 }
 
 /** Cả hai bãi đều bên trái quán: đầu xe quay về phía quán (+x). */
@@ -353,7 +355,12 @@ export class Curbside {
       mesh(r, G.cone(0.08, 0.16, 5), k % 3 ? 0x6fa848 : 0x5f9a3e, { p: [x, 0.08, z], cast: false });
     }
     const nMoto = Math.floor(len / 0.62);
-    for (const x of rows) for (let k = 0; k < nMoto; k++) this.motoSlots.push([x, z2 - 0.35 - k * 0.62]);
+    const bench = this.d.benchAt;
+    for (const x of rows) for (let k = 0; k < nMoto; k++) {
+      const z = z2 - 0.35 - k * 0.62;
+      if (bench && Math.abs(x - bench.x) < 1.4 && Math.abs(z - bench.z) < 1.7) continue; // chỗ ghế đá
+      this.motoSlots.push([x, z]);
+    }
     // Ô tô đậu trên vỉa hè bên trái quán, song song đường
     const sz = frontZ + 1.25;
     for (let k = 0; k < 2; k++) this.carSlots.push([-halfW - GRASS_CAR_X - k * 4.8, sz]);
