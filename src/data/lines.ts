@@ -60,7 +60,7 @@ export const shopLines: ShopLineDef[] = [
       kind: 'oc',
       sign: 'Ốc · Nghêu · Sò nướng',
       menu: ['tom_nuong', 'ngheu_hap_thai', 'hau_nuong_mo_hanh', 'mi_xao_oc_mong_tay', 'oc_bu_nhoi_thit', 'so_diep_nuong_mo_hanh', 'hau_nuong_pho_mai', 'so_diep_nuong_pho_mai', 'oc_huong_sot_pho_mai'],
-      startInventory: [{ item: 'ngheu', qty: 36 }, { item: 'shrimp', qty: 27 }, { item: 'hau', qty: 27 }, { item: 'scallion', qty: 24 }, { item: 'chili', qty: 18 }],
+      startInventory: [{ item: 'ngheu', qty: 36 }, { item: 'shrimp', qty: 27 }, { item: 'hau', qty: 27 }, { item: 'scallion', qty: 24 }, { item: 'chili', qty: 18 }, { item: 'wheat_noodle', qty: 12 }, { item: 'oc_mong_tay', qty: 12 }, { item: 'oc_bu', qty: 18 }, { item: 'pork', qty: 12 }, { item: 'onion', qty: 12 }, { item: 'cabbage', qty: 12 }],
     },
     shop: { name: 'Quán Việt', cuisine: 'vn' },
     shopLevel: 10,

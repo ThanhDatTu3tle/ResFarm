@@ -232,7 +232,8 @@ export function recipesFor(c: Content, cuisine: CuisineId): RecipeDef[] {
  * món ốc). Dùng thay recipesFor ở mọi chỗ liên quan tới thực đơn của ván đang chơi.
  */
 export function lineRecipes(c: Content, s: { cuisine: CuisineId; line: string }): RecipeDef[] {
-  const cartMenu = c.lines.has(s.line) ? c.lines.get(s.line).cart.menu : [];
+  const cart = c.lines.has(s.line) ? c.lines.get(s.line).cart : null;
+  const cartMenu = cart ? [...cart.menu, ...(cart.shopExtra ?? [])] : [];
   return c.recipes.all().filter((r) => r.cuisine === s.cuisine || cartMenu.includes(r.id));
 }
 /**
