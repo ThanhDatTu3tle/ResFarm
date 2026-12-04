@@ -55,13 +55,13 @@ export function spend(ctx: SimContext, amount: number): boolean {
   return true;
 }
 
-/**
- * XP cần để lên cấp kế tiếp. 3 cấp đầu giữ nhịp cũ; từ cấp 4 chậm dần (×1.5 ở cấp 4, ×2.5 ở cấp 6, ×4 ở cấp 9…)
- * để người chơi có thời gian làm nhiệm vụ hệ thống.
- */
+/** Cấp không có trần. XP cần cho cấp 1, và hệ số tăng mỗi cấp (đổi 1.5 thành 2 nếu muốn đúng "gấp đôi": cấp 20 sẽ cần hơn 50 triệu XP). */
+export const XP_BASE = 100;
+export const XP_GROWTH = 1.5;
+
+/** XP cần để lên cấp kế tiếp: cấp sau cần XP_GROWTH lần cấp trước (100, 150, 225, 338, 506…). */
 export function xpForLevel(level: number): number {
-  const slow = level > 3 ? 1 + 0.5 * (level - 3) : 1;
-  return Math.round(80 * Math.pow(level, 1.6) * slow);
+  return Math.round(XP_BASE * Math.pow(XP_GROWTH, level - 1));
 }
 
 /** Nông trại đã mở chưa (cấp + hạng quán đủ mốc balance.farmUnlock). Chưa mở: khu, bác nông dân, nhiệm vụ nông trại ẩn hết. */

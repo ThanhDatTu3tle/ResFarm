@@ -72,8 +72,8 @@ export const room: RoomDef = {
     { id: 1, name: 'Quán nhỏ', icon: '🏠', height: 480, cost: 0, level: 1, desc: 'Quán khởi nghiệp gọn gàng.' },
     { id: 2, name: 'Tiệm ăn', icon: '🏡', height: 570, width: 730, kitchenWidth: 660, cost: 1000, level: 3, clear: { cost: 200, minutes: 120 }, desc: 'Phòng ăn rộng thêm cả chiều dài lẫn chiều ngang, khách tới đông hơn 10%, thuê được 1 nhân viên.', modifiers: { spawnRate: 1.1 } },
     { id: 3, name: 'Quán đông khách', icon: '🏘️', height: 660, width: 840, kitchenWidth: 720, cost: 3000, level: 4, clear: { cost: 500, minutes: 180 }, desc: 'Rộng thêm nữa, bếp dài ra, quầy trước bếp thêm ghế; khách đông hơn 20%, thuê được 2 nhân viên.', modifiers: { spawnRate: 1.2 } },
-    { id: 4, name: 'Nhà hàng', icon: '🏯', height: 750, width: 950, kitchenWidth: 780, cost: 5000, level: 6, clear: { cost: 900, minutes: 240 }, desc: 'Bếp dài rộng rãi, quầy thêm ghế; khách đông hơn 30%, giá món +5%, thuê được 3 nhân viên.', modifiers: { spawnRate: 1.3, dishPrice: 1.05 } },
-    { id: 5, name: 'Nhà hàng nổi tiếng', icon: '🏰', height: 840, width: 1060, kitchenWidth: 840, cost: 8000, level: 8, clear: { cost: 1400, minutes: 300 }, desc: 'Rộng nhất: bếp dài cho 4 đầu bếp, quầy 6 ghế đơn; khách đông hơn 40%, giá món +10%, thuê được 4 nhân viên.', modifiers: { spawnRate: 1.4, dishPrice: 1.1 } },
+    { id: 4, name: 'Nhà hàng', icon: '🏯', height: 750, width: 950, kitchenWidth: 780, cost: 5000, level: 20, clear: { cost: 900, minutes: 240 }, desc: 'Bếp dài rộng rãi, quầy thêm ghế; khách đông hơn 30%, giá món +5%, thuê được 3 nhân viên.', modifiers: { spawnRate: 1.3, dishPrice: 1.05 } },
+    { id: 5, name: 'Nhà hàng nổi tiếng', icon: '🏰', height: 840, width: 1060, kitchenWidth: 840, cost: 8000, level: 22, clear: { cost: 1400, minutes: 300 }, desc: 'Rộng nhất: bếp dài cho 4 đầu bếp, quầy 6 ghế đơn; khách đông hơn 40%, giá món +10%, thuê được 4 nhân viên.', modifiers: { spawnRate: 1.4, dishPrice: 1.1 } },
   ],
 };
 

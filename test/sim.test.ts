@@ -363,6 +363,7 @@ describe('siêu thị nội thất', () => {
     const game = newGame();
     game.state.money = 5000;
     game.state.level = 5;
+    game.state.restaurant.tier = 5; // nội thất đắt đòi quán đủ cấp
     expect(game.dispatch({ type: 'decor/equip', decorId: 'furn_oak_vn' }).ok).toBe(false);
     expect(game.dispatch({ type: 'decor/buy', decorId: 'furn_oak_vn' }).ok).toBe(true);
     expect(game.state.money).toBe(5000 - content.decor.get('furn_oak_vn').cost);
@@ -747,6 +748,7 @@ describe('phong cách quán (Nhật / Hàn / Việt / Ốc)', () => {
   it('không mở được món / mua được nội thất của quán khác', () => {
     const game = new Game(content, { seed: 3, cuisine: 'jp' });
     Object.assign(game.state, { money: 99999, level: 9 });
+    game.state.restaurant.tier = 5;
     expect(game.dispatch({ type: 'menu/unlock', recipeId: 'pho' }).ok).toBe(false);
     expect(game.dispatch({ type: 'menu/unlock', recipeId: 'ramen' }).ok).toBe(true);
     expect(game.dispatch({ type: 'decor/buy', decorId: 'floor_encaustic' }).ok).toBe(false);
@@ -761,12 +763,14 @@ describe('phong cách quán (Nhật / Hàn / Việt / Ốc)', () => {
     for (const cuisine of ['vn', 'oc'] as const) {
       const game = new Game(content, { seed: 3, cuisine });
       Object.assign(game.state, { money: 99999, level: 9 });
+      game.state.restaurant.tier = 5;
       for (const id of ['floor_walnut', 'floor_marble', 'floor_tile']) expect(game.dispatch({ type: 'decor/buy', decorId: id }).ok).toBe(false);
-      for (const id of ['floor_ngocdo', 'floor_gachxua']) expect(game.dispatch({ type: 'decor/buy', decorId: id }).ok).toBe(true);
+      for (const id of ['floor_ngocdo', 'floor_gachxua']) expect(game.dispatch({ type: 'decor/buy', decorId: id }).ok).toBe(cuisine === 'vn'); // lề đường (quán ốc) không lát gạch men / gạch xưa
       // Bàn ghế model riêng theo quán: quán Việt gỗ sồi xịn; quán ốc bàn inox / bàn tre / bộ gỗ (không còn bộ gỗ sồi chung)
       expect(game.dispatch({ type: 'decor/buy', decorId: 'furn_oak_vn' }).ok).toBe(cuisine === 'vn');
       expect(game.dispatch({ type: 'decor/buy', decorId: 'furn_oak' }).ok).toBe(false);
-      for (const id of ['furn_inox_oc', 'furn_bamboo_oc', 'furn_wood_oc']) expect(game.dispatch({ type: 'decor/buy', decorId: id }).ok).toBe(cuisine === 'oc');
+      for (const id of ['furn_inox_oc', 'furn_bamboo_oc', 'furn_wood_oc']) expect(game.dispatch({ type: 'decor/buy', decorId: id }).ok).toBe(false); // bỏ bán ở lề đường
+      for (const id of ['floor_street_gach_do', 'furn_oc_white']) expect(game.dispatch({ type: 'decor/buy', decorId: id }).ok).toBe(cuisine === 'oc'); // gạch vỉa hè + bàn nhựa chỉ ở lề đường
     }
     const game = new Game(content, { seed: 3, cuisine: 'vn' });
     const raw = JSON.parse(serialize(game.state));
@@ -942,23 +946,24 @@ describe('ao nhiều loại', () => {
     Object.assign(state, { money: 1e5, level: 20 });
     expect(game.dispatch({ type: 'restaurant/upgrade' }).ok).toBe(false);
     expect(game.dispatch({ type: 'kitchen/upgrade' }).ok).toBe(false);
-    expect(game.dispatch({ type: 'menu/unlock', recipeId: 'hu_tieu' }).ok).toBe(true);
+    expect(game.dispatch({ type: 'menu/unlock', recipeId: 'hu_tieu' }).ok).toBe(false); // xe đẩy chỉ bán món của xe
+    expect(game.dispatch({ type: 'menu/unlock', recipeId: 'hu_tieu_kho' }).ok).toBe(true);
     // Chạy một ngày ở xe đẩy: khách vẫn tới ăn
     runDay(game);
     expect(state.stats.total.guestsServed).toBeGreaterThan(0);
-    state.level = 4;
+    state.level = 9;
     state.restaurant.parties = [];
     expect(game.dispatch({ type: 'line/openShop' }).ok).toBe(false); // chưa đủ cấp
-    state.level = 5;
+    state.level = 10;
     const money = state.money;
     expect(game.dispatch({ type: 'line/openShop' }).ok).toBe(true);
     expect(state.stage).toBe('shop');
     expect(state.money).toBe(money - 2000);
-    expect(state.menu.unlocked).toEqual(expect.arrayContaining(['hu_tieu_go', 'hu_tieu', 'egg_rice', 'stir_cabbage']));
+    expect(state.menu.unlocked).toEqual(expect.arrayContaining(['hu_tieu_go', 'hu_tieu_kho', 'egg_rice', 'stir_cabbage']));
     // Xe ốc dạo cũng lên Quán Việt, món ốc của xe vẫn nằm trong thực đơn quán
     const oc = new Game(content, { seed: 3, cuisine: 'vn', line: 'vn_oc', cart: true });
     expect(oc.state.menu.unlocked).toContain('tom_nuong');
-    Object.assign(oc.state, { money: 1e5, level: 5 });
+    Object.assign(oc.state, { money: 1e5, level: 10 });
     expect(oc.dispatch({ type: 'line/openShop' }).ok).toBe(true);
     expect(oc.state.cuisine).toBe('vn');
     expect(oc.state.menu.unlocked).toEqual(expect.arrayContaining(['tom_nuong', 'egg_rice']));
@@ -1189,7 +1194,7 @@ describe('quán của riêng mình', () => {
     const game = quietGame('kr');
     game.state.money = 99999;
     expect(game.dispatch({ type: 'restaurant/upgrade' }).ok).toBe(false); // cấp 1
-    game.state.level = 9;
+    game.state.level = 30;
     const spawn = modifier(game.ctx, 'spawnRate');
     game.state.restaurant.lots = { cleared: 4 };
     expect(game.dispatch({ type: 'restaurant/upgrade' }).ok).toBe(true);
@@ -1317,7 +1322,7 @@ describe('ca làm, khay bưng nhiều món, dọn dẹp (đợt 14)', () => {
 describe('nhân viên phục vụ thuê thêm', () => {
   it('người đi đường ghé bệ menu: có quản lý mới ghé; còn bàn thì có người vào quán, hết bàn thì bỏ đi', () => {
     const game = quietGame();
-    Object.assign(game.state, { money: 1e6, level: 20 });
+    Object.assign(game.state, { money: 1e6, level: 30 });
     game.state.restaurant.lots = { cleared: 4 };
     while (game.dispatch({ type: 'restaurant/upgrade' }).ok);
     game.state.restaurant.peekNext = 0.5;
@@ -1349,7 +1354,7 @@ describe('nhân viên phục vụ thuê thêm', () => {
 
   it('nhân viên chưa có khu: rảnh thì tản ra đứng mỗi người một chỗ, không túm tụm', () => {
     const game = quietGame();
-    Object.assign(game.state, { money: 1e6, level: 20 });
+    Object.assign(game.state, { money: 1e6, level: 30 });
     game.state.restaurant.lots = { cleared: 4 };
     while (game.dispatch({ type: 'restaurant/upgrade' }).ok);
     while (game.dispatch({ type: 'helper/hire' }).ok);
@@ -1364,7 +1369,7 @@ describe('nhân viên phục vụ thuê thêm', () => {
 
   it('khu phục vụ: chỉ lo bàn trong vòng 2,5 m; khu quá 6 bàn thì không nhận', () => {
     const game = quietGame();
-    Object.assign(game.state, { money: 1e6, level: 20 });
+    Object.assign(game.state, { money: 1e6, level: 30 });
     game.state.restaurant.lots = { cleared: 4 };
     game.dispatch({ type: 'restaurant/upgrade' });
     game.dispatch({ type: 'helper/hire' });
@@ -1396,7 +1401,7 @@ describe('nhân viên phục vụ thuê thêm', () => {
 
   it('chỉ thuê được khi lên hạng quán (mỗi bậc +1, tối đa 4)', () => {
     const game = quietGame();
-    Object.assign(game.state, { money: 1e6, level: 20 });
+    Object.assign(game.state, { money: 1e6, level: 30 });
     expect(game.dispatch({ type: 'helper/hire' }).ok).toBe(false);
     game.state.restaurant.lots = { cleared: 4 };
     game.dispatch({ type: 'restaurant/upgrade' });
@@ -1411,7 +1416,7 @@ describe('nhân viên phục vụ thuê thêm', () => {
 
   it('tự nhận việc được giao (mang menu - không tốn sức); tắt việc thì không nhận', () => {
     const game = quietGame();
-    Object.assign(game.state, { money: 1e6, level: 20 });
+    Object.assign(game.state, { money: 1e6, level: 30 });
     game.state.restaurant.lots = { cleared: 4 };
     game.dispatch({ type: 'restaurant/upgrade' });
     game.dispatch({ type: 'helper/hire' });
@@ -1428,7 +1433,7 @@ describe('nhân viên phục vụ thuê thêm', () => {
 
   it('cạn năng lượng thì xỉu (bỏ việc), bồi dưỡng 100 xu thì tỉnh lại', () => {
     const game = quietGame();
-    Object.assign(game.state, { money: 1e6, level: 20 });
+    Object.assign(game.state, { money: 1e6, level: 30 });
     game.state.restaurant.lots = { cleared: 4 };
     game.dispatch({ type: 'restaurant/upgrade' });
     game.dispatch({ type: 'helper/hire' });
@@ -1452,7 +1457,7 @@ describe('nhân viên phục vụ thuê thêm', () => {
   it('giai đoạn 15: từ 2 nhân viên - người chơi làm quản lý, mỗi người giữ một bàn; có ngày 1 người bệnh nghỉ; đi chậm hơn bồi bàn', async () => {
     const { isManager, teamMode } = await import('../src/sim/systems/helpers');
     const game = quietGame();
-    Object.assign(game.state, { money: 1e6, level: 20 });
+    Object.assign(game.state, { money: 1e6, level: 30 });
     game.state.restaurant.lots = { cleared: 4 };
     while (game.dispatch({ type: 'restaurant/upgrade' }).ok);
     game.dispatch({ type: 'helper/hire' });
@@ -1483,7 +1488,7 @@ describe('nhân viên phục vụ thuê thêm', () => {
     // Bệnh nghỉ: chỉ khi có từ 2 nhân viên; người bệnh không làm, không ra chợ ăn cùng đội
     const sickDays = Array.from({ length: 30 }, (_, i) => {
       const g = new Game(content, { seed: 100 + i });
-      Object.assign(g.state, { money: 1e6, level: 20 });
+      Object.assign(g.state, { money: 1e6, level: 30 });
       g.state.restaurant.lots = { cleared: 4 };
       while (g.dispatch({ type: 'restaurant/upgrade' }).ok);
       g.dispatch({ type: 'helper/hire' });
@@ -1799,10 +1804,10 @@ describe('cả đội: năng lượng, giờ nghỉ ra chợ, hoá đơn', () =>
     expect(s.crew.farmerWaiting).toBe(false);
   });
 
-  it('lên cấp: 3 cấp đầu giữ nhịp cũ, từ cấp 4 chậm hơn; lên sao chậm dần từ 3 sao', async () => {
+  it('lên cấp: mỗi cấp cần gấp 1.5 lần cấp trước, không có trần; lên sao chậm dần từ 3 sao', async () => {
     const { xpForLevel, addReputation } = await import('../src/sim/helpers');
-    expect([1, 2, 3].map(xpForLevel)).toEqual([1, 2, 3].map((l) => Math.round(80 * Math.pow(l, 1.6))));
-    expect(xpForLevel(4)).toBeGreaterThan(Math.round(80 * Math.pow(4, 1.6)));
+    expect([1, 2, 3, 4].map(xpForLevel)).toEqual([100, 150, 225, 338]);
+    expect(xpForLevel(30)).toBeGreaterThan(xpForLevel(29));
     const g = quietGame();
     g.state.reputation = 2;
     addReputation(g.ctx, 0.1);
@@ -2211,7 +2216,7 @@ describe('đơn đặt hàng, bán hàng dư, sự kiện', () => {
 
   it('giai đoạn 15: khách tới / ngồi xuống rồi mới cần menu - nhân viên không chạy tới trước khách', () => {
     const game = quietGame();
-    Object.assign(game.state, { money: 1e6, level: 20 });
+    Object.assign(game.state, { money: 1e6, level: 30 });
     game.state.restaurant.lots = { cleared: 4 };
     game.dispatch({ type: 'restaurant/upgrade' });
     game.dispatch({ type: 'helper/hire' });
@@ -2236,7 +2241,7 @@ describe('đơn đặt hàng, bán hàng dư, sự kiện', () => {
   it('giai đoạn 15: nâng hạng quán còn nới về phía Đông - quầy ra món dời theo, quầy trước bếp thêm ghế đơn', async () => {
     const { roomOf } = await import('../src/sim/layout');
     const game = quietGame('kr');
-    Object.assign(game.state, { money: 1e6, level: 20 });
+    Object.assign(game.state, { money: 1e6, level: 30 });
     const w1 = roomOf(game.ctx).width;
     const counter = () => activeTables(game.ctx).find((t) => t.id === 'counter')!;
     expect(counter().seats).toBe(3);
@@ -2979,7 +2984,7 @@ describe('bãi đất hoang bên Đông quán', () => {
 
   it('save cũ đã lên hạng (chưa có lots) vẫn được coi là đã dọn đủ lô', () => {
     const game = quietGame('vn');
-    Object.assign(game.state, { money: 99999, level: 9 });
+    Object.assign(game.state, { money: 99999, level: 30 });
     game.state.restaurant.tier = 3;
     expect(game.dispatch({ type: 'lot/clear' }).ok).toBe(true);
     expect(game.state.restaurant.lots?.clearing?.lot).toBe(3);

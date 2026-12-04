@@ -235,6 +235,15 @@ export function lineRecipes(c: Content, s: { cuisine: CuisineId; line: string })
   const cartMenu = c.lines.has(s.line) ? c.lines.get(s.line).cart.menu : [];
   return c.recipes.all().filter((r) => r.cuisine === s.cuisine || cartMenu.includes(r.id));
 }
+/**
+ * Món thực đơn đang cho thấy / học: giai đoạn xe đẩy chỉ có món của xe (cart.menu), lên quán mới có cả thực đơn phong cách quán.
+ */
+export function stageRecipes(c: Content, s: { cuisine: CuisineId; line: string; stage: string }): RecipeDef[] {
+  const all = lineRecipes(c, s);
+  if (s.stage !== 'cart' || !c.lines.has(s.line)) return all;
+  const menu = c.lines.get(s.line).cart.menu;
+  return all.filter((r) => menu.includes(r.id));
+}
 export { DEFAULT_LINE } from './lines';
 
 /**

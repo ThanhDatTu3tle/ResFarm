@@ -196,6 +196,61 @@ function sideButtons(game: Game, ui: UiState): string {
     .join('') + (onlineEnabled ? `<button class="round" data-key="side-friends"${uiAttr('friends:open')} title="Bạn bè" aria-label="Bạn bè">🤝</button>` : '');
 }
 
+/**
+ * Tổng kết cuối ngày kiểu CUỐN SỔ THU CHI (cùng theme sổ menu: biển gỗ, giấy kem, nhãn băng dính): trang trái = khách
+ * (hài lòng / bỏ về / món đã nấu + thanh hoàn thành + sao), trang phải = thu chi (bán món, tip, chi, lãi); dưới sổ là
+ * ngày lễ mai, tổng kết mùa và kho còn lại; nút "Tiếp tục" mở ngày mới.
+ */
+export function dayEndHtml(game: Game, stockHtml: string): string {
+  const { state } = game;
+  const t = state.stats.today;
+  const total = t.guestsServed + t.guestsLost;
+  const rate = total ? t.guestsServed / total : 1;
+  const pct = Math.round(rate * 100);
+  const stars = !total ? 0 : rate >= 0.9 ? 3 : rate >= 0.7 ? 2 : rate >= 0.4 ? 1 : 0;
+  const face = rate >= 0.9 ? '😄' : rate >= 0.7 ? '🙂' : rate >= 0.5 ? '😐' : '😟';
+  const profit = t.revenue - t.spent;
+  const row = (label: string, value: string, cls = '') => `<div class="ledger-row ${cls}"><span>${label}</span><b>${value}</b></div>`;
+  return `<div class="backdrop"><div class="dialog dayend-book" role="dialog" aria-label="Tổng kết ngày">
+    <div class="book-plank"><b class="plank">Tổng kết ngày ${state.clock.day}</b></div>
+    <div class="book-scroll">
+      <div class="book">
+        <section class="page page-left">
+          <h3 class="tape">Khách đã phục vụ</h3>
+          <div class="guest-tiles">
+            <div class="tile"><i>${face}</i><b>${t.guestsServed}</b><span>Hài lòng</span></div>
+            <div class="tile"><i>🏃</i><b>${t.guestsLost}</b><span>Bỏ về</span></div>
+            <div class="tile"><i>🍽️</i><b>${t.dishes}</b><span>Món đã nấu</span></div>
+          </div>
+          <div class="done-bar"><span>Phục vụ thành công</span><div class="bar"><i style="width:${pct}%"></i></div><b>${pct}%</b></div>
+          <div class="rank-row"><span>Xếp hạng hôm nay</span><span class="stars" aria-label="${stars} sao">${'★'.repeat(stars)}<em>${'★'.repeat(3 - stars)}</em></span></div>
+          <p class="book-note">${!total ? 'Hôm nay chưa có khách nào ghé.' : rate >= 0.9 ? 'Khách ai cũng vui, quán mình đông là phải rồi!' : rate >= 0.7 ? 'Khá ổn, mai nhanh tay hơn một chút nhé.' : 'Hơi nhiều khách bỏ về - kiểm tra nguyên liệu và tốc độ bếp.'}</p>
+        </section>
+        <section class="page page-right">
+          <h3 class="tape">Thu chi hôm nay</h3>
+          <div class="profit ${profit >= 0 ? 'good' : 'bad'}">
+            <span>${profit >= 0 ? 'Lãi trong ngày' : 'Lỗ trong ngày'}</span>
+            <strong>${coins(Math.abs(profit))}</strong>
+          </div>
+          <div class="ledger">
+            ${row('Bán món', coins(t.revenue - t.tips))}
+            ${row('Tiền tip', '+' + coins(t.tips))}
+            ${row('Tổng doanh thu', coins(t.revenue), 'sum')}
+            ${row('Đã chi', '−' + coins(t.spent), 'minus')}
+          </div>
+        </section>
+      </div>
+      <div class="book-extra">
+        ${tomorrowFestivalHtml(game)}
+        ${periodSummaryHtml(game)}
+        <div class="stock-box"><h3 class="tape">Trong kho còn</h3>${stockHtml}</div>
+        <p class="muted">Qua đêm nông trại vẫn tiếp tục lớn. Giá chợ ngày mai sẽ thay đổi.</p>
+      </div>
+    </div>
+    <div class="book-foot"><button class="primary"${cmd({ type: 'day/next' })}>☀️ Tiếp tục · bắt đầu ngày mới</button></div>
+  </div></div>`;
+}
+
 /** Tổng kết mùa / năm ở màn hết ngày cuối mùa (ngày 14) - doanh thu, chi, lãi, khách. */
 export function periodSummaryHtml(game: Game): string {
   const { state } = game;

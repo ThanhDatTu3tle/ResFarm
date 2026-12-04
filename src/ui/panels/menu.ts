@@ -1,5 +1,5 @@
 import { dishIconUrl, itemIcon } from '../three/itemicons';
-import { lineRecipes, type RecipeDef } from '../../data';
+import { stageRecipes, type RecipeDef } from '../../data';
 import type { Game } from '../../sim/game';
 import { craftableCount, stockOf } from '../../sim/helpers';
 import { cmd, esc, ui as uiAttr } from '../dom';
@@ -36,7 +36,7 @@ export const menuPanel: Panel = {
   modal: true,
   render(game, ui) {
     const { state, content, ctx } = game;
-    const recipes = lineRecipes(content, state);
+    const recipes = stageRecipes(content, state);
     // Món đang bán sắp hết nguyên liệu lên đầu (ít phần nhất trước), khỏi phải lướt tìm; còn lại giữ thứ tự cũ
     const lowRank = (r: RecipeDef) => {
       const n = state.menu.active.includes(r.id) ? craftableCount(ctx, r.ingredients) : Infinity;
@@ -64,7 +64,7 @@ export const menuPanel: Panel = {
       return `<div class="dish-card locked${levelOk ? '' : ' far'}${ui.menuFocus?.includes(r.id) ? ' focus' : ''}${ui.itemTip?.startsWith(`m-${r.id}:`) ? ' tip-open' : ''}" data-key="${r.id}">
         ${dishTop(game, r, levelOk ? '' : `🔒 Cấp ${r.unlock.level}`, '')}
         ${ingredients(game, r, ui)}
-        <button class="dc-btn"${cmd({ type: 'menu/unlock', recipeId: r.id })}${canBuy ? '' : ' disabled'}>${levelOk ? `Học món · ${coins(r.unlock.cost)}` : `🔒 Cấp ${r.unlock.level}`}</button>
+        <button class="dc-btn${canBuy ? '' : ' cant'}" aria-disabled="${!canBuy}" title="${canBuy ? '' : esc(lackText(state.level, state.money, r))}"${cmd({ type: 'menu/unlock', recipeId: r.id })}>${levelOk ? `Học món · ${coins(r.unlock.cost)}` : `🔒 Cấp ${r.unlock.level}`}</button>
       </div>`;
     };
     const ready = learn.filter((r) => state.level >= r.unlock.level).length;
@@ -102,6 +102,14 @@ function seasonBadge(game: Game, r: RecipeDef): string {
 function priceText(game: Game, r: RecipeDef): string {
   const now = seasonalPrice(game.ctx, r);
   return now !== r.price ? `<s>${r.price}</s> <b class="good-text">${coins(now)}</b>` : coins(r.price);
+}
+
+/** Điều kiện còn thiếu để học món (nút vẫn bấm được để game báo lý do, nhưng trông như bị khoá). */
+function lackText(level: number, money: number, r: RecipeDef): string {
+  const miss: string[] = [];
+  if (level < r.unlock.level) miss.push(`cấp ${r.unlock.level}`);
+  if (money < r.unlock.cost) miss.push(`${r.unlock.cost - money} xu`);
+  return `Còn thiếu: ${miss.join(', ')}`;
 }
 
 /** Nguyên liệu đang thiếu cho 3 phần nữa (để biết cần mua gì). */

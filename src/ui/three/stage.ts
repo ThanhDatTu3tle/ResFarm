@@ -107,6 +107,8 @@ const RAIN_DROPS = 1100;
 const FLAKES = 700;
 /** Tâm nhìn được trôi xa nhất bao nhiêu mét khỏi tâm mặc định của khu khi zoom sát vào (zoom theo con trỏ). */
 const TARGET_ROAM = 24;
+/** Đoạn tối thiểu (m) kéo ngang được ở mức zoom thường. */
+const PAN_ROAM = 9;
 /** Khu không nhớ góc nhìn: bên trong quầy chợ (mỗi lần vào một quầy khác nhau). */
 const FRESH_VIEW = new Set(['stall', 'market']);
 /** Tông trời / ánh nắng theo mùa [màu, mức pha] - Xuân giữ nguyên. */
@@ -294,7 +296,11 @@ export class Stage {
 
     // Camera: kéo để xoay, lăn chuột / chụm hai ngón để phóng to thu nhỏ, bấm đúp để về góc mặc định
     this.controls = new OrbitControls(this.camera, canvas);
-    this.controls.enablePan = false;
+    // Kéo hai ngón (điện thoại) / chuột phải (máy tính) để dời màn hình ngang dọc trên mặt đất; chụm hai ngón vẫn zoom. clampTarget giữ tâm nhìn không lạc khỏi bản đồ
+    this.controls.enablePan = true;
+    this.controls.screenSpacePanning = false;
+    this.controls.panSpeed = 0.9;
+    this.controls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.12;
     this.controls.rotateSpeed = 0.6;
@@ -469,7 +475,9 @@ export class Stage {
     const d = this.camera.position.distanceTo(c.target);
     const near = c.minDistance;
     const far = c.maxDistance;
-    const roam = TARGET_ROAM * Math.max(0, Math.min(1, (far - d) / Math.max(0.001, far - near)));
+    const zoomed = Math.max(0, Math.min(1, (far - d) / Math.max(0.001, far - near)));
+    // Zoom sát thì trôi xa; kéo ngang (pan) ở mức zoom thường vẫn được trôi một đoạn, lùi hết cỡ thì về giữa khu
+    const roam = Math.max(TARGET_ROAM * zoomed, PAN_ROAM * Math.min(1, zoomed * 4));
     const dx = c.target.x - tx;
     const dz = c.target.z - tz;
     const len = Math.hypot(dx, dz);

@@ -259,6 +259,21 @@ export function makeManager(cuisine: string, owner?: OwnerProfile): THREE.Group 
   return g;
 }
 
+/** Áo thun thường phục của đầu bếp quán lề đường (xe đẩy): mỗi người một màu. */
+const CASUAL_SHIRTS = [0x4f7fb0, 0xc9503a, 0x6fa37a, 0xd9a23b, 0x8a6fa8];
+
+/**
+ * Đầu bếp. Quán / xe lề đường (`street`, hạng quán 1, mọi nước): mặc thường phục - áo thun, đầu trần, không mũ + khăn đầu bếp;
+ * từ quán ăn trở lên: mũ cao + áo đồng phục trắng. `look` = bộ màu có sẵn (khi người đi ngoài chợ dùng màu riêng).
+ */
+export function makeCook(i: number, street: boolean, opts: { hire?: boolean; look?: Parameters<typeof makePerson>[0]; shape?: Parameters<typeof makePerson>[2] } = {}): THREE.Group {
+  const skin = i % 2 ? 0xffd9b8 : 0xf2c49b;
+  const hair = i % 3 === 2 ? 0x6b4a2f : 0x3a2a1e;
+  const shape = opts.shape ?? { width: [1.2, 0.95, 1.05, 0.9][i % 4] };
+  if (street) return makePerson({ shirt: CASUAL_SHIRTS[i % CASUAL_SHIRTS.length], hair: opts.look?.hair ?? hair, skin: opts.look?.skin ?? skin }, 'none', { ...shape, hair: shape.hair ?? 'short' });
+  return makePerson(opts.look ?? { shirt: opts.hire ? 0xf6f0e4 : 0xffffff, hair, skin }, 'chef', shape);
+}
+
 /** Bồi bàn người chơi; có `cuisine` = đã có từ 2 nhân viên thuê, lên làm quản lý mặc đồ truyền thống của quán. */
 export function makeWaiter(cuisine: string | null = null, owner?: OwnerProfile): THREE.Group {
   if (cuisine) return makeManager(cuisine, owner);

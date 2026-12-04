@@ -1,5 +1,5 @@
 import { spend } from '../helpers';
-import { lineRecipes } from '../../data';
+import { decorFor, defaultDecor, lineRecipes, siteCuisine } from '../../data';
 import { activeTables, canPlaceProp, canPlaceTable, findFreeSpot, footprint, freeArtSlot, hasWalls, LAYOUT_GRID, occupiedSeats, propRect, roomOf, tableById, withRotation } from '../layout';
 import { TABLE_CAPS, TABLE_EXTRA_BY_TIER } from './helpers';
 import { OWNER_NAME_MAX, type GameState, type PropState } from '../state';
@@ -72,6 +72,7 @@ export const homeSystem: System = {
       const { state, content } = ctx;
       if (!content.props.has(cmd.propId)) return fail('Không có món này.');
       const def = content.props.get(cmd.propId);
+      if (siteCuisine(state) === 'oc') return fail('Lên hạng Quán ăn mới mua được đồ trang trí.');
       if (def.giftOnly) return fail('Món này chỉ có khi khách quen tặng.');
       if (def.cuisine && def.cuisine !== state.cuisine) return fail('Món này không hợp phong cách quán.');
       if (state.level < def.level) return fail(`Cần cấp ${def.level}.`);
@@ -244,6 +245,13 @@ export const homeSystem: System = {
       if (r.parties.length) return fail('Đợi khách về hết rồi mới dọn lên quán được.');
       if (!spend(ctx, line.shopCost)) return fail('Không đủ tiền thuê mặt bằng.');
       state.stage = 'shop';
+      // Nội thất lề đường (nền xi măng, bàn nhựa) bỏ lại ở vỉa hè (không hoàn tiền: đã dùng rồi), quán mới dùng nội thất mặc định của quán
+      const allowedDecor = new Set(decorFor(content, state.cuisine).map((d) => d.id));
+      state.decor.owned = state.decor.owned.filter((id) => allowedDecor.has(id));
+      for (const def of defaultDecor(content, state.cuisine)) {
+        if (!state.decor.owned.includes(def.id)) state.decor.owned.push(def.id);
+        state.decor.equipped[def.slot] = def.id;
+      }
       // Mặt bằng mới: bàn gốc về chỗ mặc định, bàn mua thêm / đồ trang trí bị đè thì tự dời; chén dĩa, vết bẩn ở vỉa hè bỏ lại
       for (const id of Object.keys(r.layout)) if (!r.extraTables.some((e) => e.id === id)) delete r.layout[id];
       r.confiscated = [];
