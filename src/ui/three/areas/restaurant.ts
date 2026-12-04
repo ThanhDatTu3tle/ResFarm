@@ -3,11 +3,11 @@ import * as THREE from 'three';
 import { orderColor, partyColor } from '../../colors';
 import { makeCashierCounter, type CashierView } from '../cashier';
 import { passSlots } from '../../../sim/systems/kitchen';
-import { CURB_CART, curbCart, defaultDecor, siteCuisine, type CuisineId, type DecorSlot, type RoomDef, type StaffDef, type StreetCartKind, type TableDef } from '../../../data';
+import { CURB_CART, curbCart, siteCuisine, type CuisineId, type DecorSlot, type RoomDef, type StaffDef, type StreetCartKind, type TableDef } from '../../../data';
 import type { Game } from '../../../sim/game';
 import { canPlaceProp, canPlaceTable, LAYOUT_GRID, nearestPlaceable, placedProps, roomOf, roomAtTier, kitchenExtra as kitchenExtraOf, seatSpots, tableById, tablePos, wallProps, withRotation } from '../../../sim/layout';
 import { heartsOf } from '../../../sim/systems/regulars';
-import { makeCashierStaff, makeHelperPerson, makeMenuStand, makePet, makePolice, makeRegular, makeShipper, makeShipperBike, makeWaiter } from '../people';
+import { makeCashierStaff, makeCook, makeHelperPerson, makeMenuStand, makePet, makePolice, makeRegular, makeShipper, makeShipperBike, makeWaiter } from '../people';
 import { isManager, ZONE_GOOD, ZONE_MAX, ZONE_RADIUS, zoneTables } from '../../../sim/systems/helpers';
 import { policePending } from '../../../sim/systems/events';
 import { animateProp, makeProp } from '../props';
@@ -881,7 +881,7 @@ export class RestaurantArea implements Area {
     const lo = this.kitchenCenter() - 1.6 - ext / 2;
     const hi = this.kitchenCenter() + 1.6 + ext / 2 + (ktier >= 2 ? 1.1 : 0);
     staff.forEach((def, i) => {
-      const g = makePerson({ shirt: def.hire ? 0xf6f0e4 : 0xffffff, hair: i % 3 === 2 ? 0x6b4a2f : 0x3a2a1e, skin: i % 2 ? 0xffd9b8 : 0xf2c49b }, 'chef', { width: [1.2, 0.95, 1.05, 0.9][i % 4] });
+      const g = makeCook(i, this.street, { hire: def.hire });
       g.position.set(staff.length === 1 ? this.kitchenCenter() : lo + ((i + 0.5) * (hi - lo)) / staff.length, 0, this.kitchenZ - 1.05);
       g.scale.setScalar(def.speed > 1 ? 1.15 : 1.05);
       this.root.add(g);
@@ -904,7 +904,7 @@ export class RestaurantArea implements Area {
 
   /** Đầu bếp đứng ở (x, z) quay mặt theo yaw; khói bốc lên ở puff khi đang nấu. */
   private addChef(def: StaffDef, i: number, x: number, z: number, yaw: number, puff: [number, number]): void {
-    const g = makePerson({ shirt: def.hire ? 0xf6f0e4 : 0xffffff, hair: i % 3 === 2 ? 0x6b4a2f : 0x3a2a1e, skin: i % 2 ? 0xffd9b8 : 0xf2c49b }, 'chef', { width: [1.2, 0.95, 1.05, 0.9][i % 4] });
+    const g = makeCook(i, this.street, { hire: def.hire });
     g.position.set(x, 0, z);
     g.rotation.y = yaw;
     g.scale.setScalar(def.speed > 1 ? 1.15 : 1.05);
@@ -1676,7 +1676,7 @@ export class RestaurantArea implements Area {
       if (!away) return;
       const r = s.restaurant;
       const people: THREE.Group[] = [
-        ...r.staff.map((_, i) => makePerson(LOOKS[(i * 3 + 1) % LOOKS.length], 'chef', adultShape(i * 7 + 2))),
+        ...r.staff.map((_, i) => makeCook(i, this.street, { look: LOOKS[(i * 3 + 1) % LOOKS.length], shape: adultShape(i * 7 + 2) })),
         makeWaiter(isManager(this.game.ctx, 'waiter') ? this.game.state.cuisine : null, this.game.state.owner),
         ...r.helpers.filter((h) => !h.sick).map((_, i) => makePerson(LOOKS[(i * 5 + 4) % LOOKS.length], 'none', adultShape(i * 11 + 9))),
       ];
@@ -2441,8 +2441,7 @@ export class RestaurantArea implements Area {
     // Mỗi loại một món xem trước (sàn / tường / bàn ghế cùng lúc để phối màu)
     const pick = (slot: DecorSlot) => {
       const id = this.previewDecor?.[slot];
-      // Xe đẩy: bàn ghế nhựa, nền vỉa hè như quán ốc (nội thất mua ở Siêu thị dùng khi lên quán)
-      if (this.cart && !id) return defaultDecor(content, 'oc').find((d) => d.slot === slot)!;
+      // Xe đẩy: nội thất lề đường (nền xi măng / gạch vỉa hè, bàn nhựa) đã nằm sẵn trong state.decor.equipped (save cũ được save.ts đưa về nội thất lề đường)
       return content.decor.get(id && content.decor.has(id) ? id : state.decor.equipped[slot]);
     };
     const colors = (slot: DecorSlot) => pick(slot).colors;

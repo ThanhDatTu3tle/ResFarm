@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import type { StallDef } from '../../../data';
 import type { Game } from '../../../sim/game';
-import { priceOf, stallItems } from '../../../sim/systems/market';
+import { priceOf, shopRank, stallItems } from '../../../sim/systems/market';
 import { signText } from '../cuisine';
 import { makeIngredient } from '../ingredients';
 import { Chatter } from '../chatter';
 import { adultShape, animatePerson, FARMER_SHAPE, LOOKS, makePerson, randomShape } from '../models';
 import type { Area, Env, Pick } from '../stage';
 import { OwnerWalker } from '../owner';
-import { makeHelperPerson, makeWaiter } from '../people';
+import { makeCook, makeHelperPerson, makeWaiter } from '../people';
 import { isManager } from '../../../sim/systems/helpers';
 import { blinkLeds, emojiSprite, G, group, toon, ledFrame, mesh, paintSeason, type V3 } from '../toon';
 
@@ -884,7 +884,7 @@ export function crewLook(game: Game, who: string): THREE.Group {
   }
   if (content.staff.has(who)) {
     const i = content.staff.all().findIndex((s) => s.id === who);
-    return makePerson({ shirt: 0xffffff, hair: 0x3a2a1e, skin: i % 2 ? 0xffd9b8 : 0xf2c49b }, 'chef', { width: [1.2, 0.95, 1.05, 0.9][i % 4] });
+    return makeCook(i, shopRank(game.ctx) === 1, { look: { shirt: 0xffffff, hair: 0x3a2a1e, skin: i % 2 ? 0xffd9b8 : 0xf2c49b } });
   }
   const h = state.restaurant.helpers.find((x) => x.id === who);
   if (h) return makeHelperPerson(h.look, false, adultShape);

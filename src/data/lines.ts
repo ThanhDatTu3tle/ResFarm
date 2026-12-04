@@ -4,7 +4,7 @@ import type { CountryDef, CuisineId, ShopLineDef } from './types';
  * Quốc gia và dòng quán (lộ trình "khổ luyện": xe đẩy → quán). Dòng nào có `cart.ready` thì ván mới bắt đầu bằng
  * xe đẩy vỉa hè (mặt bằng như quán ốc, chỉ bán món của xe); đủ cấp + tiền thì lên quán (mặt bằng, thực đơn đầy đủ).
  * Dòng chưa có cảnh xe đẩy thì vào thẳng giai đoạn quán như trước. Cả 3 xe Việt (hạng lề đường) thăng hạng đều lên
- * Quán Việt (hạng quán ăn): cấp 5 + 2000 xu; món của xe vẫn bán tiếp ở quán (lineRecipes).
+ * Quán Việt (hạng quán ăn): cấp 10 + 2000 xu; món của xe vẫn bán tiếp ở quán (lineRecipes).
  */
 export const countries: CountryDef[] = [
   { id: 'vn', name: 'Việt Nam', flag: '🇻🇳' },
@@ -24,11 +24,11 @@ export const shopLines: ShopLineDef[] = [
       kind: 'hutieu',
       sign: 'Hủ tiếu · Phở · Bún bò',
       free: ['mi_go', 'mi_goi_trung'],
-      menu: ['hu_tieu_go', 'mi_go', 'mi_goi_trung', 'hu_tieu_kho', 'mi_kho', 'hu_tieu', 'pho', 'bun_bo'],
+      menu: ['hu_tieu_go', 'mi_go', 'mi_goi_trung', 'hu_tieu_kho', 'mi_kho'],
       startInventory: [{ item: 'hu_tieu_noodle', qty: 24 }, { item: 'fresh_noodle', qty: 24 }, { item: 'pork', qty: 30 }, { item: 'bean_sprout', qty: 30 }, { item: 'scallion', qty: 24 }, { item: 'fried_garlic', qty: 18 }, { item: 'fried_shallot', qty: 18 }, { item: 'meatball', qty: 24 }, { item: 'instant_noodle', qty: 6 }, { item: 'egg', qty: 18 }],
     },
     shop: { name: 'Quán Việt', cuisine: 'vn' },
-    shopLevel: 5,
+    shopLevel: 10,
     shopCost: 2000,
   },
   {
@@ -46,7 +46,7 @@ export const shopLines: ShopLineDef[] = [
       startInventory: [{ item: 'bread', qty: 24 }, { item: 'pork', qty: 30 }, { item: 'cucumber', qty: 24 }, { item: 'cha_lua', qty: 24 }, { item: 'pate', qty: 24 }, { item: 'flour', qty: 18 }, { item: 'quail_egg', qty: 30 }, { item: 'lap_xuong', qty: 12 }],
     },
     shop: { name: 'Quán Việt', cuisine: 'vn' },
-    shopLevel: 5,
+    shopLevel: 10,
     shopCost: 2000,
   },
   {
@@ -63,11 +63,11 @@ export const shopLines: ShopLineDef[] = [
       startInventory: [{ item: 'ngheu', qty: 36 }, { item: 'shrimp', qty: 27 }, { item: 'hau', qty: 27 }, { item: 'scallion', qty: 24 }, { item: 'chili', qty: 18 }],
     },
     shop: { name: 'Quán Việt', cuisine: 'vn' },
-    shopLevel: 5,
+    shopLevel: 10,
     shopCost: 2000,
   },
-  { id: 'jp_ramen', country: 'jp', cart: { name: 'Xe mì ramen', icon: '🍥', blurb: '', menu: [], startInventory: [] }, shop: { name: 'Quán Nhật', cuisine: 'jp' }, shopLevel: 4, shopCost: 800 },
-  { id: 'kr_bbq', country: 'kr', cart: { name: 'Xe tokbokki', icon: '🌶️', blurb: '', menu: [], startInventory: [] }, shop: { name: 'Quán Hàn', cuisine: 'kr' }, shopLevel: 4, shopCost: 800 },
+  { id: 'jp_ramen', country: 'jp', cart: { name: 'Xe mì ramen', icon: '🍥', blurb: '', menu: [], startInventory: [] }, shop: { name: 'Quán Nhật', cuisine: 'jp' }, shopLevel: 10, shopCost: 800 },
+  { id: 'kr_bbq', country: 'kr', cart: { name: 'Xe tokbokki', icon: '🌶️', blurb: '', menu: [], startInventory: [] }, shop: { name: 'Quán Hàn', cuisine: 'kr' }, shopLevel: 10, shopCost: 800 },
 ];
 
 /** Dòng quán mặc định cho một phong cách quán (ván cũ chỉ lưu `cuisine`). */

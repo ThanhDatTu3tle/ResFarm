@@ -84,7 +84,7 @@ export function showTitle(root: HTMLElement, content: Content, opts: { hasSave: 
   const shops = ORDER.map((id) => {
     // Quán Việt (hủ tiếu, bánh mì, ốc) khởi nghiệp bằng xe đẩy: dựng sạp lề đường (dù sọc, bàn nhựa) thay cho căn nhà, xe đặt dưới dù
     const street = id === 'vn' ? { sign: 'QUÁN VIỆT' } : undefined;
-    const { g, glows } = makeShopfront(id, { street });
+    const { g, glows, street: parts } = makeShopfront(id, { street });
     const holder = group(scene, { p: [SHOP_X[id], 0, 0] });
     holder.add(g);
     g.traverse((o) => (o.userData.pickCuisine = id));
@@ -92,7 +92,7 @@ export function showTitle(root: HTMLElement, content: Content, opts: { hasSave: 
     keeper.position.set(-1.2, 0.2, 1.4);
     keeper.rotation.y = 0.2;
     holder.add(keeper);
-    return { id, holder, g, glows, keeper, focusAt: -99 };
+    return { id, holder, g, glows, keeper, parts, focusAt: -99 };
   });
 
   // Xe đẩy dưới dù sạp lề đường: hiện xe của dòng đang chọn; chưa chọn dòng nào của quán đó thì hiện xe dòng mặc định
@@ -106,10 +106,11 @@ export function showTitle(root: HTMLElement, content: Content, opts: { hasSave: 
       const oc = l.cart.kind === 'oc' ? makeOcCart() : null;
       const m = oc ?? makeStreetCart(l.cart.kind!);
       if (oc) shop.glows.push(...oc.glows);
-      m.g.position.set(oc ? -1.2 : -0.4, oc ? 0.2 : 0.22, -1.9);
+      // Xe hủ tiếu / bánh mì (kiểu lề đường sát vỉa hè): xe ra phía trước; xe ốc dạo giữ chỗ cũ dưới dù
+      m.g.position.set(oc ? -1.2 : -0.4, oc ? 0.2 : 0.22, oc ? -1.9 : 0.7);
       m.g.visible = false;
       shop.holder.add(m.g);
-      return { id: l.id, slot, g: m.g };
+      return { id: l.id, slot, g: m.g, curb: !oc };
     });
 
   // Ông / bà chủ xem trước: đứng trước quán đang chọn (chỉ hiện ở bước chọn chủ quán)
@@ -411,6 +412,14 @@ export function showTitle(root: HTMLElement, content: Content, opts: { hasSave: 
       animatePerson(s.keeper, t, { wave: chosen || step === 'menu' ? Math.max(0, Math.sin(t * 0.9 + SHOP_X[s.id])) : 0 });
     }
     for (const c of carts) c.g.visible = c.id === (slotOf(lineDef().shop.cuisine) === c.slot ? lineId : DEFAULT_LINE[c.slot]);
+    // Sạp Quán Việt: xe hủ tiếu / bánh mì bỏ mái dù + dây đèn + bảng tên, có cột điện, bàn + dù lùi ra sau; xe ốc dạo giữ sạp dù cũ
+    for (const s of shops) {
+      if (!s.parts) continue;
+      const curb = carts.some((c) => c.slot === s.id && c.g.visible && c.curb);
+      s.parts.oc.visible = !curb;
+      s.parts.curb.visible = curb;
+      s.parts.table.position.z = curb ? -2.6 : 1.3;
+    }
     for (const c of clouds) c.position.x = ((c.position.x + dt * 0.6 + 35) % 70) - 35;
     ownerHolder.visible = owning;
     if (owning && ownerModel) {

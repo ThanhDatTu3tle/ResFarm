@@ -344,6 +344,8 @@ export interface UpgradeDef {
   level: number;
   /** Phải mua nâng cấp này trước. */
   requires?: string;
+  /** Điều kiện mở ngoài cấp người chơi: cấp quán (hạng phòng) và cấp bếp tối thiểu. */
+  need?: { tier?: number; kitchen?: number };
   /** Hệ số nhân cho từng chỉ số (vd { cookSpeed: 1.15 }). */
   modifiers?: Partial<Record<ModifierKey, number>>;
 }
@@ -429,6 +431,8 @@ export interface DecorDef {
   style?: FurnitureStyle;
   /** Hệ số gameplay khi đang dùng món này. */
   modifiers?: Partial<Record<ModifierKey, number>>;
+  /** Điều kiện mở ngoài cấp người chơi: cấp quán (hạng phòng 1..5) và cấp bếp tối thiểu. Bỏ trống = tự suy từ `level` (cấp 3 → quán cấp 2, cấp ≥4 → quán cấp 3 = mở hết; quán lề đường không cần). */
+  need?: { tier?: number; kitchen?: number };
 }
 
 /** Một kiểu thời tiết. Sim dùng "effects"; phần "visual" là gợi ý cho tầng hiển thị (0..1). */

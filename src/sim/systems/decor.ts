@@ -1,8 +1,27 @@
-import { decorAllowed } from '../../data';
+import { decorAllowed, siteCuisine, type DecorDef, type UpgradeDef } from '../../data';
+import type { GameState } from '../state';
 import { spend } from '../helpers';
 import { canPlaceTable, LAYOUT_GRID } from '../layout';
 import { resolveOverlaps } from './home';
 import { fail, ok, type System } from '../types';
+
+/** Điều kiện cấp quán / cấp bếp của món: ghi rõ ở `need`, không thì suy từ cấp người chơi (quán lề đường không đòi cấp quán). */
+export function needOf(state: GameState, d: DecorDef | UpgradeDef): { tier: number; kitchen: number } {
+  const explicit = d.need;
+  const street = siteCuisine(state) === 'oc';
+  const derived = street || !('slot' in d) ? 1 : d.level >= 4 ? 3 : d.level >= 3 ? 2 : 1;
+  return { tier: explicit?.tier ?? derived, kitchen: explicit?.kitchen ?? 1 };
+}
+
+/** Còn thiếu điều kiện nào để mở món, viết gọn: "cấp 2" (người chơi), "quán cấp 2", "bếp cấp 2"; null = đủ hết. */
+export function lockReason(state: GameState, d: DecorDef | UpgradeDef): string | null {
+  const need = needOf(state, d);
+  const miss: string[] = [];
+  if (state.level < d.level) miss.push(`cấp ${d.level}`);
+  if (state.restaurant.tier < need.tier) miss.push(`quán cấp ${need.tier}`);
+  if (state.restaurant.kitchenTier < need.kitchen) miss.push(`bếp cấp ${need.kitchen}`);
+  return miss.length ? miss.join(', ') : null;
+}
 
 /**
  * Trang trí quán: mua/đổi nội thất (sàn, tường, bàn ghế) và sắp xếp lại vị trí bàn.
@@ -14,10 +33,11 @@ export const decorSystem: System = {
     'decor/buy'(ctx, cmd) {
       const { state, content } = ctx;
       if (!content.decor.has(cmd.decorId)) return fail('Không có món nội thất này.');
-      if (!decorAllowed(content.decor.get(cmd.decorId), state.cuisine)) return fail('Món này không hợp phong cách quán.');
+      if (!decorAllowed(content.decor.get(cmd.decorId), siteCuisine(state))) return fail('Món này không hợp phong cách quán.');
       if (state.decor.owned.includes(cmd.decorId)) return fail('Đã mua rồi.');
       const def = content.decor.get(cmd.decorId);
-      if (state.level < def.level) return fail(`Cần cấp ${def.level}.`);
+      const lock = lockReason(state, def);
+      if (lock) return fail(`Cần ${lock} mới mua được.`);
       if (!spend(ctx, def.cost)) return fail('Không đủ tiền.');
       state.decor.owned.push(def.id);
       state.decor.equipped[def.slot] = def.id;

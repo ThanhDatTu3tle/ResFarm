@@ -1,4 +1,4 @@
-import { lineRecipes } from '../data';
+import { stageRecipes } from '../data';
 import { farmUnlocked } from '../sim/helpers';
 import type { Game } from '../sim/game';
 import { countryOf } from '../sim/helpers';
@@ -55,7 +55,7 @@ const MAX_OTHERS = 4;
 /** Cấp người chơi vừa lên `level`: món mới học được + hàng / cây trồng / nâng cấp vừa đủ cấp. */
 export function levelNotice(game: Game, level: number): Notice | null {
   const { content, state } = game;
-  const recipes = lineRecipes(content, state).filter((r) => r.unlock.level === level && !state.menu.unlocked.includes(r.id));
+  const recipes = stageRecipes(content, state).filter((r) => r.unlock.level === level && !state.menu.unlocked.includes(r.id));
   const items: NoticeItem[] = recipes.map((r) => {
     const url = dishIconUrl(r.id);
     return { group: 'menu', recipe: r.id, icon: r.icon, html: url ? `<img src="${url}" alt="">` : undefined, name: r.name, desc: `Món mới có thể học · ${r.unlock.cost} xu` };

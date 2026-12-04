@@ -2,6 +2,7 @@ import { modelIconLazy } from '../three/itemicons';
 import { decorModel } from '../three/showcase';
 import { makeProp } from '../three/props';
 import { makePet } from '../three/people';
+import { lockReason } from '../../sim/systems/decor';
 import { decorFor, siteCuisine, type DecorDef, type DecorSlot, type ModifierKey } from '../../data';
 import { decorSlotNames } from '../../data/decor';
 import type { Game } from '../../sim/game';
@@ -25,13 +26,17 @@ export function bonusText(modifiers?: Partial<Record<ModifierKey, number>>): str
     .join(' · ');
 }
 
+/** Tab chưa mở ở hạng lề đường: chỉ báo cần lên Quán ăn. */
+const lockedTab = (name: string) => `<div class="card" data-key="locked"><b>🔒 ${name} chưa mở</b><div class="muted">Lên hạng <b>Quán ăn</b> trở lên mới mua được mục này. Quán lề đường chỉ dùng bàn ghế, sàn nhà và bàn thêm.</div></div>`;
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 
 function decorCard(game: Game, d: DecorDef, uiState: UiState): string {
   const { state } = game;
   const owned = state.decor.owned.includes(d.id);
   const using = state.decor.equipped[d.slot] === d.id;
-  const levelOk = state.level >= d.level;
+  const lock = lockReason(state, d);
+  const levelOk = !lock;
   const swatches = Object.values(d.colors)
     .map((c) => `<i class="swatch" style="background:${hex(c)}"></i>`)
     .join('');
@@ -39,14 +44,14 @@ function decorCard(game: Game, d: DecorDef, uiState: UiState): string {
     ? '<button class="on" disabled>✔ Đang dùng</button>'
     : owned
       ? `<button${cmd({ type: 'decor/equip', decorId: d.id })}>Dùng</button>`
-      : `<button${cmd({ type: 'decor/buy', decorId: d.id })}${levelOk && state.money >= d.cost ? '' : ' disabled'}>${levelOk ? 'Mua' : `🔒 Cấp ${d.level}`}</button>`;
+      : `<button${cmd({ type: 'decor/buy', decorId: d.id })}${levelOk && state.money >= d.cost ? '' : ' disabled'}${lock ? ` title="${esc(lock)}"` : ''}>${levelOk ? 'Mua' : `🔒 ${esc(cap(lock!))}`}</button>`;
   // Xem trước: tô lại quán bằng màu món này (chưa mua), bấm lần nữa thì thôi
   const previewing = uiState.decorPreview?.[d.slot] === d.id;
   const preview = using ? '' : `<button class="${previewing ? 'on' : 'ghost'}"${ui(`decorPreview:${d.id}`)}>${previewing ? '✖ Thôi xem' : '👀 Xem trước'}</button>`;
   return shopCard({
     key: d.id,
     cls: `${using ? 'owned' : ''}${previewing ? ' previewing' : ''}${levelOk ? '' : ' far'}`,
-    pic: shopPic('decor:' + d.id + ':' + game.state.cuisine, () => decorModel(d, game.state.cuisine), d.icon, `decor:${d.id}`),
+    pic: shopPic('decor:' + d.id + ':' + siteCuisine(game.state), () => decorModel(d, siteCuisine(game.state)), d.icon, `decor:${d.id}`),
     name: d.name,
     price: owned ? '' : coins(d.cost),
     side: `<div class="swatches">${swatches}</div>${owned ? '<span class="pill">Đã có</span>' : ''}`,
@@ -69,7 +74,7 @@ export const shopPanel: Panel = {
     const decorTabs = (Object.keys(decorSlotNames) as DecorSlot[])
       .filter((slot) => !(street && slot === 'wall'))
       .map((slot) => {
-        const cards = decorFor(content, state.cuisine)
+        const cards = decorFor(content, siteCuisine(state))
           .filter((d) => d.slot === slot)
           .map((d) => decorCard(game, d, uiState))
           .join('');
@@ -80,9 +85,10 @@ export const shopPanel: Panel = {
       .all()
       .map((u) => {
         const owned = state.upgrades.includes(u.id);
-        const levelOk = state.level >= u.level;
+        const lock = lockReason(state, u);
+        const levelOk = !lock;
         const preOk = !u.requires || state.upgrades.includes(u.requires);
-        const label = owned ? '✔ Đã có' : !levelOk ? `🔒 Cấp ${u.level}` : !preOk ? `Cần ${esc(content.upgrades.get(u.requires!).name)}` : 'Mua';
+        const label = owned ? '✔ Đã có' : lock ? `🔒 ${esc(cap(lock))}` : !preOk ? `Cần ${esc(content.upgrades.get(u.requires!).name)}` : 'Mua';
         const enabled = !owned && levelOk && preOk && state.money >= u.cost;
         return shopCard({
           key: u.id,
@@ -127,7 +133,7 @@ export const shopPanel: Panel = {
         return shopCard({
           key: 'tk-' + k.id,
           cls: levelOk ? '' : 'far',
-          pic: shopPic('table:' + k.id + ':' + state.decor.equipped.furniture, () => decorModel(content.decor.get(state.decor.equipped.furniture), state.cuisine, k.seats), k.icon, `table:${k.id}`),
+          pic: shopPic('table:' + k.id + ':' + state.decor.equipped.furniture + ':' + siteCuisine(state), () => decorModel(content.decor.get(state.decor.equipped.furniture), siteCuisine(state), k.seats), k.icon, `table:${k.id}`),
           name: k.name,
           price: coins(k.cost),
           side: n ? `<span class="pill">Đã mua ${n}</span>` : '',
@@ -168,11 +174,11 @@ export const shopPanel: Panel = {
       : '';
     // Mỗi danh mục một tab (như Thực đơn): chỉ vẽ thẻ của tab đang mở - nhẹ hơn, ảnh kịp chụp
     const tabs = [
-      { id: 'props', label: 'Đồ trang trí', html: props },
+      { id: 'props', label: 'Đồ trang trí', html: street ? lockedTab('Đồ trang trí') : props },
       { id: 'pets', label: 'Thú cưng', html: pets },
       { id: 'tables', label: 'Bàn thêm', html: tables },
       ...decorTabs,
-      { id: 'equipment', label: 'Trang thiết bị', html: equipment },
+      { id: 'equipment', label: 'Trang thiết bị', html: street ? lockedTab('Trang thiết bị') : equipment },
     ];
     const cur = tabs.find((t) => t.id === uiState.shopTab) ?? tabs[0];
     const tabBar = `<div class="menu-tabs shop-tabs">${tabs.map((t) => `<button class="${t.id === cur.id ? 'on' : ''}"${ui(`shopTab:${t.id}`)}>${esc(t.label)}</button>`).join('')}</div>`;

@@ -17,16 +17,16 @@ import { G, group, mesh, toon } from './toon';
 let shared: Content | null = null;
 const content = (): Content => (shared ??= createContent());
 
-function furnitureMats(c: CuisineId) {
-  const col = defaultDecor(content(), c).find((d) => d.slot === 'furniture')?.colors ?? {};
+function furnitureMats(c: CuisineId, override?: Record<string, number>) {
+  const col: Record<string, number> = override ?? defaultDecor(content(), c).find((d) => d.slot === 'furniture')?.colors ?? {};
   return { top: toon(col.top ?? 0xe0a868), base: toon(col.base ?? 0x8a5a35), seat: toon(col.seat ?? 0xe2703a), back: toon(col.back ?? 0xb9733f) };
 }
 
 /** Bộ bàn + ghế như trong quán (bàn 2 / 4 người hoặc quầy ghế đơn), theo nội thất mặc định của quán. */
 /** `style`: bộ bàn ghế cao cấp riêng quán Việt (DecorDef.style) - dùng màu của đúng món nội thất đó. */
-export function tableSet(c: CuisineId, kind: 'pair' | 'four' | 'six' | 'counter', style?: 'oak_vn' | 'luxury_vn' | 'zataku_jp' | 'lim_jp' | 'stone_jp' | 'drum_kr' | 'crate_kr' | 'walnut_kr'): THREE.Group {
+export function tableSet(c: CuisineId, kind: 'pair' | 'four' | 'six' | 'counter', style?: 'oak_vn' | 'luxury_vn' | 'zataku_jp' | 'lim_jp' | 'stone_jp' | 'drum_kr' | 'crate_kr' | 'walnut_kr', colors?: Record<string, number>): THREE.Group {
   const g = group(null);
-  const mats = furnitureMats(c);
+  const mats = furnitureMats(c, colors);
   if (kind === 'counter') {
     const [w, d, top] = [2.2, 0.62, 1.1];
     const style = c === 'jp' || c === 'kr' ? c : null;
@@ -64,7 +64,7 @@ export function tableSet(c: CuisineId, kind: 'pair' | 'four' | 'six' | 'counter'
   else if (wood && c === 'jp') buildOakTable(g, w, d, top, wood, kind === 'pair' ? 3 : 5);
   else if (wood && (style === 'oak_vn' || style === 'luxury_vn')) buildTurnedTable(g, w, d, top, wood, style, kind === 'pair' ? 3 : 5);
   else if (wood) buildWoodTable(g, w, d, top, wood, kind === 'pair' ? 3 : 5);
-  else if (c === 'oc') joinedTables(g, w, d, kind === 'pair' ? 2 : 4, 3, (sub, sw, sd, s) => buildPlasticTable(sub, sw, sd, top, mats, s));
+  else if (c === 'oc') joinedTables(g, w, d, kind === 'pair' ? 2 : kind === 'six' ? 6 : 4, 3, (sub, sw, sd, s) => buildPlasticTable(sub, sw, sd, top, mats, s));
   else {
     mesh(g, G.box(w, 0.1, d), mats.top, { p: [0, top - 0.05, 0] });
     mesh(g, G.box(w - 0.15, 0.06, d - 0.15), mats.base, { p: [0, top - 0.13, 0] });
@@ -203,7 +203,7 @@ export function decorModel(d: DecorDef, cuisine: CuisineId, seats = 4): THREE.Ob
   if (cuisine === 'oc') {
     const oc = { inox_oc: 'inox', bamboo_oc: 'bamboo', wood_oc: 'wood' } as const;
     const st = d.style && d.style in oc ? oc[d.style as keyof typeof oc] : null;
-    return st ? ocSet(kind, st) : tableSet('oc', kind === 'six' ? 'four' : kind);
+    return st ? ocSet(kind, st) : tableSet('oc', kind, undefined, d.colors as Record<string, number>);
   }
   return tableSet(cuisine, kind, d.style as Parameters<typeof tableSet>[2]);
 }

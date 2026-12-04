@@ -15,7 +15,7 @@ import { cleanOwner, ownerName, type GameState, type OwnerProfile, type Tutorial
 import { inShift } from '../sim/systems/customers';
 import { festivals, seasons } from '../data/calendar';
 import { calendarOf } from '../sim/calendar';
-import { createContent, decorFor, lineRecipes, type Content, type CuisineId, type MillType } from '../data';
+import { createContent, decorFor, siteCuisine, lineRecipes, type Content, type CuisineId, type MillType } from '../data';
 import { Game } from '../sim/game';
 import { deserialize, readSnapshot, serialize } from '../sim/save';
 import { addFriend, deleteMe, friendSnapshot, inviteLink, listFriends, onlineEnabled, pushSnapshot, qrSvg, removeFriend, setSharing, signIn, takeInvite, usedBefore } from './online';
@@ -28,7 +28,7 @@ import { cmd, esc, morph, ui as uiAttr } from './dom';
 import { coins } from './format';
 import { Sound } from './audio';
 import { calendarHtml } from './calendar';
-import { billHtml, buyHtml, lowStock, mealHtml, moneyText, periodSummaryHtml, renameHtml, tomorrowFestivalHtml, OFF_BAR, hudHtml, questHtml, serviceAlerts, serviceHtml, settingsHtml, SPEEDS } from './hud';
+import { billHtml, buyHtml, dayEndHtml, lowStock, mealHtml, moneyText, renameHtml, OFF_BAR, hudHtml, questHtml, serviceAlerts, serviceHtml, settingsHtml, SPEEDS } from './hud';
 import { memberOf, reviveCostOf } from '../sim/systems/crew';
 import { farmUnlocked } from '../sim/helpers';
 import { farmerBlocked } from '../sim/systems/farmer';
@@ -778,7 +778,6 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
         : '',
     );
 
-    const today = state.stats.today;
     morph($('bill'), billHtml(game));
     morph($('meal'), mealHtml(game, ui));
     morph($('coach'), coachHtml(game, ui) || featureTipHtml(game, ui));
@@ -788,25 +787,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       $('modal'),
       state.clock.phase !== 'summary'
         ? ''
-        : `<div class="backdrop"><div class="dialog day-end">
-            <h2>🌙 Hết ngày ${state.clock.day}</h2>
-            <div class="stats">
-              <div><span>Doanh thu</span><b>${coins(today.revenue)}</b></div>
-              <div><span>Trong đó tip</span><b>${coins(today.tips)}</b></div>
-              <div><span>Đã chi</span><b>${coins(today.spent)}</b></div>
-              <div><span>Lãi trong ngày</span><b>${coins(today.revenue - today.spent)}</b></div>
-              <div><span>Khách hài lòng</span><b>${today.guestsServed}</b></div>
-              <div><span>Khách bỏ về</span><b>${today.guestsLost}</b></div>
-            </div>
-            <div class="day-body">
-              ${tomorrowFestivalHtml(game)}
-              ${periodSummaryHtml(game)}
-              <h3>📦 Trong kho còn</h3>
-              ${stockHtml()}
-            </div>
-            <p class="muted">Qua đêm nông trại vẫn tiếp tục lớn. Giá chợ ngày mai sẽ thay đổi.</p>
-            <button class="primary"${cmd({ type: 'day/next' })}>☀️ Bắt đầu ngày mới</button>
-          </div></div>`,
+        : dayEndHtml(game, stockHtml()),
     );
   };
 
@@ -1183,13 +1164,13 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       const { content: ct, state: st } = game;
       if (kind === 'decor' && ct.decor.has(id)) {
         const d = ct.decor.get(id);
-        openViewer(`${d.icon} ${d.name}`, d.slot === 'furniture' ? 'Bộ bàn bốn + ghế' : d.slot === 'floor' ? 'Mẫu sàn' : 'Mẫu góc tường', () => decorModel(d, st.cuisine));
+        openViewer(`${d.icon} ${d.name}`, d.slot === 'furniture' ? 'Bộ bàn bốn + ghế' : d.slot === 'floor' ? 'Mẫu sàn' : 'Mẫu góc tường', () => decorModel(d, siteCuisine(st)));
       } else if (kind === 'prop' && ct.props.has(id)) {
         const p = ct.props.get(id);
         openViewer(`${p.icon} ${p.name}`, '', () => makeProp(p.model, p.icon));
       } else if (kind === 'table' && ct.tableKinds.has(id)) {
         const k = ct.tableKinds.get(id);
-        openViewer(`${k.icon} ${k.name}`, 'Theo bộ bàn ghế đang dùng', () => decorModel(ct.decor.get(st.decor.equipped.furniture), st.cuisine, k.seats));
+        openViewer(`${k.icon} ${k.name}`, 'Theo bộ bàn ghế đang dùng', () => decorModel(ct.decor.get(st.decor.equipped.furniture), siteCuisine(st), k.seats));
       } else if (kind === 'pet' && ct.pets.has(id)) {
         const p = ct.pets.get(id);
         openViewer(`${p.icon} ${p.name}`, '', () => makePet(p.id));
@@ -1615,7 +1596,7 @@ function maxOut(game: Game): void {
   for (const r of lineRecipes(content, state)) run({ type: 'menu/unlock', recipeId: r.id });
   // Nội thất: mỗi loại chọn món đắt nhất của phong cách quán này
   const best = new Map<string, { id: string; cost: number }>();
-  for (const d of decorFor(content, state.cuisine)) if (d.cost > (best.get(d.slot)?.cost ?? -1)) best.set(d.slot, { id: d.id, cost: d.cost });
+  for (const d of decorFor(content, siteCuisine(state))) if (d.cost > (best.get(d.slot)?.cost ?? -1)) best.set(d.slot, { id: d.id, cost: d.cost });
   for (const { id } of best.values()) {
     run({ type: 'decor/buy', decorId: id });
     run({ type: 'decor/equip', decorId: id });
