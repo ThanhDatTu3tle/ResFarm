@@ -82,6 +82,8 @@ export interface ShopLineDef {
     /** Kiểu xe dựng trong cảnh (street.ts buildStreetCart) và dòng chữ nhỏ dưới bảng tên. */
     kind?: StreetCartKind;
     sign?: string;
+    /** Món của dòng này chỉ bán từ khi lên quán (không có ở xe đẩy), ví dụ món ốc cao cấp ở Quán Việt. */
+    shopExtra?: string[];
   };
   shop: { name: string; cuisine: CuisineId };
   /** Cấp người chơi cần để lên quán, và tiền thuê mặt bằng. */

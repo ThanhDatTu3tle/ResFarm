@@ -259,10 +259,6 @@ export function decorateInterior(cuisine: CuisineId, r: THREE.Object3D, d: Inter
         nightLights.push(l);
       }
     }
-    for (const [px, pz] of d.curb ? [] : [[-d.halfW + 0.5, d.frontZ - 0.5], [d.halfW - 0.5, d.frontZ - 0.5]]) {
-      mesh(r, G.cyl(0.3, 0.24, 0.45), 0x8a8f99, { p: [px, 0.22, pz] });
-      makeBush(r, { p: [px, 0.4, pz], s: 1 }, 0x4f9e4a);
-    }
   } else if (cuisine === 'jp' && d.lcounter) {
     // Quầy chữ L kiểu izakaya: khung gỗ trên quầy treo dãy đèn lồng giấy trắng + thẻ gỗ ghi món, rèm noren ở lối vào bếp,
     // mèo thần tài trên góc quầy, đèn lồng đỏ treo trần khu bàn, bonsai ở góc trước
