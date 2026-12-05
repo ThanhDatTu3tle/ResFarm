@@ -793,3 +793,49 @@ export function slabSidewalk(parent: THREE.Object3D, len: number, width: number,
   parent.add(m);
   return m;
 }
+
+let paverTex: THREE.Texture | null = null;
+
+/**
+ * Vỉa hè Hàn (보도블록): gạch block chữ nhật 20 x 10 cm xếp so le, xen lẫn đỏ gạch - nâu đỏ - xám, mạch cát sáng,
+ * lấm tấm hạt - lặp liền mép theo cả hai chiều.
+ */
+export function paverTexture(): THREE.Texture {
+  if (paverTex) return paverTex;
+  const S = 512;
+  const rows = 16;
+  const cols = 8;
+  const rh = S / rows;
+  const cw = S / cols;
+  paverTex = crayonCanvas(S, SLAB_TEX_M, 9191, (c, rnd) => {
+    c.fillStyle = '#c9c2b4'; // mạch cát
+    c.fillRect(0, 0, S, S);
+    const tones = ['#b0624e', '#a35643', '#bb7058', '#8f8d88', '#9d9a94', '#a8604c'];
+    for (let r = 0; r < rows; r++) {
+      const off = r % 2 ? cw / 2 : 0;
+      for (let k = -1; k <= cols; k++) {
+        c.fillStyle = tones[Math.floor(rnd() * tones.length)];
+        c.fillRect(k * cw + off + 2, r * rh + 2, cw - 4, rh - 4);
+      }
+    }
+    for (let j = 0; j < 2500; j++) {
+      c.fillStyle = rnd() < 0.5 ? 'rgba(70,50,45,0.3)' : 'rgba(240,230,220,0.35)';
+      const r = 0.8 + rnd() * 1.5;
+      c.fillRect(rnd() * S, rnd() * S, r, r);
+    }
+  });
+  return paverTex;
+}
+
+/** Mặt vỉa hè lát gạch block Hàn. */
+export function paverSidewalk(parent: THREE.Object3D, len: number, width: number, z: number, y = 0.003): THREE.Mesh {
+  const geo = new THREE.PlaneGeometry(len, width);
+  const uv = geo.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * len) / SLAB_TEX_M, (uv.getY(i) * width) / SLAB_TEX_M);
+  const m = new THREE.Mesh(geo, toon(0xffffff, { map: paverTexture() }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(0, y, z);
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}

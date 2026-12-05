@@ -53,6 +53,7 @@ export const items: ItemDef[] = [
   { id: 'fish', name: 'Cá', icon: '🐟', category: 'seafood', basePrice: 12 },
   { id: 'shrimp', name: 'Tôm', icon: '🦐', category: 'seafood', basePrice: 9 },
   { id: 'squid', name: 'Mực', icon: '🦑', category: 'seafood', basePrice: 13 },
+  { id: 'eomuk', name: 'Chả cá eomuk', icon: '🍢', category: 'seafood', basePrice: 6, countries: ['kr'] },
   { id: 'octopus', name: 'Bạch tuộc', icon: '🐙', category: 'seafood', basePrice: 14, countries: ['jp'] },
   { id: 'salmon', name: 'Cá hồi', icon: '🐠', category: 'seafood', basePrice: 18 },
   // Ốc, sò nuôi ở ao (giai đoạn 12) - chưa có món nào dùng, bán dư hoặc giao đơn hàng
@@ -83,6 +84,8 @@ export const items: ItemDef[] = [
   { id: 'fried_shallot', name: 'Hành phi', icon: '🧅', category: 'dry', basePrice: 4, countries: ['vn'] },
   { id: 'instant_noodle', name: 'Mì gói', icon: '🍜', category: 'dry', basePrice: 3, countries: ['vn', 'kr'] },
   { id: 'wonton_wrapper', name: 'Vỏ hoành thánh', icon: '🥟', category: 'dry', basePrice: 5, countries: ['vn'] },
+  { id: 'glass_noodle', name: 'Miến dangmyeon', icon: '🍜', category: 'dry', basePrice: 3, countries: ['kr'] },
+  { id: 'danmuji', name: 'Củ cải vàng muối danmuji', icon: '🟨', category: 'dry', basePrice: 3, countries: ['kr'] },
   { id: 'katsuobushi', name: 'Cá bào katsuobushi', icon: '🐟', category: 'dry', basePrice: 5, countries: ['jp'] },
   { id: 'coconut_milk', name: 'Nước cốt dừa', icon: '🥥', category: 'dry', basePrice: 5, countries: ['vn'] },
   { id: 'cha_bong', name: 'Chà bông', icon: '🧶', category: 'dry', basePrice: 7, countries: ['vn'] },

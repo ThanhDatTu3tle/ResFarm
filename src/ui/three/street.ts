@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { slabSidewalk, terrazzoSidewalk } from './floortex';
+import { paverSidewalk, slabSidewalk, terrazzoSidewalk } from './floortex';
+import { ledPanel } from './furniturekr';
 import { signText } from './cuisine';
 import type { Env, RainShelter } from './stage';
 import { makeCharcoalGrill, makeSnailTable } from './snailstall';
@@ -173,7 +174,7 @@ export const SIDEWALK = 2.8;
 export const ROAD_MID = SIDEWALK + 3.6;
 
 /** Nền, bó vỉa, đường, dãy nhà phố phía sau. */
-export function buildStreetGround(r: THREE.Object3D, d: StreetDims, mats: StreetMats, oldWall = false, japan = false): void {
+export function buildStreetGround(r: THREE.Object3D, d: StreetDims, mats: StreetMats, oldWall = false, japan = false, korea = false): void {
   const { halfW, backZ, frontZ } = d;
   const depth = frontZ - backZ + 0.6;
   const cz = (frontZ + backZ) / 2;
@@ -182,11 +183,18 @@ export function buildStreetGround(r: THREE.Object3D, d: StreetDims, mats: Street
   mesh(r, G.box(halfW * 2 + 3, 0.2, depth + 2.4), 0xcfcbc2, { p: [0, -0.1, cz - 0.6], cast: false });
   // Giai đoạn 15: vỉa hè trước quán rộng ra (SIDEWALK m) cho xe shipper đậu, người đi bộ; đường lùi ra xa
   mesh(r, G.box(70, 0.2, SIDEWALK), 0xcfcbc2, { p: [0, -0.1, frontZ + SIDEWALK / 2], cast: false });
-  if (japan) slabSidewalk(r, 70, SIDEWALK - 0.12, frontZ + SIDEWALK / 2 - 0.06); // vỉa hè gạch block xám kiểu Nhật
+  if (korea) paverSidewalk(r, 70, SIDEWALK - 0.12, frontZ + SIDEWALK / 2 - 0.06); // vỉa hè gạch block đỏ - xám kiểu Hàn
+  else if (japan) slabSidewalk(r, 70, SIDEWALK - 0.12, frontZ + SIDEWALK / 2 - 0.06); // vỉa hè gạch block xám kiểu Nhật
   else terrazzoSidewalk(r, 70, SIDEWALK - 0.12, frontZ + SIDEWALK / 2 - 0.06); // vỉa hè gạch terrazzo rãnh cong
-  mesh(r, G.box(70, 0.22, 0.25), japan ? 0xd8d8da : 0xe6e2da, { p: [0, -0.05, frontZ + SIDEWALK], cast: false }); // bó vỉa
-  mesh(r, G.box(70, 0.18, 7), japan ? 0x55585e : 0x5c5f66, { p: [0, -0.14, frontZ + ROAD_MID], cast: false }); // lòng đường
-  if (japan) {
+  mesh(r, G.box(70, 0.22, 0.25), japan || korea ? 0xd8d8da : 0xe6e2da, { p: [0, -0.05, frontZ + SIDEWALK], cast: false }); // bó vỉa
+  mesh(r, G.box(70, 0.18, 7), japan || korea ? 0x4f5258 : 0x5c5f66, { p: [0, -0.14, frontZ + ROAD_MID], cast: false }); // lòng đường
+  if (korea) {
+    // Phố Hàn: vạch vàng đôi giữa đường, vạch trắng liền hai mép, dải gạch dẫn đường vàng dọc vỉa hè
+    for (const dz of [-0.12, 0.12]) mesh(r, G.box(70, 0.02, 0.12), 0xf2c230, { p: [0, -0.04, frontZ + ROAD_MID + dz], cast: false });
+    for (const dz of [-3.0, 3.0]) mesh(r, G.box(70, 0.02, 0.14), 0xf3f3f0, { p: [0, -0.04, frontZ + ROAD_MID + dz], cast: false });
+    mesh(r, G.box(70, 0.012, 0.32), 0xf2c230, { p: [0, 0.01, frontZ + SIDEWALK - 0.55], cast: false });
+    for (let x = -35; x < 35; x += 0.3) mesh(r, G.box(0.06, 0.02, 0.3), 0xd9a516, { p: [x, 0.02, frontZ + SIDEWALK - 0.55], cast: false });
+  } else if (japan) {
     // Phố Nhật: vạch trắng liền hai mép đường, không có vạch đứt giữa
     for (const dz of [-3.0, 3.0]) mesh(r, G.box(70, 0.02, 0.14), 0xf3f3f0, { p: [0, -0.04, frontZ + ROAD_MID + dz], cast: false });
     // Dải gạch dẫn đường màu vàng (tenji) chạy dọc mép vỉa hè
@@ -199,7 +207,15 @@ export function buildStreetGround(r: THREE.Object3D, d: StreetDims, mats: Street
   const w = halfW * 2;
   const nx = Math.round(w);
   const nz = Math.round(depth);
-  if (japan) {
+  if (korea) {
+    // Sân bê tông kiểu quán lều pocha Hàn: bê tông xám đổ tấm 1.5 m (mạch cắt), vài vệt loang tối, một tấm bạt xanh lót góc
+    mesh(r, G.box(w, 0.06, depth), 0x9c9a95, { p: [0, 0.0, cz], receive: true, cast: false });
+    const sx = Math.round(w / 1.5);
+    const sz = Math.round(depth / 1.5);
+    for (let i = 1; i < sx; i++) mesh(r, G.box(0.03, 0.01, depth), 0x7f7d78, { p: [-halfW + i * (w / sx), 0.034, cz], cast: false });
+    for (let j = 1; j < sz; j++) mesh(r, G.box(w, 0.01, 0.03), 0x7f7d78, { p: [0, 0.034, backZ - 0.3 + j * (depth / sz)], cast: false });
+    for (let k = 0; k < 9; k++) mesh(r, G.cyl(0.3 + (k % 3) * 0.2, 0.3 + (k % 3) * 0.2, 0.008, 12), 0x8d8b86, { p: [-halfW + ((k * 37) % 100) / 100 * w, 0.033, backZ + ((k * 61) % 100) / 100 * (depth - 0.6)], s: [1.4, 1, 1], cast: false });
+  } else if (japan) {
     // Sân đá kiểu Nhật: các phiến đá xám lát lệch nhau, khe rải sỏi tối ở giữa, vài đốm rêu
     mesh(r, G.box(w, 0.06, depth), 0x7d7870, { p: [0, 0.0, cz], receive: true, cast: false });
     const tones = [0xa7a399, 0x9a968c, 0xb3afa4, 0x8f8b82, 0xa09c91];
@@ -233,6 +249,10 @@ export function buildStreetGround(r: THREE.Object3D, d: StreetDims, mats: Street
   }
   if (japan) {
     buildJapanWall(r, d);
+    return;
+  }
+  if (korea) {
+    buildKoreaRow(r, d);
     return;
   }
   // Dãy nhà phố phía sau (đã đóng cửa cuốn), cao vừa phải để không che bếp
@@ -285,6 +305,131 @@ function buildJapanWall(r: THREE.Object3D, d: StreetDims): void {
     mesh(t, G.cyl(0.12, 0.18, 1.6, 8), 0x5b4636, { p: [0, 0.8, 0], r: [0, 0, 0.1] });
     for (const [px, py, s] of [[0, 1.9, 0.85], [-0.45, 1.5, 0.6], [0.5, 1.35, 0.55]] as const) mesh(t, G.ico(s, 1), 0x3f7a4a, { p: [px, py, 0], s: [1.3, 0.55, 1] });
   }
+}
+
+/** Biển hiệu chữ Hàn nằm ngang: tấm màu bg, chữ fg (dùng ledPanel kiểu ngang - vẽ canvas riêng). */
+function hangulBoard(r: THREE.Object3D, text: string, bg: number, fg: string, w: number, h: number, p: [number, number, number], glow = false): void {
+  const b = group(r, { p });
+  mesh(b, G.box(w, h, 0.1), bg);
+  const t = signText(text, fg, w * 0.86, h * 0.7, glow);
+  t.position.z = 0.055;
+  b.add(t);
+}
+
+/**
+ * Dãy nhà phố Hàn sau xe tokbokki (hẻm Seoul): nhà 2 - 3 tầng sát nhau - gạch đỏ (villa), ốp gạch men trắng, sơn be; tầng
+ * trệt là tiệm có kính sáng đèn + biển chữ Hàn (치킨 호프, 노래방, 편의점, 분식, 고깃집, 24시 해장국), có nhà cửa cuốn; tầng
+ * trên cửa sổ khung nhôm, cục nóng máy lạnh, biển LED dọc chìa ra ở góc nhà; dây điện võng ngang trước mặt tiền.
+ */
+function buildKoreaRow(r: THREE.Object3D, d: StreetDims): void {
+  const z = d.backZ - 1.2;
+  const W = d.halfW * 2 + 16;
+  const lit = toon(0xfff1d0, { emissive: 0xffd08a, emissiveIntensity: 0.3 });
+  const shops: [string, number, string][] = [
+    ['치킨 호프', 0xf2c230, '#c8302a'],
+    ['노래방', 0x2f3c8f, '#ff7ab8'],
+    ['편의점', 0x2f9a5a, '#ffffff'],
+    ['분식', 0xc8302a, '#fff3d6'],
+    ['고깃집', 0x3a2a20, '#f2c230'],
+    ['24시 해장국', 0xffffff, '#c8302a'],
+    ['PC방', 0x1e1e24, '#5fd0ff'],
+  ];
+  const facades = [0xa8553f, 0xe8e4dc, 0xd9c7a6, 0x9a4a38, 0xcfd3d6, 0xb86a4a, 0xe2d6c0];
+  const vert: [string, string, string][] = [['노래방', '#2f3c8f', '#ff9ad0'], ['맛집', '#c8302a', '#fff3d6'], ['호프', '#f2c230', '#3a2a20'], ['모텔', '#1e1e24', '#ff5fa2']];
+  let x = -W / 2;
+  let i = 0;
+  while (x < W / 2) {
+    const bw = 3.4 + ((i * 7) % 5) * 0.3;
+    const floors = 2 + (i % 3 === 1 ? 1 : 0);
+    const H = floors * 2.7 + 0.3;
+    const cx = x + bw / 2;
+    const col = facades[i % facades.length];
+    const house = group(r, { p: [cx, 0, z] });
+    mesh(house, G.box(bw - 0.04, H, 2.2), col, { p: [0, H / 2, -0.8] });
+    if (col === 0xa8553f || col === 0x9a4a38 || col === 0xb86a4a) for (let k = 1; k < H / 0.3; k++) mesh(house, G.box(bw - 0.03, 0.015, 0.01), 0x7a3a2a, { p: [0, k * 0.3, 0.305], cast: false }); // mạch gạch
+    mesh(house, G.box(bw + 0.02, 0.18, 2.3), 0x6f6a64, { p: [0, H + 0.09, -0.8], cast: false }); // gờ mái bằng
+    // Tầng trệt: tiệm kính sáng hoặc cửa cuốn, biển chữ Hàn ngang trên cửa
+    const [name, bg, fg] = shops[i % shops.length];
+    if (i % 4 === 3) {
+      mesh(house, G.box(bw - 0.6, 2.1, 0.05), 0xb9bec4, { p: [0, 1.05, 0.33] });
+      for (let k = 0; k < 8; k++) mesh(house, G.box(bw - 0.6, 0.03, 0.07), 0x9aa1a8, { p: [0, 0.2 + k * 0.25, 0.35], cast: false });
+    } else {
+      mesh(house, G.box(bw - 0.6, 2.0, 0.05), lit, { p: [0, 1.0, 0.33], cast: false });
+      for (const k of [-1, 0, 1]) mesh(house, G.box(0.05, 2.0, 0.07), 0x5a5f66, { p: [k * (bw - 0.6) / 3, 1.0, 0.35], cast: false });
+      mesh(house, G.box(bw - 0.6, 0.05, 0.07), 0x5a5f66, { p: [0, 2.0, 0.35], cast: false });
+    }
+    hangulBoard(house, name, bg, fg, bw - 0.4, 0.55, [0, 2.45, 0.36]);
+    // Tầng trên: cửa sổ khung nhôm + cục nóng máy lạnh
+    for (let f = 1; f < floors; f++) {
+      const y = f * 2.7 + 1.2;
+      for (const wx of [-bw / 4, bw / 4]) {
+        mesh(house, G.box(1.0, 1.0, 0.04), (i + f) % 3 ? 0x9fc3d9 : lit, { p: [wx, y, 0.32], cast: false });
+        mesh(house, G.box(1.08, 0.06, 0.08), 0xd9dde0, { p: [wx, y - 0.53, 0.34], cast: false });
+        mesh(house, G.box(0.04, 1.0, 0.06), 0xd9dde0, { p: [wx, y, 0.34], cast: false });
+      }
+      mesh(house, G.box(0.6, 0.42, 0.3), 0xe8e8e4, { p: [bw / 4 + 0.1, y - 0.9, 0.5] }); // cục nóng
+      mesh(house, G.cyl(0.15, 0.15, 0.02, 12), 0x6a6e72, { p: [bw / 4 + 0.1, y - 0.9, 0.66], r: [Math.PI / 2, 0, 0], cast: false });
+    }
+    // Biển LED dọc chìa ra ở góc nhà (cách nhà một)
+    if (i % 2 === 0) {
+      const [t, b, f] = vert[(i / 2) % vert.length];
+      const sg = group(house, { p: [bw / 2 - 0.15, Math.min(H - 1.0, 4.2), 0.7] });
+      mesh(sg, G.box(0.54, 1.74, 0.1), 0x1c1d21);
+      mesh(sg, new THREE.PlaneGeometry(0.48, 1.64), ledPanel(t, b, f), { p: [0, 0, 0.055], cast: false, receive: false });
+      for (const y of [-0.6, 0.6]) mesh(sg, G.box(0.05, 0.05, 0.4), 0x5a5f66, { p: [0, y, -0.25], cast: false });
+    }
+    x += bw;
+    i++;
+  }
+  // Dây điện võng ngang trước dãy nhà
+  for (const y of [5.4, 5.6, 5.75]) for (let k = 0; k < 14; k++) {
+    const x0 = -W / 2 + (k + 0.5) * (W / 14);
+    mesh(r, G.cyl(0.01, 0.01, W / 14 + 0.05, 4), 0x2a2a2a, { p: [x0, y - Math.sin(((k % 2) + 0.5) * 1.5) * 0.12, z + 0.9], r: [0, 0, Math.PI / 2], cast: false });
+  }
+}
+
+/** Góc chất đồ sau xe tokbokki: két soju xanh lá chồng có chai, chồng ghế nhựa đỏ, thùng xốp trắng, thau nhựa xanh, bình gas. */
+export function koreaClutter(r: THREE.Object3D, x: number, z: number): void {
+  const g = group(r, { p: [x, 0, z], r: [0, 0.1, 0] });
+  const crate = (cx: number, cy: number, cz: number, ry = 0) => {
+    const c = group(g, { p: [cx, cy, cz], r: [0, ry, 0] });
+    mesh(c, G.box(0.5, 0.26, 0.36), 0x2f8f5a, { p: [0, 0.13, 0] });
+    mesh(c, G.box(0.46, 0.2, 0.32), 0x1f6f44, { p: [0, 0.15, 0], cast: false });
+    for (let k = 0; k < 6; k++) mesh(c, G.cyl(0.035, 0.04, 0.22, 8), 0x5fd08a, { p: [-0.16 + (k % 3) * 0.16, 0.3, k < 3 ? -0.08 : 0.08], cast: false });
+  };
+  crate(-0.55, 0, 0);
+  crate(-0.55, 0.27, 0.02, 0.08);
+  crate(-0.05, 0, -0.05, -0.1);
+  // Chồng ghế nhựa đỏ không tựa
+  for (let k = 0; k < 7; k++) mesh(g, G.cyl(0.17, 0.2, 0.1, 4), 0xd9342b, { p: [0.65, 0.05 + k * 0.08, 0.1], r: [0, Math.PI / 4 + (k % 2) * 0.05, 0] });
+  // Thùng xốp trắng + thau xanh + bình gas
+  mesh(g, G.box(0.55, 0.32, 0.38), 0xf3f1ea, { p: [0.15, 0.16, 0.6] });
+  mesh(g, G.box(0.57, 0.04, 0.4), 0xe6e3da, { p: [0.15, 0.34, 0.6], cast: false });
+  mesh(g, G.cyl(0.3, 0.24, 0.2, 16), 0x3f8fd9, { p: [-0.5, 0.1, 0.6] });
+  mesh(g, G.torus(0.3, 0.02, 4, 16), 0x2f6fb9, { p: [-0.5, 0.2, 0.6], r: [Math.PI / 2, 0, 0], cast: false });
+  mesh(g, G.cyl(0.12, 0.12, 0.42, 12), 0xd9d9d4, { p: [0.95, 0.21, 0.55] });
+  mesh(g, G.cyl(0.05, 0.05, 0.08, 8), 0x3a3a3a, { p: [0.95, 0.46, 0.55], cast: false });
+}
+
+/** Bàn pocha: mặt inox tròn có vành, chân trụ giữa + chân chữ thập. Gốc ở tâm đất, mặt cao top. */
+export function buildPochaTable(g: THREE.Object3D, w: number, d: number, top: number, seed = 1): void {
+  const r = Math.min(w, d) / 2 - 0.04;
+  const t = group(g, { r: [0, seed * 0.7, 0] });
+  mesh(t, G.cyl(r, r, 0.03, 22), 0xc9d3dc, { p: [0, top - 0.015, 0] });
+  mesh(t, G.torus(r, 0.018, 5, 24), 0xaab6c2, { p: [0, top - 0.02, 0], r: [Math.PI / 2, 0, 0], cast: false });
+  mesh(t, G.cyl(0.05, 0.05, top - 0.03, 10), 0x8a949e, { p: [0, (top - 0.03) / 2, 0] });
+  for (const a of [0, Math.PI / 2]) mesh(t, G.box(r * 1.5, 0.04, 0.06), 0x6f7a84, { p: [0, 0.02, 0], r: [0, a + 0.4, 0] });
+  // Đồ trên bàn: chai soju xanh + 2 ly nhỏ
+  mesh(t, G.cyl(0.035, 0.04, 0.22, 8), 0x5fd08a, { p: [r * 0.45, top + 0.11, -r * 0.3], cast: false });
+  for (const s of [-1, 1]) mesh(t, G.cyl(0.025, 0.02, 0.05, 8), toon(0xeef4f6, { transparent: true, opacity: 0.6 }), { p: [s * r * 0.3, top + 0.025, r * 0.35], cast: false });
+}
+
+/** Ghế đẩu nhựa đỏ không tựa (quán pocha). */
+export function buildPochaStool(chair: THREE.Object3D, seed = 1): void {
+  const c = group(chair, { r: [0, Math.PI / 4 + (seed % 3) * 0.1, 0] });
+  const H = 0.42;
+  mesh(c, G.cyl(0.15, 0.21, H - 0.04, 4), seed % 5 === 0 ? 0x3f7fd9 : 0xd9342b, { p: [0, (H - 0.04) / 2, 0] });
+  mesh(c, G.cyl(0.18, 0.17, 0.04, 4), seed % 5 === 0 ? 0x2f6fb9 : 0xb52a22, { p: [0, H - 0.02, 0] });
 }
 
 /**
@@ -523,7 +668,7 @@ function buildStreetCart(r: THREE.Object3D, d: StreetDims, chefs: number, shelte
     streetLamp = streetLampPost(r, s.cart.x + P.dx - 0.7, s.cart.z + P.dz + 0.1);
   }
   // Xe bánh mì: cột đèn đường ngay sau bảng tên, cần vươn sang phải soi xuống xe
-  if (kind === 'banhmi' || kind === 'ramen' || kind === 'yakitori' || kind === 'takoyaki') {
+  if (kind === 'banhmi' || kind === 'ramen' || kind === 'yakitori' || kind === 'takoyaki' || kind === 'tteokbokki') {
     const sg = s.sign(1);
     streetLamp = streetLampPost(r, sg.x - 0.05, sg.z - 0.6);
   }
@@ -587,7 +732,7 @@ function buildStreetCart(r: THREE.Object3D, d: StreetDims, chefs: number, shelte
 }
 
 /** Màu dù che xe theo kiểu xe. */
-const UMBRELLA: Record<StreetCartKind, number> = { hutieu: 0xe2453a, banhmi: 0xf2b632, oc: 0x3f8fd9, ramen: 0xd9534a, yakitori: 0x2a2420, takoyaki: 0x3f7f9a };
+const UMBRELLA: Record<StreetCartKind, number> = { hutieu: 0xe2453a, banhmi: 0xf2b632, oc: 0x3f8fd9, ramen: 0xd9534a, yakitori: 0x2a2420, takoyaki: 0x3f7f9a, tteokbokki: 0xe2703a };
 
 interface CartTop {
   /** Than hồng (lập loè theo đêm). */
@@ -670,6 +815,7 @@ export function makeStreetCart(kind: StreetCartKind): StreetCartModel {
   if (kind === 'ramen') return makeRamenCart();
   if (kind === 'yakitori') return makeYakitoriCart();
   if (kind === 'takoyaki') return makeTakoyakiCart();
+  if (kind === 'tteokbokki') return makeTteokbokkiCart();
   const cart = group(null);
   const wood = 0x9a6a3e;
   const dark = 0x6b4628;
@@ -1467,6 +1613,218 @@ function makeTakoyakiCart(): StreetCartModel {
   }
   mesh(g, G.box(0.08, 0.04, 1.1), POST, { p: [L / 2 + 0.06, RH + 0.02, -0.08], cast: false }); // xà treo đèn
   return { g, glow, hot: [gx, 1.3], roof: { w: RW, d: 1.9, h: RH - 0.1 }, lamps: [lantern, redPaper, spot] };
+}
+
+/** Băng rôn đỏ trước thân xe tokbokki: chữ vàng "떡볶이 · 김밥 · 튀김", dòng phụ trắng, hai quả ớt hai bên. */
+let tteokTex: THREE.Texture | null = null;
+function tteokBannerTexture(): THREE.Texture {
+  if (tteokTex) return tteokTex;
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#c8302a';
+  g.fillRect(0, 0, 512, 128);
+  g.fillStyle = '#f2c230';
+  g.fillRect(0, 0, 512, 8);
+  g.fillRect(0, 120, 512, 8);
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#ffd84a';
+  g.font = 'bold 50px "Malgun Gothic", "Noto Sans KR", sans-serif';
+  g.fillText('떡볶이 · 김밥 · 튀김', 256, 80);
+  g.fillStyle = '#ffffff';
+  g.font = 'bold 20px "Malgun Gothic", "Noto Sans KR", sans-serif';
+  g.fillText('TTEOKBOKKI · KIMBAP · TWIGIM', 256, 30);
+  for (const x of [26, 486]) {
+    g.fillStyle = '#e83a1e';
+    g.beginPath();
+    g.ellipse(x, 64, 11, 30, x < 256 ? 0.3 : -0.3, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#3f8a3a';
+    g.fillRect(x - 5, 28, 10, 10);
+  }
+  tteokTex = new THREE.CanvasTexture(c);
+  tteokTex.colorSpace = THREE.SRGBColorSpace;
+  return tteokTex;
+}
+
+/** Cục đồ chiên twigim: khối gồ ghề vàng ruộm (lớp bột chiên), dài dọc x. */
+function twigimLump(parent: THREE.Object3D, x: number, y: number, z: number, s: number, color = 0xe8c86a, ry = 0): void {
+  mesh(parent, G.ico(0.06, 0), color, { p: [x, y, z], s: [s * 1.6, s * 0.7, s], r: [0.2, ry, 0.1], cast: false });
+}
+
+/**
+ * Xe tokbokki Hàn Quốc (kết hợp 2 ảnh mẫu: quầy tokbokki - kimbap chợ đêm + quầy đồ chiên Myeongdong): thân xe inox trên bánh
+ * xe nhỏ, băng rôn đỏ chữ vàng "떡볶이 · 김밥 · 튀김"; mặt quầy có chảo vuông inox tokbokki đỏ au (bánh gạo, chả cá, trứng luộc,
+ * vá nhựa đỏ) trên bếp ga, khay nước dùng cắm xiên chả cá gấp sóng, khay nghiêng phía trước bày kimbap cuộn + khoanh, xiên
+ * xúc xích - bánh gạo xếp chồng, đống đồ chiên (mực, ớt, tôm, há cảo) có thẻ tên. Trên cao: bảng gỗ lớn chữ "떡볶이 김밥"
+ * có hình tô, hai đèn rọi, dãy cờ menu có ảnh món; mái bạt cam pojangmacha; kệ inox treo bịch snack bên phải; hai đèn lồng
+ * giấy vàng bên trái.
+ */
+function makeTteokbokkiCart(): StreetCartModel {
+  const g = group(null);
+  const L = 2.9;
+  const D = 0.85;
+  const RH = 2.7;
+  const STEEL = 0xc9d3dc;
+  const STEEL_DK = 0x9aa6b2;
+  const POST = 0x8a949e;
+  const spot = toon(0xfff3c4, { emissive: 0xffd98a, emissiveIntensity: 0.35 });
+  const lantern = toon(0xfff0b8, { emissive: 0xffd070, emissiveIntensity: 0.35 });
+  // Thân xe inox + băng rôn đỏ + bánh xe đẩy
+  mesh(g, G.box(L, 0.78, D), STEEL, { p: [0, 0.55, 0] });
+  mesh(g, G.box(L + 0.04, 0.06, D + 0.04), STEEL_DK, { p: [0, 0.18, 0] });
+  const banner = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.2, 0.5), toon(0xffffff, { map: tteokBannerTexture() }));
+  banner.position.set(0, 0.5, D / 2 + 0.012);
+  g.add(banner);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const w = group(g, { p: [sx * (L / 2 - 0.22), 0.08, sz * (D / 2 - 0.14)] });
+    mesh(w, G.cyl(0.08, 0.08, 0.05, 12), 0x2a2a2a, { r: [Math.PI / 2, 0, 0] });
+    mesh(w, G.box(0.05, 0.09, 0.08), 0x8a8f99, { p: [0, 0.08, 0], cast: false });
+  }
+  mesh(g, G.box(L + 0.1, 0.05, D + 0.1), STEEL_DK, { p: [0, 0.965, 0] }); // mặt quầy inox
+  // Chảo vuông tokbokki trên bếp ga (giữa - phải)
+  const px = 0.25;
+  const pz = -0.12;
+  mesh(g, G.box(1.08, 0.1, 0.6), 0x3a3a3a, { p: [px, 1.04, pz] }); // bếp ga
+  const glow = mesh(g, G.box(0.95, 0.02, 0.5), 0xff6a1e, { p: [px, 1.1, pz], cast: false });
+  const pan = group(g, { p: [px, 1.1, pz] });
+  mesh(pan, G.box(1.02, 0.03, 0.56), STEEL, { p: [0, 0.015, 0] });
+  for (const sx of [-1, 1]) mesh(pan, G.box(0.02, 0.15, 0.56), STEEL, { p: [sx * 0.5, 0.08, 0] });
+  for (const sz of [-1, 1]) mesh(pan, G.box(1.02, 0.15, 0.02), STEEL, { p: [0, 0.08, sz * 0.27] });
+  for (const sx of [-1, 1]) mesh(pan, G.torus(0.05, 0.012, 4, 10, Math.PI), 0x8a8f99, { p: [sx * 0.54, 0.14, 0], r: [0, Math.PI / 2, 0], cast: false }); // quai chảo
+  mesh(pan, G.box(0.98, 0.01, 0.52), 0xd9431e, { p: [0, 0.12, 0], cast: false }); // nước sốt đỏ
+  for (let k = 0; k < 34; k++) {
+    const x = -0.44 + ((k * 37) % 89) / 89 * 0.88;
+    const z = -0.22 + ((k * 53) % 61) / 61 * 0.44;
+    mesh(pan, G.cyl(0.018, 0.018, 0.1, 6), 0xf0905a, { p: [x, 0.13, z], r: [Math.PI / 2, (k * 1.3) % 3, 0], cast: false }); // bánh gạo
+  }
+  for (let k = 0; k < 6; k++) mesh(pan, G.box(0.1, 0.012, 0.06), 0xe0a060, { p: [-0.35 + k * 0.14, 0.13, (k % 2 ? 0.12 : -0.14)], r: [0, k * 0.7, 0], cast: false }); // chả cá miếng
+  for (const [x, z] of [[-0.25, 0.05], [0.3, -0.08]] as const) mesh(pan, G.sphere(0.045, 10, 8), 0xf6efe4, { p: [x, 0.135, z], s: [1, 0.8, 1.2], cast: false }); // trứng luộc
+  for (let k = 0; k < 10; k++) mesh(pan, G.box(0.03, 0.006, 0.01), 0x5fa040, { p: [-0.4 + k * 0.09, 0.132, Math.sin(k * 2.3) * 0.18], r: [0, k, 0], cast: false }); // hành lá
+  const ladle = group(pan, { p: [-0.1, 0.16, 0.05], r: [0.15, 0.5, -0.5] });
+  mesh(ladle, G.sphere(0.06, 8, 6), 0xd9342b, { s: [1, 0.4, 1], cast: false });
+  mesh(ladle, G.cyl(0.012, 0.012, 0.5, 6), 0xd9342b, { p: [0.25, 0.04, 0], r: [0, 0, Math.PI / 2 - 0.2], cast: false });
+  // Khay nước dùng cắm xiên chả cá gấp sóng (phải, sau)
+  const ex = 1.08;
+  const eb = group(g, { p: [ex, 0.99, -0.12] });
+  mesh(eb, G.box(0.58, 0.14, 0.5), STEEL, { p: [0, 0.07, 0] });
+  mesh(eb, G.box(0.54, 0.01, 0.46), 0xc9a060, { p: [0, 0.13, 0], cast: false });
+  for (let k = 0; k < 9; k++) {
+    const sk = group(eb, { p: [-0.2 + (k % 3) * 0.2, 0.13, -0.15 + Math.floor(k / 3) * 0.15], r: [-0.25 + (k % 2) * 0.12, 0, (k % 3 - 1) * 0.12] });
+    mesh(sk, G.cyl(0.005, 0.005, 0.5, 4), 0xd9c08a, { p: [0, 0.2, 0], cast: false });
+    for (let i = 0; i < 4; i++) mesh(sk, G.box(0.1, 0.035, 0.03), i % 2 ? 0xd9b77a : 0xc9a060, { p: [(i % 2 ? 0.015 : -0.015), 0.04 + i * 0.035, 0], cast: false });
+  }
+  mesh(eb, G.cyl(0.05, 0.05, 0.03, 8), 0xb9bfc4, { p: [0.18, 0.2, 0.17], cast: false }); // vá múc nước dùng
+  // Ống inox cắm kẹp gắp + chén nước chấm
+  mesh(g, G.cyl(0.05, 0.05, 0.14, 10), STEEL, { p: [0.95, 1.06, 0.25] });
+  for (const [dx, col] of [[-0.015, 0x1e1e1e], [0.015, 0x8a2020]] as const) mesh(g, G.box(0.02, 0.28, 0.015), col, { p: [0.95 + dx, 1.2, 0.25], r: [0, 0, dx * 6], cast: false });
+  for (let k = 0; k < 3; k++) mesh(g, G.cyl(0.04, 0.03, 0.035, 10), 0xf3efe6, { p: [1.15 + k * 0.1, 1.01, 0.3] });
+  for (let k = 0; k < 3; k++) mesh(g, G.cyl(0.032, 0.032, 0.005, 10), 0x8a2a1a, { p: [1.15 + k * 0.1, 1.03, 0.3], cast: false });
+  // Bên trái mặt quầy: cuộn kimbap chờ cắt + thớt
+  mesh(g, G.box(0.5, 0.03, 0.3), 0xd9b88a, { p: [-1.0, 1.005, -0.15] });
+  for (let k = 0; k < 3; k++) mesh(g, G.cyl(0.04, 0.04, 0.4, 12), 0x1e2a1e, { p: [-1.0, 1.06, -0.25 + k * 0.1], r: [0, 0, Math.PI / 2] });
+  // Khay nghiêng phía trước: kimbap, xiên xúc xích - bánh gạo, đồ chiên có thẻ tên
+  const tz = D / 2 + 0.22;
+  const tray = group(g, { p: [0, 0.98, tz], r: [0.18, 0, 0] });
+  mesh(tray, G.box(L - 0.1, 0.03, 0.5), STEEL);
+  mesh(tray, G.box(L - 0.06, 0.06, 0.02), STEEL_DK, { p: [0, 0.02, 0.25] });
+  // Kimbap: hai cuộn + hàng khoanh cắt
+  for (const z of [-0.14, -0.05]) mesh(tray, G.cyl(0.04, 0.04, 0.5, 12), 0x1e2a1e, { p: [-1.05, 0.05, z], r: [0, 0, Math.PI / 2], cast: false });
+  for (let i = 0; i < 7; i++) {
+    const kx = -1.3 + i * 0.075;
+    const slice = group(tray, { p: [kx, 0.05, 0.1], r: [Math.PI / 2 - 0.4, 0, 0] });
+    mesh(slice, G.cyl(0.035, 0.035, 0.025, 12), 0x1e2a1e, { cast: false });
+    mesh(slice, G.cyl(0.03, 0.03, 0.027, 12), 0xf6f1e4, { cast: false });
+    for (const [dx, dz, col] of [[0, 0, 0xf2c230], [0.012, 0.01, 0xe2703a], [-0.012, 0.008, 0x5fa040], [0.004, -0.013, 0xe39a94]] as const) mesh(slice, G.box(0.01, 0.03, 0.01), col, { p: [dx, 0, dz], cast: false });
+  }
+  // Xiên xúc xích - bánh gạo (sotteok) xếp hai tầng
+  for (let layer = 0; layer < 2; layer++) for (let k = 0; k < (layer ? 3 : 4); k++) {
+    const sk = group(tray, { p: [-0.62 + k * 0.1 + layer * 0.05, 0.04 + layer * 0.05, 0], r: [0, 0, 0] });
+    mesh(sk, G.cyl(0.005, 0.005, 0.46, 4), 0xd9c08a, { r: [Math.PI / 2, 0, 0], cast: false });
+    for (let i = 0; i < 6; i++) {
+      if (i % 2) mesh(sk, G.box(0.06, 0.04, 0.05), 0xf6f1e4, { p: [0, 0.005, -0.16 + i * 0.06], cast: false });
+      else mesh(sk, G.cyl(0.025, 0.025, 0.055, 8), 0xa8582a, { p: [0, 0.005, -0.16 + i * 0.06], r: [Math.PI / 2, 0, 0], cast: false });
+    }
+  }
+  // Đồ chiên twigim: mực khoanh, ớt nhồi xanh, tôm cong đuôi đỏ, há cảo chiên
+  for (let k = 0; k < 10; k++) twigimLump(tray, -0.1 + (k % 5) * 0.1, 0.05 + Math.floor(k / 5) * 0.04, -0.1 + Math.floor(k / 5) * 0.08, 1, k % 3 ? 0xe8c86a : 0xd9b050, k);
+  for (let k = 0; k < 6; k++) {
+    mesh(tray, G.cyl(0.025, 0.018, 0.18, 8), 0x6a9a3a, { p: [0.42 + (k % 3) * 0.08, 0.05 + Math.floor(k / 3) * 0.035, -0.05 + Math.floor(k / 3) * 0.08], r: [Math.PI / 2, 0, 0.2], cast: false });
+    mesh(tray, G.cyl(0.029, 0.022, 0.13, 8), toon(0xe8d08a, { transparent: true, opacity: 0.7 }), { p: [0.42 + (k % 3) * 0.08, 0.05 + Math.floor(k / 3) * 0.035, -0.05 + Math.floor(k / 3) * 0.08], r: [Math.PI / 2, 0, 0.2], cast: false });
+  }
+  for (let k = 0; k < 5; k++) {
+    const sh = group(tray, { p: [0.75 + k * 0.08, 0.06, (k % 2 ? 0.03 : -0.08)], r: [0, k * 0.3, 0] });
+    mesh(sh, G.torus(0.05, 0.022, 6, 10, Math.PI * 1.2), 0xe8c86a, { r: [Math.PI / 2, 0, 0], cast: false });
+    mesh(sh, G.cone(0.02, 0.05, 6), 0xd9442a, { p: [0.05, 0, 0.01], r: [0, 0, -Math.PI / 2], cast: false });
+  }
+  for (let k = 0; k < 6; k++) mesh(tray, G.sphere(0.05, 8, 6), 0xd9a050, { p: [1.15 + (k % 3) * 0.08, 0.05, -0.08 + Math.floor(k / 3) * 0.09], s: [1.3, 0.5, 0.8], r: [0, k, 0], cast: false });
+  // Thẻ tên món trên khay
+  for (const [x, w] of [[0.0, '오징어'], [0.5, '고추'], [1.2, '군만두']] as const) {
+    mesh(tray, G.box(0.006, 0.12, 0.006), 0x8a8f99, { p: [x, 0.08, 0.18], cast: false });
+    const card = group(tray, { p: [x, 0.17, 0.18], r: [-0.2, 0, 0] });
+    mesh(card, G.box(0.17, 0.11, 0.008), 0xffffff, { cast: false });
+    const t = signText(w, '#1e1a18', 0.15, 0.06);
+    t.position.z = 0.006;
+    card.add(t);
+  }
+  // Bốn cột inox + mái bạt cam pojangmacha
+  for (const sx of [-1, 1]) for (const z of [0.42, -0.6]) mesh(g, G.cyl(0.03, 0.03, RH, 8), POST, { p: [sx * (L / 2 - 0.03), RH / 2, z] });
+  const roof = group(g, { p: [0, RH + 0.1, -0.08], r: [0.08, 0, 0] });
+  mesh(roof, G.box(L + 0.5, 0.04, 1.4), 0xe2703a);
+  for (let k = 0; k < 6; k++) mesh(roof, G.box(L + 0.52, 0.045, 0.03), 0xc95a2a, { p: [0, 0.002, -0.6 + k * 0.24], cast: false });
+  mesh(roof, G.box(L + 0.52, 0.18, 0.02), 0xe2703a, { p: [0, -0.1, 0.7] }); // diềm trước
+  mesh(roof, G.box(L + 0.54, 0.03, 0.025), 0xf3efe6, { p: [0, -0.17, 0.71], cast: false });
+  // Bảng gỗ lớn "떡볶이 김밥" + hình tô, hai đèn rọi trên cần
+  const sy = RH - 0.3;
+  const sz = 0.5;
+  const sign = group(g, { p: [0, sy, sz] });
+  mesh(sign, G.box(2.3, 0.56, 0.08), 0xd9a86a);
+  mesh(sign, G.box(2.36, 0.62, 0.05), 0x8a5a35, { p: [0, 0, -0.03], cast: false });
+  const st = signText('떡볶이 김밥', '#6b3418', 1.5, 0.4);
+  st.position.set(-0.25, 0, 0.045);
+  sign.add(st);
+  const bowl = group(sign, { p: [0.85, -0.02, 0.06] });
+  mesh(bowl, new THREE.SphereGeometry(0.14, 12, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 0x6b3418, { s: [1, 0.8, 0.3], cast: false });
+  mesh(bowl, G.box(0.3, 0.02, 0.02), 0x6b3418, { p: [0, 0.0, 0.03], cast: false });
+  for (let k = 0; k < 3; k++) mesh(bowl, G.box(0.015, 0.1, 0.01), 0x6b3418, { p: [-0.06 + k * 0.06, 0.12, 0.02], r: [0, 0, 0.2 - k * 0.2], cast: false }); // hơi bốc
+  for (const x of [-0.7, 0.7]) {
+    mesh(g, G.cyl(0.012, 0.012, 0.35, 6), 0x2a2a2a, { p: [x, sy + 0.42, sz + 0.12], r: [0.9, 0, 0], cast: false });
+    const lamp = group(g, { p: [x, sy + 0.5, sz + 0.3], r: [-0.9, 0, 0] });
+    mesh(lamp, G.cyl(0.05, 0.08, 0.12, 10), 0x2a2a2a, { cast: false });
+    mesh(lamp, G.cyl(0.07, 0.07, 0.01, 10), spot, { p: [0, -0.065, 0], cast: false });
+  }
+  // Dãy cờ menu có ảnh món dưới bảng gỗ
+  const foods = [0xd9431e, 0x1e2a1e, 0xe8c86a, 0xa8582a, 0xd9a050, 0xe2703a, 0x5fa040, 0xd9431e, 0xe8c86a];
+  mesh(g, G.cyl(0.006, 0.006, L - 0.2, 4), 0x3a3a3a, { p: [0, sy - 0.33, sz + 0.02], r: [0, 0, Math.PI / 2], cast: false });
+  foods.forEach((col, i) => {
+    const x = -L / 2 + 0.25 + i * ((L - 0.5) / (foods.length - 1));
+    const fl = group(g, { p: [x, sy - 0.5, sz + 0.03], r: [0, 0, (i % 3 - 1) * 0.04] });
+    mesh(fl, G.box(0.2, 0.32, 0.008), 0xfdf8ea, { cast: false });
+    mesh(fl, G.cyl(0.07, 0.07, 0.01, 12), col, { p: [0, 0.02, 0.005], r: [Math.PI / 2, 0, 0], cast: false });
+    mesh(fl, G.box(0.2, 0.05, 0.01), [0xc8302a, 0xf2c230, 0x3f7fd9][i % 3], { p: [0, -0.13, 0.002], cast: false });
+    mesh(fl, G.box(0.16, 0.025, 0.01), 0x1e1a18, { p: [0, 0.12, 0.004], cast: false });
+  });
+  // Kệ inox bên phải bày + treo bịch snack đủ màu
+  const rx = L / 2 + 0.28;
+  for (const z of [0.25, -0.35]) mesh(g, G.box(0.04, 2.1, 0.04), POST, { p: [rx + 0.12, 1.05, z] });
+  const bags = [0xf2c230, 0xe2453a, 0x3f8fd9, 0x5fa040, 0xf08a2e, 0xd96aa0];
+  for (let s = 0; s < 3; s++) {
+    const y = 0.5 + s * 0.55;
+    mesh(g, G.box(0.36, 0.03, 0.66), STEEL, { p: [rx, y, -0.05] });
+    for (let k = 0; k < 4; k++) mesh(g, G.box(0.08, 0.32, 0.14), bags[(s * 4 + k) % bags.length], { p: [rx + (k % 2 ? 0.05 : -0.05), y + 0.17, -0.3 + k * 0.16], r: [0, Math.PI / 2, (k % 2 ? 0.08 : -0.06)] });
+  }
+  for (let k = 0; k < 3; k++) mesh(g, G.box(0.22, 0.34, 0.04), bags[(k + 2) % bags.length], { p: [rx + 0.15, 2.25, 0.2 - k * 0.25], r: [0, Math.PI / 2, 0.05 * (k - 1)], cast: false }); // bịch treo trên cao
+  // Hai đèn lồng giấy vàng treo bên trái
+  for (const [z, y] of [[0.35, 2.0], [-0.2, 2.12]] as const) {
+    const lamp = group(g, { p: [-L / 2 - 0.25, y, z] });
+    mesh(lamp, G.cyl(0.006, 0.006, RH - y + 0.05, 4), 0x3a2e24, { p: [0, (RH - y) / 2, 0], cast: false });
+    mesh(lamp, G.sphere(0.19, 12, 10), lantern, { s: [1, 1.25, 1], cast: false });
+    for (const dy of [-0.24, 0.24]) mesh(lamp, G.cyl(0.08, 0.08, 0.04, 10), 0x2a2420, { p: [0, dy, 0], cast: false });
+  }
+  mesh(g, G.box(0.5, 0.04, 0.04), POST, { p: [-L / 2 - 0.2, RH + 0.02, 0.07], r: [0, Math.PI / 2, 0], cast: false }); // xà treo đèn lồng
+  return { g, glow, hot: [px, 1.35], roof: { w: L + 0.5, d: 1.9, h: RH - 0.1 }, lamps: [spot, lantern] };
 }
 
 /**

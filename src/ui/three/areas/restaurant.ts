@@ -16,7 +16,7 @@ import { hasShipper } from '../../../sim/systems/market';
 import { greetSpot, isReserved, menuStandSpot, needOf } from '../../../sim/systems/service';
 import { adultShape, animateCreature, animatePerson, LOOKS, makeBush, makeDish, makePerson, makeTakeawayBag, randomShape, TAKEAWAY_BAG } from '../models';
 import { buildSeat, counterExtras, decorateInterior, seatStyle, signText, tableExtras, type InteriorAnimator } from '../cuisine';
-import { japanClutter, buildStreetGround, buildStreetKitchen, HUTIEU_NAME, HUTIEU_POLE, makeStoneBench, oldWallLamps, STONE_BENCH, streetClutter, standingSign, streetSpots } from '../street';
+import { buildPochaStool, buildPochaTable, koreaClutter, japanClutter, buildStreetGround, buildStreetKitchen, HUTIEU_NAME, HUTIEU_POLE, makeStoneBench, oldWallLamps, STONE_BENCH, streetClutter, standingSign, streetSpots } from '../street';
 import { buildNeighborhood } from '../neighborhood';
 import { buildRattanArmchair, buildSpindleChair, buildTurnedTable } from '../furniturevn';
 import { FLOOR_TILE, floorTexture, MURAL_H, MURAL_W, muralTexture, WALL_TILE, wallTileTexture } from '../floortex';
@@ -333,12 +333,12 @@ export class RestaurantArea implements Area {
       // Nền vỉa hè + dãy nhà phố: cảnh tĩnh, gộp mesh (merge.ts)
       const ground = group(this.root);
       const oldWall = this.cart && countryOf(game.ctx) === 'vn';
-      buildStreetGround(ground, this.dims(), this.mats, oldWall, this.jpCart); // xe đẩy Việt: bức tường cũ thay dãy nhà phố
+      buildStreetGround(ground, this.dims(), this.mats, oldWall, this.jpCart, this.krCart); // xe đẩy Việt: bức tường cũ thay dãy nhà phố
       mergeStatic(ground, false);
       if (oldWall) this.wallLamps = oldWallLamps(this.root, this.dims());
     const kind = curbCart(game.content, game.state);
     const clutter = kind && CURB_CART.clutter[kind];
-    if (clutter) (this.jpCart ? japanClutter : streetClutter)(this.root, this.wx((clutter.x1 + clutter.x2) / 2), this.wz((clutter.y1 + clutter.y2) / 2));
+    if (clutter) (this.jpCart ? japanClutter : this.krCart ? koreaClutter : streetClutter)(this.root, this.wx((clutter.x1 + clutter.x2) / 2), this.wz((clutter.y1 + clutter.y2) / 2));
       for (const x of [-this.halfW * 0.5, this.halfW * 0.5]) {
         const lamp = new THREE.PointLight(0xffc27a, 0, 0, 0);
         lamp.position.set(x, 3.2, 0.5);
@@ -392,7 +392,7 @@ export class RestaurantArea implements Area {
         westX: -this.halfW,
         frontZ: this.frontZ,
         tier: game.state.restaurant.tier,
-        cuisine: this.jpCart ? 'jp' : this.site,
+        cuisine: this.jpCart ? 'jp' : this.krCart ? 'kr' : this.site,
         street: this.street,
         // Mép Đông / mép sau của quán ở từng hạng (toạ độ khu quán hiện tại)
         tiers: game.content.room.tiers.map((_, i) => {
@@ -423,6 +423,7 @@ export class RestaurantArea implements Area {
       wallH: WALL_H,
       curb: !!curbCart(game.content, game.state),
       japan: this.jpCart,
+      korea: this.krCart,
       kitchenCenter: this.plan === 'L' ? this.wx(76) : undefined,
       corridorX: this.corridorX,
       lcounter: this.plan === 'L' ? { x: this.wx(170), zBack: this.backZ + 0.1, zCorner: this.wz(340), xStart: -this.halfW } : undefined,
@@ -532,6 +533,11 @@ export class RestaurantArea implements Area {
     return this.cart && countryOf(this.game.ctx) === 'jp';
   }
 
+  /** Xe đẩy của dòng Hàn: cảnh phố Hàn (dãy nhà biển chữ Hàn, bàn inox tròn + ghế đẩu nhựa đỏ kiểu pocha, dây bóng đèn). */
+  private get krCart(): boolean {
+    return this.cart && countryOf(this.game.ctx) === 'kr';
+  }
+
   private cashierStaff: THREE.Group | null = null;
   /** Ghế chờ (toạ độ cảnh): khách xếp hàng ngồi đây đợi bàn. */
   private waitSeats: { x: number; z: number; face?: number }[] = [];
@@ -542,6 +548,7 @@ export class RestaurantArea implements Area {
   private diningChair(chair: THREE.Object3D, seed: number): void {
     const { mats } = this;
     if (this.jpCart) buildBoxStool(chair, this.wood, seed);
+    else if (this.krCart) buildPochaStool(chair, seed);
     else if (this.woodTables && this.furnStyle === 'oak_vn') buildSpindleChair(chair, this.wood, seed);
     else if (this.woodTables && this.furnStyle === 'luxury_vn') buildRattanArmchair(chair, this.wood, seed);
     else if (this.woodTables) buildWoodStool(chair, this.wood, seed);
@@ -1117,6 +1124,7 @@ export class RestaurantArea implements Area {
       if (kind && CURB_CART.side[kind]) g.rotation.y = Math.PI / 2;
       else g.position.x = this.wx(pass.x) - 0.85 + Math.max(1.1, w) / 2;
       if (this.jpCart) buildWoodTable(g, Math.max(1.1, w), 0.8, top, this.wood, 7);
+      else if (this.krCart) buildInoxTable(g, Math.max(1.1, w), 0.8, top, 7);
       else buildPlasticTable(g, Math.max(1.1, w), 0.8, top, { top: toon(0xd9342b), base: toon(0xa8261f) }, 7);
       this.passBell = emojiSprite('🔔', 0.5);
       this.passBell.position.set(0, PASS_TOP + 1.35, 0);
@@ -1263,6 +1271,7 @@ export class RestaurantArea implements Area {
       // Quán Ốc: bàn 4 / bàn 6 là 2 / 3 bàn đôi kéo sát nhau (joinedTables)
       if (this.street) joinedTables(g, w, d, t.seats, seedOf(t.id), (sub, sw, sd, sd2) => {
         if (this.jpCart) buildWoodTable(sub, sw, sd, TABLE_TOP, this.wood, sd2);
+        else if (this.krCart) buildPochaTable(sub, sw, sd, TABLE_TOP, sd2);
         else if (this.furnStyle === 'inox_oc') buildInoxTable(sub, sw, sd, TABLE_TOP, sd2);
         else if (this.furnStyle === 'bamboo_oc') buildBambooTable(sub, sw, sd, TABLE_TOP, sd2);
         else if (this.furnStyle === 'wood_oc') buildWoodTable(sub, sw, sd, TABLE_TOP, this.wood, sd2);
@@ -2321,7 +2330,7 @@ export class RestaurantArea implements Area {
       this.nameSign = { text: key, g };
       return;
     }
-    if (this.cartKind() === 'banhmi' || this.cartKind() === 'ramen' || this.cartKind() === 'yakitori' || this.cartKind() === 'takoyaki') {
+    if (this.cartKind() === 'banhmi' || this.cartKind() === 'ramen' || this.cartKind() === 'yakitori' || this.cartKind() === 'takoyaki' || this.cartKind() === 'tteokbokki') {
       // Xe bánh mì: không có bảng tên chân đứng (nó che mất ghế đá), tên xe đã in trên thân xe
       this.nameSign = { text: key, g: group(this.root) };
       return;
