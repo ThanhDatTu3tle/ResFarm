@@ -258,7 +258,7 @@ export { DEFAULT_LINE } from './lines';
  */
 export const CURB_CART = {
   /** Tâm xe theo bề ngang (xe bánh mì có bếp nướng + rổ bánh hai bên nên lệch trái thêm, chừa lối vào ở giữa). */
-  x: { hutieu: -2.2, banhmi: -2.6 } as Partial<Record<StreetCartKind, number>>,
+  x: { hutieu: -2.2, banhmi: -2.6, ramen: -2.4, yakitori: -2.4, takoyaki: -2.4 } as Partial<Record<StreetCartKind, number>>,
   /** Tâm xe cách mép trước khu quán. */
   back: 0.65,
   /** Đầu bếp đứng sau tâm xe. */
@@ -266,19 +266,19 @@ export const CURB_CART = {
   /** Quầy line sau chỗ đầu bếp đứng. */
   pass: 0.95,
   /** Khối xe + đồ hai bên (mét, tính từ tâm xe): trái, phải - khách / bồi bàn đi vòng. */
-  span: { hutieu: [2.1, 1.9], banhmi: [2.2, 2.3] } as Partial<Record<StreetCartKind, [number, number]>>,
+  span: { hutieu: [2.1, 1.9], banhmi: [2.2, 2.3], ramen: [2.3, 1.9], yakitori: [2.3, 1.9], takoyaki: [2.3, 1.9] } as Partial<Record<StreetCartKind, [number, number]>>,
   /** Hàng bàn (toạ độ y 2D) - lùi vào sát tường sau. */
   tableY: 88,
   /**
    * Quầy line đặt DỌC ngay bên phải xe (mét, tâm quầy so với tâm xe: sang phải, lùi vào; xe bánh mì chừa rổ bánh mì) thay vì sau lưng đầu bếp -
    * bếp phó quay sang đặt món, bồi bàn đứng bên phải quầy lấy món.
    */
-  side: { hutieu: [2.0, 0.35], banhmi: [3.4, 0.35] } as Partial<Record<StreetCartKind, [number, number]>>,
+  side: { hutieu: [2.0, 0.35], banhmi: [3.4, 0.35], ramen: [2.1, 0.35], yakitori: [2.1, 0.35], takoyaki: [2.1, 0.35] } as Partial<Record<StreetCartKind, [number, number]>>,
   /** Bàn ra hàng trước sát vỉa hè, sát tường tôn bên phải (id bàn) + toạ độ y 2D của bàn đó. */
-  front: { hutieu: 'medium', banhmi: 'medium' } as Partial<Record<StreetCartKind, string>>,
+  front: { hutieu: 'medium', banhmi: 'medium', ramen: 'medium', yakitori: 'medium', takoyaki: 'medium' } as Partial<Record<StreetCartKind, string>>,
   frontY: 282,
   /** Góc chất đồ (deco) sau xe, hàng sau bên trái: chồng bàn ghế nhựa + chậu tô chén chưa rửa (toạ độ 2D, khối chặn đường đi). */
-  clutter: { hutieu: { x1: 18, y1: 34, x2: 166, y2: 128 }, banhmi: { x1: 18, y1: 34, x2: 166, y2: 128 } } as Partial<Record<StreetCartKind, { x1: number; y1: number; x2: number; y2: number }>>,
+  clutter: { hutieu: { x1: 18, y1: 34, x2: 166, y2: 128 }, banhmi: { x1: 18, y1: 34, x2: 166, y2: 128 }, ramen: { x1: 18, y1: 34, x2: 166, y2: 128 }, yakitori: { x1: 18, y1: 34, x2: 166, y2: 128 }, takoyaki: { x1: 18, y1: 34, x2: 166, y2: 128 } } as Partial<Record<StreetCartKind, { x1: number; y1: number; x2: number; y2: number }>>,
   /** Số đơn vị toạ độ 2D trên 1 mét (khớp UNIT trong areas/restaurant.ts). */
   unit: 55,
 };

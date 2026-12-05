@@ -51,7 +51,7 @@ export type CountryId = 'vn' | 'jp' | 'kr';
 /** Giai đoạn của quán: khởi nghiệp bằng xe đẩy vỉa hè, đủ cấp thì lên quán có mặt bằng. */
 export type ShopStage = 'cart' | 'shop';
 /** Kiểu xe đẩy giai đoạn lề đường: hủ tiếu gõ, bánh mì + bánh bao, ốc dạo. */
-export type StreetCartKind = 'hutieu' | 'banhmi' | 'oc';
+export type StreetCartKind = 'hutieu' | 'banhmi' | 'oc' | 'ramen' | 'yakitori' | 'takoyaki';
 
 export interface CountryDef {
   id: CountryId;

@@ -191,6 +191,22 @@ const MAKERS: Record<string, (g: THREE.Group) => void> = {
   },
   hau: (g) => void halfShell(g, 'oyster', 1),
   oc_bu: (g) => void snailShell(g, 0x5a5a3a, 0x3b3a2a, 1.2, 0.8),
+  oc_len: (g) => void snailShell(g, 0xc9b58a, 0x7a5a30, 1, 1.4),
+  ca_loc: (g) => {
+    const f = group(g, { p: [0, 0.035, 0] });
+    mesh(f, G.sphere(0.045, 10, 8), 0x5a6a52, { s: [2.8, 0.75, 0.7] });
+    mesh(f, G.cone(0.035, 0.05, 4), 0x48584a, { p: [-0.14, 0, 0], r: [0, 0, Math.PI / 2], s: [1, 1, 0.3] });
+    mesh(f, G.sphere(0.008, 5, 4), 0x1a1410, { p: [0.1, 0.01, 0.026], cast: false });
+    mesh(f, G.box(0.1, 0.004, 0.002), 0xc7d0b8, { p: [0, -0.012, 0.03], cast: false });
+  },
+  coconut_milk: (g) => {
+    mesh(g, G.cyl(0.05, 0.05, 0.09, 14), 0xfaf6e8, { p: [0, 0.045, 0] }); // hộp nước cốt dừa
+    mesh(g, G.cyl(0.052, 0.052, 0.03, 14), 0x4f9e4a, { p: [0, 0.045, 0], cast: false }); // dải nhãn xanh
+    mesh(g, G.cyl(0.046, 0.046, 0.006, 14), 0xc7ccd1, { p: [0, 0.092, 0], cast: false });
+  },
+  wonton_wrapper: (g) => {
+    for (let i = 0; i < 6; i++) mesh(g, G.box(0.13, 0.008, 0.13), i % 2 ? 0xf1d99a : 0xf6e4b4, { p: [0, 0.006 + i * 0.009, 0], r: [0, i * 0.08, 0] }); // xấp vỏ vuông mỏng
+  },
   scallion: (g) => {
     for (let i = 0; i < 6; i++) {
       const s = group(g, { p: [0, 0.012, -0.025 + i * 0.01], r: [0, (i - 3) * 0.06, Math.PI / 2] });

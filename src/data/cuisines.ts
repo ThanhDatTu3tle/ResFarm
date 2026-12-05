@@ -44,6 +44,6 @@ export const cuisines: CuisineDef[] = [
     blurb: 'Xe đẩy ốc và bếp nướng than dưới sạp dù, ghế nhựa xanh đỏ, dây đèn vàng - hàu nướng, nghêu hấp, ốc hương.',
     showcase: ['hau_nuong_mo_hanh', 'ngheu_hap_thai', 'oc_huong_sot_pho_mai'],
     accent: '#e2703a',
-    startInventory: [{ item: 'ngheu', qty: 36 }, { item: 'shrimp', qty: 27 }, { item: 'hau', qty: 27 }, { item: 'scallion', qty: 24 }, { item: 'chili', qty: 18 }, { item: 'wheat_noodle', qty: 12 }, { item: 'oc_mong_tay', qty: 12 }, { item: 'oc_bu', qty: 18 }, { item: 'pork', qty: 12 }, { item: 'onion', qty: 12 }, { item: 'cabbage', qty: 12 }],
+    startInventory: [{ item: 'ngheu', qty: 36 }, { item: 'chili', qty: 18 }, { item: 'wheat_noodle', qty: 12 }, { item: 'oc_mong_tay', qty: 12 }, { item: 'oc_bu', qty: 18 }, { item: 'oc_len', qty: 18 }, { item: 'coconut_milk', qty: 6 }, { item: 'pork', qty: 12 }, { item: 'onion', qty: 12 }, { item: 'cabbage', qty: 12 }],
   },
 ];
