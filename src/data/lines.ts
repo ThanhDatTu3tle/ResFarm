@@ -120,7 +120,24 @@ export const shopLines: ShopLineDef[] = [
     shopLevel: 10,
     shopCost: 2000,
   },
-  { id: 'kr_bbq', country: 'kr', cart: { name: 'Xe tokbokki', icon: '🌶️', blurb: '', menu: [], startInventory: [] }, shop: { name: 'Quán Hàn', cuisine: 'kr' }, shopLevel: 10, shopCost: 800 },
+  {
+    id: 'kr_bbq',
+    country: 'kr',
+    cart: {
+      name: 'Xe tokbokki',
+      icon: '🌶️',
+      ready: true,
+      blurb: 'Xe inox dưới bảng gỗ 떡볶이 김밥 sáng đèn - chảo tokbokki đỏ au sôi sùng sục, nồi chả cá xiên nghi ngút, khay đồ chiên vàng giòn bày kín quầy.',
+      kind: 'tteokbokki',
+      sign: 'Tokbokki · Kimbap · Đồ chiên',
+      free: ['tteokbokki', 'kimbap'],
+      menu: ['eomuk_guk', 'tteokbokki', 'kimbap', 'sotteok', 'rabokki', 'twigim_ebi', 'gimmari', 'gun_mandu', 'gochu_twigim', 'corn_dog', 'dakkochi'],
+      startInventory: [{ item: 'rice_cake', qty: 36 }, { item: 'eomuk', qty: 36 }, { item: 'onion', qty: 18 }, { item: 'seaweed', qty: 24 }, { item: 'carrot', qty: 18 }, { item: 'egg', qty: 24 }, { item: 'danmuji', qty: 18 }, { item: 'daikon', qty: 12 }],
+    },
+    shop: { name: 'Quán Hàn', cuisine: 'kr' },
+    shopLevel: 10,
+    shopCost: 2000,
+  },
 ];
 
 /** Dòng quán mặc định cho một phong cách quán (ván cũ chỉ lưu `cuisine`). */

@@ -130,11 +130,23 @@ export const recipes: RecipeDef[] = [
   dish('jp', 'gyudon', 'Cơm bò gyudon', '🥩', 'rice beef:2 onion soy_sauce', 32, 92, 5, 1000),
 
   // ---------- 🇰🇷 Quán Hàn ----------
-  dish('kr', 'kimbap', 'Cơm cuộn kimbap', '🍙', 'rice seaweed carrot egg', 18, 25, 1, 0, 1.2),
+  dish('kr', 'kimbap', 'Cơm cuộn kimbap', '🍙', 'rice seaweed carrot egg danmuji', 18, 28, 1, 0, 1.2),
   dish('kr', 'kimchi', 'Kimchi cải thảo', '🥬', 'cabbage:2 chili gochujang', 12, 21, 1, 0),
   dish('kr', 'gyeran_jjim', 'Trứng hấp gyeran-jjim', '🥚', 'egg:2 water salt', 15, 20, 1, 0),
   dish('kr', 'hwachae', 'Trà trái cây hwachae', '🍹', 'apple orange banana water', 8, 33, 1, 60, 0.8),
-  dish('kr', 'tteokbokki', 'Tokbokki', '🍢', 'rice_cake:2 gochujang onion', 20, 34, 2, 150, 1.4),
+  dish('kr', 'tteokbokki', 'Tokbokki', '🍢', 'rice_cake:2 eomuk gochujang onion', 20, 38, 2, 150, 1.4),
+  // Xe tokbokki (dòng kr_bbq). Giá vốn: canh chả cá 15 (eomuk 12 + củ cải 3); tokbokki 17 (bánh gạo 8 + eomuk 6 + hành tây 3); kimbap 14;
+  // xiên xúc xích bánh gạo 16; rabokki 17 (bánh gạo 4 + mì gói 3 + eomuk 6 + trứng 4); tôm chiên 20; rong biển cuộn miến 8; ớt chiên nhồi thịt 19;
+  // há cảo chiên 20; corn dog 22; gà xiên dakkochi 14.
+  dish('kr', 'eomuk_guk', 'Chả cá xiên nước dùng', '🍢', 'eomuk:2 daikon water', 12, 30, 1, 50, 1.2),
+  dish('kr', 'sotteok', 'Xiên xúc xích bánh gạo', '🍡', 'sausage rice_cake gochujang oil', 14, 34, 1, 60, 1.2),
+  dish('kr', 'rabokki', 'Rabokki (tokbokki mì gói)', '🍜', 'rice_cake instant_noodle eomuk egg gochujang', 22, 42, 2, 150, 1.2),
+  dish('kr', 'twigim_ebi', 'Tôm chiên twigim', '🍤', 'shrimp:2 flour oil', 18, 44, 2, 150),
+  dish('kr', 'gimmari', 'Rong biển cuộn miến chiên', '🌯', 'seaweed glass_noodle flour oil', 16, 26, 2, 120),
+  dish('kr', 'gun_mandu', 'Há cảo chiên gun-mandu', '🥟', 'flour pork cabbage oil', 20, 40, 2, 150, 1.1),
+  dish('kr', 'gochu_twigim', 'Ớt chiên nhồi thịt', '🌶️', 'chili pork flour oil', 22, 42, 3, 250),
+  dish('kr', 'corn_dog', 'Corn dog phô mai', '🌭', 'sausage cheese flour oil', 20, 50, 3, 300, 1.3),
+  dish('kr', 'dakkochi', 'Gà xiên nướng dakkochi', '🍢', 'chicken scallion gochujang', 22, 46, 3, 300, 1.1),
   dish('kr', 'kr_fried_chicken', 'Gà rán Hàn Quốc', '🍗', 'chicken flour oil gochujang', 28, 46, 2, 250, 1.4),
   dish('kr', 'gilgeori_toast', 'Bánh mì nướng đường phố', '🍞', 'bread egg cabbage', 15, 30, 2, 150, 1.2),
   dish('kr', 'ramyeon', 'Mì cay ramyeon', '🍜', 'wheat_noodle egg chili water', 22, 38, 2, 200),
@@ -183,6 +195,7 @@ const SEASONAL: Record<string, number[]> = {
   hwachae: [1], kr_fried_chicken: [1],
   samgyeopsal: [2], bulgogi: [2], galbijjim: [2],
   kimchi_stew: [3], sundubu: [3], ramyeon: [3],
+  eomuk_guk: [3], sotteok: [2], rabokki: [3], twigim_ebi: [1], gimmari: [0], gun_mandu: [3], gochu_twigim: [1], corn_dog: [2], dakkochi: [2],
   // Quán Ốc
   so_diep_nuong_mo_hanh: [0], mi_xao_oc_mong_tay: [0],
   ca_nuong_moi: [2], oc_len_xao_dua: [3], tom_nuong: [1], ngheu_hap_thai: [1], hau_nuong_mo_hanh: [1],

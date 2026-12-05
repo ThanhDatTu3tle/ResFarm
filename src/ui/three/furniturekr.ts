@@ -116,7 +116,7 @@ const POCHA_SIGNS: [string, string, string][] = [
   ['어묵', '#c8352e', '#ffffff'],
 ];
 
-function ledPanel(text: string, bg: string, fg: string): THREE.MeshBasicMaterial {
+export function ledPanel(text: string, bg: string, fg: string): THREE.MeshBasicMaterial {
   const W = 96;
   const H = 256;
   const c = document.createElement('canvas');

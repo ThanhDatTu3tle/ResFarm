@@ -24,7 +24,7 @@ export const cuisines: CuisineDef[] = [
     blurb: 'Bàn nướng có ống hút khói, biển đèn neon - tokbokki, gà rán, kimbap.',
     showcase: ['tteokbokki', 'kr_fried_chicken', 'kimbap'],
     accent: '#3f6fd2',
-    startInventory: [{ item: 'egg', qty: 45 }, { item: 'cabbage', qty: 36 }, { item: 'seaweed', qty: 24 }, { item: 'carrot', qty: 18 }, { item: 'chili', qty: 18 }],
+    startInventory: [{ item: 'egg', qty: 45 }, { item: 'cabbage', qty: 36 }, { item: 'seaweed', qty: 24 }, { item: 'carrot', qty: 18 }, { item: 'chili', qty: 18 }, { item: 'danmuji', qty: 15 }],
   },
   {
     id: 'vn',

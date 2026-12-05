@@ -218,6 +218,8 @@ export interface InteriorDims {
   curb?: boolean;
   /** Xe đẩy của dòng Nhật: dây đèn lồng giấy thay dây bóng đèn vàng. */
   japan?: boolean;
+  /** Xe đẩy của dòng Hàn: hai cột sắt giăng dây bóng đèn tròn ngang khu bàn + két soju ở góc trước. */
+  korea?: boolean;
 }
 
 /** Thứ cần cập nhật mỗi khung hình (quạt quay, mèo vẫy, đèn sáng theo đêm). */
@@ -264,6 +266,21 @@ export function decorateInterior(cuisine: CuisineId, r: THREE.Object3D, d: Inter
       const n = Math.max(5, Math.round((px * 2) / 1.1));
       for (let i = 0; i < n; i++) swingers.push(chochin(r, -px + 0.5 + (i * (px * 2 - 1)) / (n - 1), 3.9, pz, 0.8, i % 2 ? 0xd9433a : 0xf6f1e4));
       for (const sx of [-1, 1]) bonsai(r, sx * (d.halfW - 0.8), d.frontZ - 0.5);
+    }
+    // Xe đẩy kiểu Hàn: hai cột sắt giăng 2 dây bóng đèn tròn võng ngang khu bàn (như quán pocha), két soju chồng ở góc trước
+    if (d.korea) {
+      const px = d.halfW - 0.5;
+      const pz = zb + (zf - zb) * 0.05;
+      const pz2 = zb + (zf - zb) * 0.7;
+      for (const sx of [-1, 1]) for (const z of [pz, pz2]) mesh(r, G.cyl(0.05, 0.06, 4.2, 8), 0x5a5f66, { p: [sx * px, 2.1, z] });
+      stringLights(r, [-px, 4.1, pz], [px, 4.1, pz], bulb, 0.5);
+      stringLights(r, [-px, 4.1, pz2], [px, 4.1, pz2], bulb, 0.5);
+      stringLights(r, [-px, 4.1, pz], [px, 4.1, pz2], bulb, 0.6);
+      for (const sx of [-1, 1]) {
+        const crate = group(r, { p: [sx * (d.halfW - 0.7), 0, d.frontZ - 0.6] });
+        for (let k = 0; k < 3; k++) mesh(crate, G.box(0.5, 0.26, 0.36), 0x2f8f5a, { p: [0, 0.13 + k * 0.27, 0], r: [0, k * 0.08, 0] });
+        for (let k = 0; k < 6; k++) mesh(crate, G.cyl(0.035, 0.04, 0.22, 8), 0x5fd08a, { p: [-0.16 + (k % 3) * 0.16, 0.92, k < 3 ? -0.08 : 0.08], cast: false });
+      }
     }
     // Ánh đèn vàng hắt xuống sân (rực như đèn nông trại): 3 x 2 nguồn sáng ấm dưới dây đèn, chỉ bật khi trời tối
     for (const px of [-d.halfW * 0.6, 0, d.halfW * 0.6]) {
@@ -354,13 +371,13 @@ export function decorateInterior(cuisine: CuisineId, r: THREE.Object3D, d: Inter
 
   // Tối: mỗi đèn treo hắt một luồng sáng ấm xuống sàn (chóp sáng mờ dần) + vũng sáng tròn dưới sàn
   // Xe đẩy kiểu Nhật: bỏ chóp sáng + vũng sáng, chỉ để các nguồn sáng ấm làm khu bàn sáng lên
-  const beams = d.japan ? [] : swingers.map((s) => lightBeam(r, s));
+  const beams = d.japan || d.korea ? [] : swingers.map((s) => lightBeam(r, s));
   // Đèn lồng / neon: sáng dần khi trời tối
   for (const g of swingers) g.traverse((o) => o instanceof THREE.Mesh && o.material instanceof THREE.MeshToonMaterial && o.material.userData.glowBase != null && glows.push(o.material));
   const phases = swingers.map((_, i) => i * 1.7);
   return (env, dt) => {
     for (const m of glows) m.emissiveIntensity = (m.userData.glowBase as number) + (m.userData.night ? Math.max(env.dim * 0.6, env.night * 3) : env.dim * 0.9);
-    for (const l of nightLights) l.intensity = env.night * (d.japan ? 20 : 8);
+    for (const l of nightLights) l.intensity = env.night * (d.japan || d.korea ? 20 : 8);
     const beam = Math.max(0, env.night - 0.15) / 0.85;
     for (const b of beams) {
       b.cone.opacity = beam * 0.22;
