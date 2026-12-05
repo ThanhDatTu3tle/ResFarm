@@ -53,6 +53,7 @@ export const items: ItemDef[] = [
   { id: 'fish', name: 'Cá', icon: '🐟', category: 'seafood', basePrice: 12 },
   { id: 'shrimp', name: 'Tôm', icon: '🦐', category: 'seafood', basePrice: 9 },
   { id: 'squid', name: 'Mực', icon: '🦑', category: 'seafood', basePrice: 13 },
+  { id: 'octopus', name: 'Bạch tuộc', icon: '🐙', category: 'seafood', basePrice: 14, countries: ['jp'] },
   { id: 'salmon', name: 'Cá hồi', icon: '🐠', category: 'seafood', basePrice: 18 },
   // Ốc, sò nuôi ở ao (giai đoạn 12) - chưa có món nào dùng, bán dư hoặc giao đơn hàng
   { id: 'oc_huong', name: 'Ốc hương', icon: '🐚', category: 'seafood', basePrice: 14 },
@@ -61,6 +62,8 @@ export const items: ItemDef[] = [
   { id: 'ngheu', name: 'Nghêu', icon: '🦪', category: 'seafood', basePrice: 8 },
   { id: 'hau', name: 'Hàu', icon: '🦪', category: 'seafood', basePrice: 13 },
   { id: 'oc_bu', name: 'Ốc bươu', icon: '🐌', category: 'seafood', basePrice: 8 },
+  { id: 'oc_len', name: 'Ốc len', icon: '🐌', category: 'seafood', basePrice: 9, countries: ['vn'] },
+  { id: 'ca_loc', name: 'Cá lóc', icon: '🐟', category: 'seafood', basePrice: 16, countries: ['vn'] },
   // Rau gia vị cho quán ốc (mỡ hành)
   { id: 'bean_sprout', name: 'Giá đỗ', icon: '🌱', category: 'vegetable', basePrice: 2, countries: ['vn'] },
   { id: 'herbs', name: 'Rau thơm', icon: '🌿', category: 'vegetable', basePrice: 2, countries: ['vn'] },
@@ -79,6 +82,9 @@ export const items: ItemDef[] = [
   { id: 'fried_garlic', name: 'Tỏi phi', icon: '🧄', category: 'dry', basePrice: 4, countries: ['vn'] },
   { id: 'fried_shallot', name: 'Hành phi', icon: '🧅', category: 'dry', basePrice: 4, countries: ['vn'] },
   { id: 'instant_noodle', name: 'Mì gói', icon: '🍜', category: 'dry', basePrice: 3, countries: ['vn', 'kr'] },
+  { id: 'wonton_wrapper', name: 'Vỏ hoành thánh', icon: '🥟', category: 'dry', basePrice: 5, countries: ['vn'] },
+  { id: 'katsuobushi', name: 'Cá bào katsuobushi', icon: '🐟', category: 'dry', basePrice: 5, countries: ['jp'] },
+  { id: 'coconut_milk', name: 'Nước cốt dừa', icon: '🥥', category: 'dry', basePrice: 5, countries: ['vn'] },
   { id: 'cha_bong', name: 'Chà bông', icon: '🧶', category: 'dry', basePrice: 7, countries: ['vn'] },
   { id: 'rice_noodle', name: 'Bún', icon: '🍥', category: 'dry', basePrice: 4 },
   { id: 'wheat_noodle', name: 'Mì sợi', icon: '🍝', category: 'dry', basePrice: 4 },

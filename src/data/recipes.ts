@@ -48,6 +48,8 @@ export const recipes: RecipeDef[] = [
   dish('vn', 'mi_go', 'Mì gõ', '🍜', 'fresh_noodle pork bean_sprout scallion fried_garlic fried_shallot meatball water', 18, 65, 1, 60, 1.2),
   dish('vn', 'mi_goi_trung', 'Mì gói trứng', '🍜', 'instant_noodle egg bean_sprout scallion meatball water', 12, 40, 1, 40),
   dish('vn', 'hu_tieu_kho', 'Hủ tiếu khô', '🥢', 'hu_tieu_noodle pork bean_sprout scallion fried_garlic fried_shallot meatball water', 20, 65, 2, 200, 1.1),
+  dish('vn', 'hoanh_thanh_nuoc', 'Hoành thánh nước', '🥟', 'wonton_wrapper pork shrimp scallion fried_garlic water', 20, 72, 3, 300, 1.1),
+  dish('vn', 'hoanh_thanh_kho', 'Hoành thánh khô', '🥟', 'wonton_wrapper pork shrimp scallion fried_garlic fried_shallot water', 22, 72, 3, 300, 1.1),
   dish('vn', 'mi_kho', 'Mì khô', '🍝', 'fresh_noodle pork bean_sprout scallion fried_garlic fried_shallot meatball water', 20, 65, 2, 200, 1.1),
   dish('vn', 'egg_rice', 'Cơm trứng chiên', '🍳', 'rice oil egg:2', 15, 21, 1, 0),
   dish('vn', 'stir_cabbage', 'Rau cải xào', '🥗', 'cabbage:2 oil salt', 12, 20, 1, 0),
@@ -59,6 +61,8 @@ export const recipes: RecipeDef[] = [
   dish('vn', 'banh_mi', 'Bánh mì thịt', '🥖', 'bread pork cucumber cha_lua pate', 15, 50, 1, 60, 1.3),
   dish('vn', 'banh_bao', 'Bánh bao thịt', '🥟', 'flour pork quail_egg', 20, 30, 1, 50, 1.2),
   dish('vn', 'xoi_man', 'Xôi mặn', '🍚', 'glutinous_rice pate lap_xuong quail_egg cha_lua', 16, 45, 1, 50, 1.1),
+  dish('vn', 'banh_mi_thit_nuong', 'Bánh mì thịt nướng', '🥖', 'bread pork:2 cucumber carrot herbs', 18, 70, 3, 300, 1.2),
+  dish('vn', 'banh_day_kep_cha', 'Bánh dày kẹp chả', '🍘', 'glutinous_rice cha_lua:2 pate herbs', 15, 58, 3, 300, 1.1),
   dish('vn', 'ha_cao', 'Há cảo', '🥟', 'flour pork wood_ear carrot', 22, 40, 2, 200, 1.1),
   dish('vn', 'com_tam', 'Cơm tấm sườn', '🍱', 'rice pork egg fish_sauce', 28, 42, 2, 180, 1.3),
   dish('vn', 'braised_pork', 'Thịt kho trứng', '🥘', 'pork egg:2 fish_sauce', 30, 44, 2, 200),
@@ -87,7 +91,40 @@ export const recipes: RecipeDef[] = [
   dish('jp', 'tempura', 'Tôm tempura', '🍤', 'shrimp:2 flour oil', 24, 50, 3, 350),
   dish('jp', 'ramen', 'Mì ramen', '🍜', 'wheat_noodle pork egg miso water', 32, 58, 3, 400, 1.4),
   dish('jp', 'udon', 'Mì udon nấm', '🍲', 'wheat_noodle mushroom soy_sauce water', 26, 46, 3, 350),
-  dish('jp', 'takoyaki', 'Bánh takoyaki', '🐙', 'flour squid egg', 24, 54, 4, 500, 1.1),
+  // Xe mì ramen (cart.menu trong lines.ts). Giá vốn (1 đơn vị mỗi thứ): miso ramen 22 (mì 4 + heo 14 + trứng 4); ramen shoyu 24 (mì 4 + heo 14 + trứng 4 + hành lá 2);
+  // ramen tonkotsu 38 (mì 4 + heo 28 + trứng 4 + hành lá 2); gyoza 20 (bột 2 + heo 14 + cải 4); oden 11 (củ cải 3 + đậu phụ 4 + trứng 4); karaage 14 (gà 12 + bột 2); soba lạnh 7 (mì 4 + rong biển 3).
+  dish('jp', 'shoyu_ramen', 'Ramen shoyu', '🍜', 'wheat_noodle pork egg soy_sauce scallion water', 28, 52, 2, 200, 1.2),
+  dish('jp', 'tonkotsu_ramen', 'Ramen tonkotsu', '🍜', 'wheat_noodle pork:2 egg scallion water', 34, 68, 3, 400, 1.3),
+  dish('jp', 'gyoza', 'Há cảo gyoza', '🥟', 'flour pork cabbage oil', 22, 40, 2, 150, 1.1),
+  dish('jp', 'oden', 'Oden nồi nóng', '🍢', 'daikon tofu egg soy_sauce water', 20, 36, 2, 150),
+  dish('jp', 'karaage', 'Gà chiên karaage', '🍗', 'chicken flour oil soy_sauce', 22, 44, 3, 300, 1.2),
+  // Xe xiên nướng (yakitori). Giá vốn: xiên rau 8 (nấm 5 + hành tây 3); negima 14 (gà 12 + hành lá 2); tsukune 18 (gà 12 + trứng 4 + bột 2);
+  // xúc xích bạch tuộc 12; butabara 16 (heo 14 + hành lá 2); xiên tôm 18; mực nướng 13; kushikatsu 20 (heo 14 + bột 2 + trứng 4); xiên cá hồi 18; xiên bò 23 (bò 20 + hành tây 3).
+  dish('jp', 'yasai_kushi', 'Xiên rau củ nướng', '🍄', 'mushroom onion salt', 12, 22, 1, 50),
+  dish('jp', 'negima', 'Xiên gà hành negima', '🍢', 'chicken scallion soy_sauce', 16, 32, 1, 60, 1.3),
+  dish('jp', 'tsukune', 'Xiên gà viên tsukune', '🍡', 'chicken egg flour soy_sauce', 18, 36, 1, 60, 1.2),
+  dish('jp', 'yaki_onigiri', 'Cơm nắm nướng', '🍙', 'rice soy_sauce', 10, 18, 1, 0),
+  dish('jp', 'tako_sausage', 'Xúc xích bạch tuộc', '🐙', 'sausage oil', 10, 26, 2, 100, 1.1),
+  dish('jp', 'butabara', 'Xiên ba chỉ heo', '🥓', 'pork scallion salt', 18, 38, 2, 150, 1.2),
+  dish('jp', 'ebi_kushi', 'Xiên tôm nướng', '🍤', 'shrimp:2 salt', 16, 40, 2, 200),
+  dish('jp', 'ika_yaki', 'Mực nướng nước tương', '🦑', 'squid soy_sauce', 20, 42, 2, 200, 1.1),
+  dish('jp', 'kushikatsu', 'Xiên chiên xù kushikatsu', '🍢', 'pork flour egg oil', 24, 46, 3, 300, 1.1),
+  dish('jp', 'sake_kushi', 'Xiên cá hồi nướng', '🐟', 'salmon salt', 18, 46, 3, 300),
+  dish('jp', 'gyu_kushi', 'Xiên bò nướng', '🥩', 'beef onion soy_sauce', 24, 58, 3, 400, 1.2),
+  dish('jp', 'zaru_soba', 'Mì lạnh zaru soba', '🍝', 'wheat_noodle seaweed soy_sauce water', 14, 34, 2, 120, 0.9),
+  dish('jp', 'takoyaki', 'Bánh takoyaki', '🐙', 'flour octopus egg', 24, 54, 4, 500, 1.1),
+  // Xe takoyaki / okonomiyaki. Giá vốn: yakisoba 26 (mì 4 + heo 14 + cải 4 + cà rốt 4); takoyaki 20 (bột 2 + bạch tuộc 14 + trứng 4);
+  // okonomiyaki 29 (bột 2 + cải 4 + trứng 4 + heo 14 + cá bào 5); bánh mì kẹp yakisoba 12; tonpeiyaki 26; takoyaki hành lá 22;
+  // takoyaki phô mai 28; okonomiyaki hải sản 32; modanyaki 33; okonomiyaki mochi phô mai 27.
+  dish('jp', 'yakisoba', 'Mì xào yakisoba', '🍝', 'wheat_noodle pork cabbage carrot oil', 22, 48, 1, 60, 1.2),
+  dish('jp', 'okonomiyaki', 'Bánh xèo okonomiyaki', '🥞', 'flour cabbage egg pork katsuobushi', 28, 58, 1, 80, 1.2),
+  dish('jp', 'yakisoba_pan', 'Bánh mì kẹp yakisoba', '🌭', 'bread wheat_noodle cabbage', 12, 30, 2, 100),
+  dish('jp', 'tonpeiyaki', 'Trứng cuộn ba chỉ tonpeiyaki', '🍳', 'pork egg:2 cabbage', 18, 46, 2, 150),
+  dish('jp', 'negi_takoyaki', 'Takoyaki hành lá ponzu', '🐙', 'flour octopus egg scallion', 24, 54, 2, 150, 1.1),
+  dish('jp', 'cheese_takoyaki', 'Takoyaki phô mai', '🧀', 'flour octopus egg cheese', 26, 64, 2, 200, 1.2),
+  dish('jp', 'seafood_okonomi', 'Okonomiyaki hải sản', '🦐', 'flour cabbage egg shrimp squid', 30, 68, 3, 300),
+  dish('jp', 'modanyaki', 'Okonomiyaki kẹp mì modanyaki', '🥞', 'flour cabbage egg pork wheat_noodle katsuobushi', 32, 72, 3, 350, 1.1),
+  dish('jp', 'mochi_okonomi', 'Okonomiyaki mochi phô mai', '🍡', 'flour cabbage egg rice_cake cheese', 30, 66, 3, 350),
   dish('jp', 'katsudon', 'Cơm heo chiên xù', '🍛', 'rice pork egg flour', 32, 66, 4, 600),
   dish('jp', 'sashimi', 'Sashimi thập cẩm', '🐟', 'salmon:2 fish', 22, 84, 4, 700),
   dish('jp', 'gyudon', 'Cơm bò gyudon', '🥩', 'rice beef:2 onion soy_sauce', 32, 92, 5, 1000),
@@ -110,15 +147,17 @@ export const recipes: RecipeDef[] = [
   dish('kr', 'galbijjim', 'Sườn bò om galbi-jjim', '🍖', 'beef:2 carrot potato soy_sauce', 40, 98, 5, 1100),
 
   // ---------- 🐚 Quán Ốc (vỉa hè) ----------
-  dish('oc', 'tom_nuong', 'Tôm nướng', '🍤', 'shrimp:3 chili salt', 14, 44, 1, 0),
+  dish('oc', 'tom_nuong', 'Tôm nướng', '🍤', 'shrimp:4 chili salt', 16, 62, 3, 300),
   dish('oc', 'ngheu_hap_thai', 'Nghêu hấp thái', '🍲', 'ngheu:4 chili water', 16, 48, 1, 0),
-  dish('oc', 'hau_nuong_mo_hanh', 'Hàu nướng mỡ hành', '🦪', 'hau:3 scallion oil', 15, 58, 1, 0),
+  dish('oc', 'hau_nuong_mo_hanh', 'Hàu nướng mỡ hành', '🦪', 'hau:3 scallion oil', 15, 58, 2, 200),
   dish('oc', 'mi_xao_oc_mong_tay', 'Mì xào ốc móng tay', '🍝', 'wheat_noodle oc_mong_tay:2 cabbage oil', 22, 46, 1, 0),
   dish('oc', 'oc_bu_nhoi_thit', 'Ốc bươu nhồi thịt', '🐌', 'oc_bu:3 pork onion', 30, 60, 1, 0),
   dish('oc', 'so_diep_nuong_mo_hanh', 'Sò điệp nướng mỡ hành', '🐚', 'so_diep:3 scallion oil', 18, 66, 2, 200),
   dish('oc', 'hau_nuong_pho_mai', 'Hàu nướng phô mai', '🧀', 'hau:3 cheese', 20, 66, 2, 200),
   dish('oc', 'so_diep_nuong_pho_mai', 'Sò điệp nướng phô mai', '🧀', 'so_diep:3 cheese', 22, 74, 2, 200),
-  dish('oc', 'oc_huong_sot_pho_mai', 'Ốc hương sốt phô mai', '🐚', 'oc_huong:3 cheese milk', 28, 78, 2, 200),
+  dish('oc', 'oc_len_xao_dua', 'Ốc len xào dừa', '🐌', 'oc_len:3 coconut_milk chili', 22, 56, 1, 0),
+  dish('oc', 'ca_nuong_moi', 'Cá nướng mọi', '🐟', 'ca_loc:2 scallion chili salt', 30, 84, 3, 300),
+  dish('oc', 'oc_huong_sot_pho_mai', 'Ốc hương sốt phô mai', '🐚', 'oc_huong:3 cheese milk', 28, 78, 3, 300),
 ];
 
 /**
@@ -127,7 +166,7 @@ export const recipes: RecipeDef[] = [
  */
 const SEASONAL: Record<string, number[]> = {
   // Quán Việt
-  banh_mi: [0], stir_cabbage: [0], com_tam: [0],
+  banh_mi: [0], banh_day_kep_cha: [0], banh_mi_thit_nuong: [2], hoanh_thanh_kho: [1], hoanh_thanh_nuoc: [3], stir_cabbage: [0], com_tam: [0],
   che_chuoi: [1], fruit_plate: [1], flan: [1],
   braised_pork: [2], chicken_curry: [2], shaking_beef: [2],
   pho: [3], bun_bo: [3], hu_tieu: [3], tomato_soup: [3],
@@ -135,7 +174,10 @@ const SEASONAL: Record<string, number[]> = {
   onigiri: [0], maki: [0], sushi_salmon: [0],
   fruit_sando: [1], sashimi: [1], takoyaki: [1],
   teriyaki: [2], gyudon: [2], katsudon: [2],
-  ramen: [3], udon: [3], miso_soup: [3],
+  ramen: [3], udon: [3], miso_soup: [3], shoyu_ramen: [3], tonkotsu_ramen: [3], oden: [3],
+  gyoza: [2], karaage: [1], zaru_soba: [1],
+  yasai_kushi: [0], negima: [2], tsukune: [2], yaki_onigiri: [2], tako_sausage: [1], butabara: [2], ebi_kushi: [1], ika_yaki: [1], kushikatsu: [3], sake_kushi: [0], gyu_kushi: [2],
+  yakisoba: [1], okonomiyaki: [2], yakisoba_pan: [0], tonpeiyaki: [3], negi_takoyaki: [0], cheese_takoyaki: [3], seafood_okonomi: [1], modanyaki: [2], mochi_okonomi: [3],
   // Quán Hàn
   kimbap: [0], bibimbap: [0], pajeon: [0],
   hwachae: [1], kr_fried_chicken: [1],
@@ -143,7 +185,7 @@ const SEASONAL: Record<string, number[]> = {
   kimchi_stew: [3], sundubu: [3], ramyeon: [3],
   // Quán Ốc
   so_diep_nuong_mo_hanh: [0], mi_xao_oc_mong_tay: [0],
-  tom_nuong: [1], ngheu_hap_thai: [1], hau_nuong_mo_hanh: [1],
+  ca_nuong_moi: [2], oc_len_xao_dua: [3], tom_nuong: [1], ngheu_hap_thai: [1], hau_nuong_mo_hanh: [1],
   oc_bu_nhoi_thit: [2], so_diep_nuong_pho_mai: [2],
   hau_nuong_pho_mai: [3], oc_huong_sot_pho_mai: [3],
 };

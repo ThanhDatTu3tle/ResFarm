@@ -24,6 +24,8 @@ export interface WastelandDims {
   tier: number;
   /** Kiểu rào theo quán. */
   cuisine: 'vn' | 'oc' | 'jp' | 'kr';
+  /** Quán vỉa hè không tường (xe đẩy) dùng kiểu rào của quán khác: vẫn rào luôn mặt Tây. */
+  street?: boolean;
 }
 
 export interface LotStatus {
@@ -87,7 +89,7 @@ export function buildWasteland(parent: THREE.Group, d: WastelandDims): Wasteland
     fenceRun(f, d.cuisine, [x2, zB], [x1, zB]); // mặt sau
     if (cur.backZ - zB > 0.3) fenceRun(f, d.cuisine, [x1, zB], [x1, cur.backZ]); // đoạn sau lưng quán (phần quán sẽ sâu thêm)
     // Quán ốc vỉa hè không có tường: rào luôn mặt Tây (sát chỗ khách ngồi) cho khuất bãi đất hoang
-    if (d.cuisine === 'oc') fenceRun(f, d.cuisine, [x1, cur.backZ], [x1, zF]);
+    if (d.cuisine === 'oc' || d.street) fenceRun(f, d.cuisine, [x1, cur.backZ], [x1, zF]);
   }
   const keys = new Map<number, string>();
   let flash: { lot: number; until: number } | null = null;

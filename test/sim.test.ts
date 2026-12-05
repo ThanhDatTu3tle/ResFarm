@@ -962,11 +962,11 @@ describe('ao nhiều loại', () => {
     expect(state.menu.unlocked).toEqual(expect.arrayContaining(['hu_tieu_go', 'hu_tieu_kho', 'egg_rice', 'stir_cabbage']));
     // Xe ốc dạo cũng lên Quán Việt, món ốc của xe vẫn nằm trong thực đơn quán
     const oc = new Game(content, { seed: 3, cuisine: 'vn', line: 'vn_oc', cart: true });
-    expect(oc.state.menu.unlocked).toContain('tom_nuong');
+    expect(oc.state.menu.unlocked).toContain('oc_len_xao_dua');
     Object.assign(oc.state, { money: 1e5, level: 10 });
     expect(oc.dispatch({ type: 'line/openShop' }).ok).toBe(true);
     expect(oc.state.cuisine).toBe('vn');
-    expect(oc.state.menu.unlocked).toEqual(expect.arrayContaining(['tom_nuong', 'egg_rice']));
+    expect(oc.state.menu.unlocked).toEqual(expect.arrayContaining(['oc_len_xao_dua', 'egg_rice']));
     expect(oc.dispatch({ type: 'menu/unlock', recipeId: 'oc_huong_sot_pho_mai' }).ok).toBe(true);
     expect(roomOf(ctx).plan).toBe('front'); // mặt bằng Quán Việt
     const back = deserialize(serialize(state), content)!;
