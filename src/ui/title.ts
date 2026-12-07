@@ -371,9 +371,13 @@ export function showTitle(root: HTMLElement, content: Content, opts: { hasSave: 
   const clock = new THREE.Clock();
   let ownerHop = -99;
   let raf = 0;
+  let sizeW = 0;
+  let sizeH = 0;
   const resize = () => {
     const w = canvas.clientWidth || window.innerWidth;
     const h = canvas.clientHeight || window.innerHeight;
+    sizeW = canvas.clientWidth;
+    sizeH = canvas.clientHeight;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // Màn hình hẹp (điện thoại dọc / ngang thấp): lùi camera cho vừa 3 quán
@@ -384,6 +388,8 @@ export function showTitle(root: HTMLElement, content: Content, opts: { hasSave: 
   resize();
 
   const frame = () => {
+    // Xoay ngang / dọc: sự kiện resize đôi khi bắn trước khi bố cục xong nên canvas còn cỡ cũ → kiểm tra lại mỗi khung hình
+    if (canvas.clientWidth !== sizeW || canvas.clientHeight !== sizeH) resize();
     const dt = Math.min(0.1, clock.getDelta());
     const t = clock.elapsedTime;
     // Menu: nhìn cả phố, đung đưa nhẹ. Chọn quán: lại gần quán đang chọn, hơi lệch lên để chừa chỗ cho thẻ phía dưới

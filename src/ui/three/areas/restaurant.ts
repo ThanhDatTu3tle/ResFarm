@@ -23,7 +23,8 @@ import { FLOOR_TILE, floorTexture, MURAL_H, MURAL_W, muralTexture, WALL_TILE, wa
 import { mergeAdded, mergeStatic } from '../merge';
 import { countryOf } from '../../../sim/helpers';
 import { HOLD_MS, type Area, type Env, type Pick } from '../stage';
-import { Bar3D, blinkLeds, bubbleSprite, emojiSprite, G, group, ledFrame, mesh, seeded, speechSprite, textSprite, toon, paintSeason } from '../toon';
+import { Bar3D, blinkLeds, bubbleSprite, emojiSprite, G, group, ledFrame, mesh, seeded, setDishArt, speechSprite, textSprite, toon, paintSeason } from '../toon';
+import { dishIconUrl } from '../itemicons';
 import { easeOutBack, wobble } from '../../ease';
 import { Particles } from '../fx';
 import { FestiveSet } from '../festive';
@@ -183,6 +184,13 @@ interface TableView {
   /** Tấm báo hợp lệ/không hợp lệ dưới chân bàn khi đang kéo. */
   pad: THREE.Mesh;
   hand: THREE.Sprite;
+}
+
+setDishArt(dishIconUrl);
+
+/** Icon món trong bong bóng: ảnh chụp model 3D của món (bubbleSprite nhận dạng tiền tố dish:), emoji làm dự phòng. */
+function dishBubbleIcon(content: { recipes: { get(id: string): { icon: string } } }, recipeId: string): string {
+  return `dish:${recipeId}~${content.recipes.get(recipeId).icon}`;
 }
 
 export class RestaurantArea implements Area {
@@ -1401,7 +1409,7 @@ export class RestaurantArea implements Area {
     else if (party.phase === 'readyToOrder') main = '📝'; // chọn xong, chờ ghi món (ghi xong mới hiện mặt cười / tâm trạng)
     else if (party.phase === 'waitingFood') main = MOOD_FACES[moodOf(ctx, party)];
     // Món ruột của khách quen có tim đứng trước
-    const waiting = party.phase === 'waitingFood' ? state.restaurant.orders.filter((o) => o.partyId === party.id && o.status !== 'served').flatMap((o) => (o.fav ? ['💖', content.recipes.get(o.recipeId).icon] : [content.recipes.get(o.recipeId).icon])) : [];
+    const waiting = party.phase === 'waitingFood' ? state.restaurant.orders.filter((o) => o.partyId === party.id && o.status !== 'served').flatMap((o) => (o.fav ? ['💖', dishBubbleIcon(content, o.recipeId)] : [dishBubbleIcon(content, o.recipeId)])) : [];
     const dishesKey = waiting.join('|');
 
     // Đã gọi món: bong bóng mang màu bàn (món của bàn này trên quầy / trên tay bồi bàn cùng màu)
@@ -1552,7 +1560,7 @@ export class RestaurantArea implements Area {
   /** Món đang cầm hiện trên đầu người phục vụ, mỗi món một bong bóng màu của bàn đã gọi. */
   private updateCarryBadges(g: THREE.Group, orders: import('../../../sim/state').Order[]): void {
     const { state, content } = this.game;
-    const items = orders.map((o) => ({ icon: o.takeoutId != null ? '🛍️' : content.recipes.get(o.recipeId).icon, color: orderColor(state, o) }));
+    const items = orders.map((o) => ({ icon: o.takeoutId != null ? '🛍️' : dishBubbleIcon(content, o.recipeId), color: orderColor(state, o) }));
     const key = items.map((i) => `${i.icon}${i.color}`).join('|');
     if (g.userData.badgeKey === key) return;
     g.userData.badgeKey = key;

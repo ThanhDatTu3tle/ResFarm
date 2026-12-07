@@ -216,7 +216,7 @@ export function buildStreetGround(r: THREE.Object3D, d: StreetDims, mats: Street
     for (let j = 1; j < sz; j++) mesh(r, G.box(w, 0.01, 0.03), 0x7f7d78, { p: [0, 0.034, backZ - 0.3 + j * (depth / sz)], cast: false });
     for (let k = 0; k < 9; k++) mesh(r, G.cyl(0.3 + (k % 3) * 0.2, 0.3 + (k % 3) * 0.2, 0.008, 12), 0x8d8b86, { p: [-halfW + ((k * 37) % 100) / 100 * w, 0.033, backZ + ((k * 61) % 100) / 100 * (depth - 0.6)], s: [1.4, 1, 1], cast: false });
   } else if (japan) {
-    // Sân đá kiểu Nhật: các phiến đá xám lát lệch nhau, khe rải sỏi tối ở giữa, vài đốm rêu
+    // Sân đá kiểu Nhật: các phiến đá xám lát lệch nhau, khe rải sỏi tối ở giữa, (không có đốm rêu)
     mesh(r, G.box(w, 0.06, depth), 0x7d7870, { p: [0, 0.0, cz], receive: true, cast: false });
     const tones = [0xa7a399, 0x9a968c, 0xb3afa4, 0x8f8b82, 0xa09c91];
     for (let i = 0; i < nx; i++) {
@@ -227,7 +227,6 @@ export function buildStreetGround(r: THREE.Object3D, d: StreetDims, mats: Street
         const x1 = Math.min(halfW, x + 0.43);
         if (x1 - x0 < 0.15) continue;
         mesh(r, G.box(x1 - x0, 0.03, 0.86), tones[(i * 7 + j * 13) % tones.length], { p: [(x0 + x1) / 2, 0.035, z], cast: false, receive: true });
-        if ((i * 5 + j * 3) % 11 === 0) mesh(r, G.cyl(0.16, 0.18, 0.012, 8), 0x7fa05a, { p: [x + 0.15, 0.056, z - 0.1], cast: false });
       }
     }
   } else {
