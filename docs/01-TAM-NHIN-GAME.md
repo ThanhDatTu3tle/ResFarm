@@ -111,7 +111,7 @@ Vòng lặp chính: **khách tới ăn → cần nguyên liệu → mua ngoài c
 ### Đợt 11 - Chợ (18/11/2026)
 
 - Chợ có thêm **đường và xe cộ chạy qua lại**; **vỉa hè rộng gấp đôi**.
-- Gian hàng có **bảng tên**: thịt "Chuyên thịt heo/lợn", rau "Tạp hóa cậu Ba", hải sản "Hải sản Tuyết Nhung" (kèm **bảng chân đứng** "Chuyên các loại ốc" - chữ to, đã đổi từ "Chuyên các loại ốc, nghêu, sò"), đồ khô "Chuyên đồ khô, mì, bún, phở".
+- Gian hàng có **bảng tên**: thịt "Chuyên thịt heo/lợn", rau "Sạp rau củ quả cậu Ba", hải sản "Hải sản Tuyết Nhung" (kèm **bảng chân đứng** "Chuyên các loại ốc" - chữ to, đã đổi từ "Chuyên các loại ốc, nghêu, sò"), đồ khô "Chuyên đồ khô, mì, bún, phở".
 
 **AI tự chọn (đổi được):** tên sạp trong bảng Chợ cũng đổi theo bảng tên; "đồ kho" hiểu là "đồ khô"; xe gồm ô tô, xe tải nhỏ, xe máy (người lái đội mũ bảo hiểm), chạy 2 làn ngược chiều, đèn xe sáng khi tối; có vạch qua đường, đèn đường và cây trên vỉa hè.
 

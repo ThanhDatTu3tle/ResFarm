@@ -107,6 +107,18 @@ const MAKERS: Record<string, (g: THREE.Group) => void> = {
     mesh(g, G.ico(0.1, 1), 0x9bd65a, { p: [0, 0.09, 0], s: [1, 0.85, 1] });
     for (let i = 0; i < 4; i++) mesh(g, G.sphere(0.07, 8, 6), 0x7cc35c, { p: [Math.cos(i * 1.57) * 0.07, 0.06, Math.sin(i * 1.57) * 0.07], s: [1, 0.4, 1], r: [Math.sin(i * 1.57) * 0.8, 0, -Math.cos(i * 1.57) * 0.8] });
   },
+  lettuce: (g) => {
+    // Cây xà lách xoăn: lõi nhạt, nhiều lớp lá xanh nhạt bung xòe xếp vòng, mép lá nhăn (các cục dẹt chồng lấn)
+    mesh(g, G.sphere(0.05, 8, 6), 0xd8ec9a, { p: [0, 0.07, 0] });
+    for (let ring = 0; ring < 3; ring++) {
+      const n = 6 - ring;
+      const rr = 0.075 - ring * 0.022;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + ring * 0.6;
+        mesh(g, G.sphere(0.055 - ring * 0.008, 8, 6), ring === 0 ? 0x78bf4a : ring === 1 ? 0x93d15a : 0xb0e070, { p: [Math.cos(a) * rr, 0.05 + ring * 0.035, Math.sin(a) * rr], s: [1.2, 0.55, 0.9], r: [Math.sin(a) * 0.5, -a, -Math.cos(a) * 0.5] });
+      }
+    }
+  },
   tomato: (g) => {
     mesh(g, G.sphere(0.07, 12, 10), 0xe5463c, { p: [0, 0.06, 0], s: [1, 0.85, 1] });
     for (let i = 0; i < 5; i++) mesh(g, G.box(0.035, 0.005, 0.01), 0x4f9e4a, { p: [Math.cos(i * 1.26) * 0.015, 0.12, Math.sin(i * 1.26) * 0.015], r: [0, -i * 1.26, 0], cast: false });
@@ -354,6 +366,16 @@ const MAKERS: Record<string, (g: THREE.Group) => void> = {
     mesh(k, G.cyl(0.018, 0.018, 0.021, 10), 0xf6f1e4, { p: [-0.105, 0, 0], r: [0, 0, Math.PI / 2], cast: false }); // tuỷ xương
     mesh(k, G.cyl(0.02, 0.018, 0.08, 8), 0xf6f1e4, { p: [0.07, 0, 0], r: [0, 0, Math.PI / 2] });
     for (const z of [-0.012, 0.012]) mesh(k, G.sphere(0.02, 6, 5), 0xf6f1e4, { p: [0.115, 0, z] });
+  },
+  pork_bone: (g) => {
+    // Hai khúc xương giò heo nằm chéo: thân xương ngà, hai đầu khớp tròn, còn dính ít thịt hồng + gân
+    for (let i = 0; i < 2; i++) {
+      const b = group(g, { p: [0, 0.04 + i * 0.045, (i - 0.5) * 0.08], r: [0, 0.35 - i * 0.7, 0] });
+      mesh(b, G.cyl(0.026, 0.03, 0.17, 10), 0xf3e9d2, { r: [0, 0, Math.PI / 2] });
+      for (const sx of [-1, 1]) for (const z of [-0.018, 0.018]) mesh(b, G.sphere(0.034, 8, 6), 0xf6eedb, { p: [sx * 0.095, 0, z] }); // khớp hai đầu
+      mesh(b, G.sphere(0.04, 8, 6), 0xe98a92, { p: [-0.02, 0.012, 0.012], s: [1.5, 0.8, 1] }); // mẩu thịt còn dính
+      mesh(b, G.box(0.05, 0.012, 0.03), 0xf6d9b8, { p: [0.04, 0.026, 0], cast: false }); // gân
+    }
   },
   // ---- Đồ Việt cho xe lề đường ----
   hu_tieu_noodle: (g) => {

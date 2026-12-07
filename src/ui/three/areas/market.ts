@@ -491,7 +491,7 @@ export class MarketArea implements Area {
         while (used.has(n)) n++;
         const seat = l.stallId === this.kioskId ? this.kioskSeats[n % this.kioskSeats.length] : undefined;
         const p = crewLook(this.game, l.who);
-        p.position.y = 0.3;
+        p.position.y = 0.02; // hông người ngồi cao hơn gốc 0.3 = đúng mặt ghế (cao 0.3); để 0.3 thì lơ lửng
         if (seat) {
           // Tiệm 25caaaaa: ngồi ghế đẩu nhựa ở bàn trước tiệm
           g = group(this.root, { p: [seat.x, 0, seat.z] });

@@ -14,6 +14,7 @@ export const items: ItemDef[] = [
   { id: 'gochujang', name: 'Tương ớt Hàn', icon: '🥫', category: 'staple', infinite: true, basePrice: 0 },
 
   // Rau củ
+  { id: 'lettuce', name: 'Xà lách', icon: '🥬', category: 'vegetable', basePrice: 5 },
   { id: 'cabbage', name: 'Rau cải', icon: '🥬', category: 'vegetable', basePrice: 4 },
   { id: 'tomato', name: 'Cà chua', icon: '🍅', category: 'vegetable', basePrice: 5 },
   { id: 'onion', name: 'Hành tây', icon: '🧅', category: 'vegetable', basePrice: 3 },
@@ -38,6 +39,7 @@ export const items: ItemDef[] = [
   { id: 'beef_shank', name: 'Thịt bắp bò', icon: '🥩', category: 'meat', basePrice: 22, rank: 2 },
   { id: 'beef_belly', name: 'Ba chỉ bò', icon: '🥓', category: 'meat', basePrice: 24, rank: 2 },
   { id: 'whole_chicken', name: 'Gà nguyên con', icon: '🐔', category: 'meat', basePrice: 30, rank: 3 },
+  { id: 'pork_bone', name: 'Xương giò heo', icon: '🦴', category: 'meat', basePrice: 12, rank: 2 },
   { id: 'pork_knuckle', name: 'Chân giò heo', icon: '🍖', category: 'meat', basePrice: 26, rank: 3 },
   { id: 'beef_ribs', name: 'Sườn bò', icon: '🍖', category: 'meat', basePrice: 34, rank: 3 },
   { id: 'steak', name: 'Thịt bít tết', icon: '🥩', category: 'meat', basePrice: 36, rank: 3 },
@@ -47,7 +49,7 @@ export const items: ItemDef[] = [
   // Đồ Việt cho xe lề đường (chỉ bán cho ván Việt Nam - ItemDef.countries)
   { id: 'cha_lua', name: 'Chả lụa', icon: '🍥', category: 'meat', basePrice: 10, countries: ['vn'] },
   { id: 'pate', name: 'Pate', icon: '🥫', category: 'meat', basePrice: 6, countries: ['vn'] }, // sạp thịt cô Bủm
-  { id: 'lap_xuong', name: 'Lạp xưởng', icon: '🌭', category: 'dry', basePrice: 12, countries: ['vn'] }, // sạp đồ khô
+  { id: 'lap_xuong', name: 'Lạp xưởng', icon: '🌭', category: 'meat', basePrice: 12, countries: ['vn'] }, // sạp thịt cô Bủm
 
   // Hải sản
   { id: 'fish', name: 'Cá', icon: '🐟', category: 'seafood', basePrice: 12 },

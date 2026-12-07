@@ -5425,3 +5425,8 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; display: inline-b
   .book::before { display: none; }
   .book .page-left { border-bottom: 2px dashed #e6d3ae; }
 }
+
+/* Nút Nhiệm vụ ở cột phải: nhấp nháy nhẹ khi có thưởng chờ nhận */
+button.round.quest-btn.glow {
+  animation: quest-glow 1.4s ease-in-out infinite;
+}
