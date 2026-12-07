@@ -283,7 +283,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     if (!item) return;
     regularBusy = true;
     const box = $('toasts-left');
-    const quest = root.querySelector<HTMLElement>('.hud-top > .quest');
+    const quest = root.querySelector<HTMLElement>('.hud-top > .hud-stats');
     const r = quest?.getBoundingClientRect();
     if (r && r.width > 0) {
       box.classList.add('anchored');

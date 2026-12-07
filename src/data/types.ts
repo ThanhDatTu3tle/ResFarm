@@ -254,7 +254,7 @@ export interface StallDef {
   /** Bảng chân đứng nhỏ cạnh sạp (dòng chữ giới thiệu thêm), không có thì thôi. */
   standee?: string;
   /** Kiểu bày hàng bên trong sạp: 'trays' khay trên quầy gỗ (mặc định), 'tanks' bể nước cho hải sản bơi (người bán đứng giữa), 'butcher' bàn inox + giá treo thịt + thớt, cân. */
-  interior?: 'trays' | 'tanks' | 'butcher';
+  interior?: 'trays' | 'tanks' | 'butcher' | 'crates' | 'dry';
   /** Sạp bể nước: các mặt hàng này bày trong rổ quanh người bán (còn lại thả trong bể). */
   baskets?: string[];
   /** Lời rao của người bán: lâu lâu bật thành bong bóng thoại trên đầu (ngoài chợ + bên trong sạp). Chỉ là hình ảnh. */

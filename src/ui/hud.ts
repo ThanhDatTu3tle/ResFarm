@@ -57,26 +57,13 @@ function dayDial(minute: number): string {
   </div>`;
 }
 
-/** Thẻ nhiệm vụ hệ thống dưới tiền / uy tín: nhiệm vụ đang làm + tiến độ; xong thì nút "Nhận thưởng". */
-function questCard(game: Game): string {
-  if (game.state.tutorial) return ''; // ngày hướng dẫn: thẻ chỉ dẫn nằm ở chỗ này
+/** Nút tròn 📜 Nhiệm vụ ở cột phải (bấm mở hộp thoại chi tiết); chấm đỏ "!" khi có thưởng chờ nhận. */
+function questButton(game: Game, ui: UiState): string {
+  if (game.state.tutorial) return ''; // ngày hướng dẫn: thẻ chỉ dẫn (coach) lo phần này
   const def = currentQuest(game.ctx);
-  const total = game.content.quests.length;
-  const q = game.state.quests;
-  if (!def) return `<div class="quest all-done" data-key="quest" title="Đã hoàn thành mọi nhiệm vụ">🏆 Xong hết ${total} nhiệm vụ!</div>`;
-  const shown = def.goal.kind === 'reputation' ? q.progress.toFixed(1) : Math.floor(q.progress);
-  const pct = Math.round((q.progress / def.goal.target) * 100);
-  const reward = [def.reward.money ? coins(def.reward.money) : '', def.reward.xp ? `${def.reward.xp} XP` : ''].filter(Boolean).join(' · ');
-  return `<div class="quest${q.done ? ' done' : ''}" data-key="quest"${uiAttr('quest')} title="Bấm để xem chi tiết nhiệm vụ">
-    <div class="quest-chapter">Chương ${def.chapter}: ${esc(questChapters[def.chapter - 1] ?? '')}</div>
-    <div class="quest-head"><span class="quest-icon">${def.icon}</span><b>${esc(def.title)}</b><em>${q.index + 1}/${total}</em></div>
-    <div class="quest-desc">${esc(def.desc)}</div>
-    ${
-      q.done
-        ? `<button class="quest-claim"${cmd({ type: 'quest/claim' })}>🎁 Nhận thưởng · ${reward}</button>`
-        : `<div class="quest-bar"><i style="width:${pct}%"></i><span>${shown}/${def.goal.target}</span></div>`
-    }
-  </div>`;
+  const claim = !!def && game.state.quests.done;
+  const tip = def ? `Nhiệm vụ: ${def.title}` : 'Đã hoàn thành mọi nhiệm vụ';
+  return `<button class="round quest-btn${ui.questOpen ? ' on' : ''}${claim ? ' glow' : ''}" data-key="side-quest"${uiAttr(ui.questOpen ? 'quest:close' : 'quest')} title="${esc(tip)}" aria-label="Nhiệm vụ">${def ? '📜' : '🏆'}${claim ? '<span class="badge">!</span>' : ''}</button>`;
 }
 
 export function hudHtml(game: Game, ui: UiState, moneyShown: number): string {
@@ -120,7 +107,6 @@ export function hudHtml(game: Game, ui: UiState, moneyShown: number): string {
           </div>
           ${trophyButton(game, ui)}
         </div>
-        ${questCard(game)}
       </div>
       ${lowStockChip(game)}
     </div>
@@ -132,7 +118,6 @@ export function hudHtml(game: Game, ui: UiState, moneyShown: number): string {
             <b>${weekday.short} <em>Ngày ${cal.dayOfSeason}</em></b>
             <span>Mùa ${esc(season.name)} · Năm ${cal.year}</span>
           </div>
-          <button class="cal-btn"${uiAttr('calendar:open')} title="Lịch: mùa, năm, ngày lễ, sự kiện sắp tới" aria-label="Mở lịch">📅</button>
         </div>
         <div class="clock-row">
           <span class="weather" title="${esc(weather.name)}">${weather.icon}</span>
@@ -145,6 +130,8 @@ export function hudHtml(game: Game, ui: UiState, moneyShown: number): string {
       </div>
       <div class="side-col">
         <button class="gear"${uiAttr('settings')} title="Cài đặt" aria-label="Cài đặt">⚙️</button>
+        ${questButton(game, ui)}
+        <button class="round" data-key="side-cal"${uiAttr('calendar:open')} title="Lịch: mùa, năm, ngày lễ, sự kiện sắp tới" aria-label="Mở lịch">📅</button>
         ${sideButtons(game, ui)}
       </div>
     </div>`;

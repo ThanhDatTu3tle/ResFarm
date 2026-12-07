@@ -146,19 +146,32 @@ describe('xếp bàn', () => {
 describe('chợ', () => {
   it('mua hàng trừ tiền và cộng kho; không đủ tiền thì từ chối', () => {
     const game = newGame();
-    const price = priceOf(game.ctx, 'produce', 'onion');
+    // Món có sẵn từ đầu dùng nguyên liệu nào của sạp tạp hóa thì mua được nguyên liệu đó
+    const need = game.state.menu.unlocked.flatMap((id) => content.recipes.get(id).ingredients.map((i) => i.item)).find((id) => stallItems(game.ctx, 'produce').includes(id))!;
+    expect(need).toBeTruthy();
+    const price = priceOf(game.ctx, 'produce', need);
     const before = game.state.money;
-    expect(game.dispatch({ type: 'market/buy', stallId: 'produce', itemId: 'onion', qty: 3 }).ok).toBe(true);
+    const had = game.state.inventory[need] ?? 0;
+    expect(game.dispatch({ type: 'market/buy', stallId: 'produce', itemId: need, qty: 3 }).ok).toBe(true);
     expect(game.state.money).toBe(before - price * 3);
-    expect(game.state.inventory.onion).toBe(3);
+    expect(game.state.inventory[need]).toBe(had + 3);
     expect(game.dispatch({ type: 'market/buy', stallId: 'meat', itemId: 'beef', qty: 999 }).ok).toBe(false);
     expect(game.dispatch({ type: 'market/buy', stallId: 'produce', itemId: 'beef', qty: 1 }).ok).toBe(false);
+  });
+
+  it('sạp nguyên liệu chỉ bày hàng của món đã học hoặc đủ cấp học: lên cấp là chợ mở thêm', () => {
+    const game = newGame();
+    const all = content.stalls.get('produce').items;
+    const at1 = stallItems(game.ctx, 'produce');
+    expect(at1.length).toBeLessThan(all.length);
+    game.state.level = 99;
+    expect(stallItems(game.ctx, 'produce').length).toBeGreaterThan(at1.length);
   });
 
   it('sạp thịt bày hàng theo hạng quán: lề đường ít loại, nhà hàng đủ loại', () => {
     const oc = new Game(content, { seed: 1, cuisine: 'oc' });
     expect(shopRank(oc.ctx)).toBe(1);
-    expect(stallItems(oc.ctx, 'meat').length).toBeLessThanOrEqual(7);
+    expect(stallItems(oc.ctx, 'meat').length).toBeLessThanOrEqual(8);
     expect(oc.dispatch({ type: 'market/buy', stallId: 'meat', itemId: 'tbone', qty: 1 }).ok).toBe(false);
     const vn = new Game(content, { seed: 1, cuisine: 'vn' });
     expect(shopRank(vn.ctx)).toBe(2);

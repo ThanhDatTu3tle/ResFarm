@@ -1,7 +1,8 @@
 import { randRange } from '../../core/rng';
 import { seasonPriceFactor } from '../calendar';
 import { addItem, countryOf, spend } from '../helpers';
-import { siteCuisine } from '../../data';
+import { siteCuisine, stageRecipes } from '../../data';
+import type { Content } from '../../data';
 import { fail, ok, type SimContext, type System } from '../types';
 
 /** Chợ: mua nguyên liệu ở các sạp; giá dao động theo ngày. */
@@ -13,7 +14,7 @@ export const marketSystem: System = {
     'market/buy'(ctx, cmd) {
       if (!ctx.content.stalls.has(cmd.stallId)) return fail('Không có sạp này.');
       if (!ctx.content.stalls.get(cmd.stallId).items.includes(cmd.itemId)) return fail('Sạp không bán món này.');
-      if (!stallItems(ctx, cmd.stallId).includes(cmd.itemId)) return fail('Quán cần lên hạng mới mua được món này.');
+      if (!stallItems(ctx, cmd.stallId).includes(cmd.itemId)) return fail('Chưa mua được: quán cần lên hạng, hoặc chưa có món nào học được dùng tới nguyên liệu này.');
       if (!Number.isInteger(cmd.qty) || cmd.qty <= 0) return fail('Số lượng không hợp lệ.');
       if (!spend(ctx, priceOf(ctx, cmd.stallId, cmd.itemId) * cmd.qty)) return fail('Không đủ tiền.');
       addItem(ctx, cmd.itemId, cmd.qty);
@@ -36,14 +37,51 @@ export function hasShipper(ctx: SimContext): boolean {
   return shopRank(ctx) >= 2;
 }
 
-/** Hàng sạp đang bày bán theo hạng quán. */
+/** Số loại hàng tối thiểu mỗi sạp nguyên liệu luôn bày (dù chưa món nào cần). */
+const MIN_STOCK = 3;
+
+/** Nguyên liệu mà ít nhất một công thức (bất kỳ quán nào) dùng tới - nguyên liệu chưa món nào dùng thì không bị lọc theo món. */
+const usedAnywhere = new WeakMap<Content, Set<string>>();
+function usedItems(content: Content): Set<string> {
+  let set = usedAnywhere.get(content);
+  if (!set) {
+    set = new Set(content.recipes.all().flatMap((r) => r.ingredients.map((i) => i.item)));
+    usedAnywhere.set(content, set);
+  }
+  return set;
+}
+
+/** Nguyên liệu của các món người chơi đã học hoặc đủ cấp để học (chưa cần bấm học; xe đẩy chỉ tính món của xe). */
+function learnableItems(ctx: SimContext): Set<string> {
+  const { state, content } = ctx;
+  const out = new Set<string>();
+  for (const r of stageRecipes(content, state)) {
+    if (state.level < r.unlock.level && !state.menu.unlocked.includes(r.id)) continue;
+    for (const ing of r.ingredients) out.add(ing.item);
+  }
+  return out;
+}
+
+/**
+ * Hàng sạp đang bày bán: theo hạng quán (ItemDef.rank) VÀ theo món - sạp nguyên liệu chỉ bày thứ mà một món đã học hoặc đủ cấp học
+ * đang cần (xe đẩy chỉ tính món của xe), nên lên đủ cấp là chợ mở thêm hàng. Sạp thịt (butcher) chỉ theo hạng.
+ */
 export function stallItems(ctx: SimContext, stallId: string): string[] {
   const rank = shopRank(ctx);
   const country = countryOf(ctx);
-  return ctx.content.stalls.get(stallId).items.filter((id) => {
+  const stall = ctx.content.stalls.get(stallId);
+  // Butcher chỉ theo hạng; người chơi đã đủ cấp học MỌI món của thực đơn hiện tại thì sạp bày đủ hàng (kể cả đồ chưa món nào dùng)
+  const allLearnable = ctx.state.level >= Math.max(...stageRecipes(ctx.content, ctx.state).map((r) => r.unlock.level));
+  const wanted = stall.interior === 'butcher' || allLearnable ? null : learnableItems(ctx);
+  const used = usedItems(ctx.content);
+  const sellable = stall.items.filter((id) => {
     const it = ctx.content.items.get(id);
     return (it.rank ?? 1) <= rank && (!it.countries || it.countries.includes(country));
   });
+  const shown = sellable.filter((id) => !wanted || !used.has(id) || wanted.has(id));
+  // Sạp không bao giờ trống trơn: chưa món nào cần thì vẫn bày vài loại đầu của sạp (ví dụ cá, tôm, mực ở sạp hải sản)
+  if (wanted && shown.length < MIN_STOCK) for (const id of sellable) if (shown.length < MIN_STOCK && !shown.includes(id)) shown.push(id);
+  return stall.items.filter((id) => shown.includes(id));
 }
 
 /** Giá 1 đơn vị hôm nay tại sạp. */
