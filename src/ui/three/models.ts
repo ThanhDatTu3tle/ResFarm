@@ -261,19 +261,9 @@ const RICE = 0xfbf6ea;
 const EGG_WHITE = 0xffffff;
 const YOLK = 0xffc93c;
 
-function bowl(g: THREE.Group, soup: number, rim = 0xf3e9d2, r = 0.15): void {
-  mesh(g, G.cyl(r, r * 0.65, 0.1, 16), rim, { p: [0, 0.05, 0] });
-  mesh(g, G.cyl(r * 0.88, r * 0.88, 0.01, 16), soup, { p: [0, 0.1, 0], cast: false }); // mặt nước nhô hơn miệng tô 5mm (trùng mặt thì nhấp nháy xoáy)
-}
-
 function friedEgg(g: THREE.Group, x: number, y: number, z: number, s = 1): void {
   mesh(g, G.sphere(0.08, 12, 6), EGG_WHITE, { p: [x, y, z], s: [s, 0.18 * s, s * 0.9], cast: false });
   mesh(g, G.sphere(0.035, 10, 8), YOLK, { p: [x + 0.01, y + 0.015, z], s: [1, 0.7, 1], cast: false });
-}
-
-function halfEgg(g: THREE.Group, x: number, y: number, z: number): void {
-  mesh(g, G.sphere(0.045, 10, 8), EGG_WHITE, { p: [x, y, z], s: [1, 0.75, 1.2] });
-  mesh(g, G.sphere(0.024, 8, 6), YOLK, { p: [x, y + 0.03, z], s: [1, 0.4, 1], cast: false });
 }
 
 const glassy = (c: number, o = 0.7) => toon(c, { transparent: true, opacity: o });
@@ -332,6 +322,23 @@ function chiveScatter(g: THREE.Group, cx: number, cz: number, r: number, y: numb
     mesh(g, G.box(0.032, 0.004, 0.007), k % 3 ? 0x3f9e3a : 0x6cbf4a, { p: [cx + Math.cos(a) * d, y + (k % 3) * 0.003, cz + Math.sin(a) * d], r: [0, k * 1.3, 0.1], cast: false });
   }
   for (let k = 0; k < shallot; k++) mesh(g, G.box(0.016, 0.003, 0.01), k % 2 ? 0xb8742a : 0xd9a050, { p: [cx + Math.cos(k * 3.1) * r * 0.5, y + 0.008 + (k % 3) * 0.002, cz + Math.sin(k * 3.1) * r * 0.45], r: [0.3, k, 0.2], cast: false });
+}
+
+/** Lát thịt chashu cuộn: đĩa dày be hồng, viền nâu cháy, vân xoắn nâu ở giữa; nghiêng nhẹ. */
+function chashu(g: THREE.Group, x: number, y: number, z: number, ry: number, r = 0.05, edge = 0xb8743a): void {
+  const c = group(g, { p: [x, y, z], r: [0.12, ry, 0.08] });
+  mesh(c, G.cyl(r, r, 0.016, 16), 0xe6bf9a);
+  mesh(c, G.torus(r, 0.006, 4, 18), edge, { p: [0, 0.004, 0], r: [Math.PI / 2, 0, 0], cast: false });
+  mesh(c, G.torus(r * 0.55, 0.005, 4, 12, Math.PI * 1.5), 0xa8744a, { p: [0.004, 0.009, 0], r: [Math.PI / 2, 0, 0.5], cast: false });
+  mesh(c, G.cyl(r * 0.32, r * 0.32, 0.004, 8), 0xd29a72, { p: [0, 0.009, 0], cast: false });
+}
+
+/** Nửa quả trứng ngâm tương: lòng trắng nâu nhạt, lòng đỏ cam đậm, mặt cắt hướng lên. */
+function ajitama(g: THREE.Group, x: number, y: number, z: number, ry: number): void {
+  const e = group(g, { p: [x, y, z], r: [0, ry, 0] });
+  mesh(e, G.sphere(0.036, 10, 8), 0xe8cf9a, { s: [1.1, 0.75, 1.35] });
+  mesh(e, G.sphere(0.026, 10, 8), 0xfaf0d6, { p: [0, 0.012, 0], s: [1.1, 0.4, 1.3], cast: false });
+  mesh(e, G.sphere(0.017, 8, 6), 0xf08a1c, { p: [0, 0.02, 0], s: [1, 0.55, 1], cast: false });
 }
 
 /** Vỏ sò điệp hình quạt có gân (be / nâu), tai vỏ ở sau; trả về nhóm để rải nhân lên trên. */
@@ -869,20 +876,19 @@ const DISHES: Record<string, (g: THREE.Group) => void> = {
     for (const [px, pz] of [[-0.12, 0.08], [-0.1, 0.1], [0.13, 0.1]]) mesh(g, G.cyl(0.007, 0.007, 0.005, 6), 0x5fae57, { p: [px, 0.004, pz], cast: false }); // hành lá rắc đĩa
   },
   tamagoyaki: (g) => {
-    // 6 khoanh trứng cuộn xếp chéo, mặt cắt xoắn ốc hướng ra trước, hành lá + mè rắc trên; củ cải bào + lá tía tô bên trái
-    for (let i = 0; i < 6; i++) {
-      const s = group(g, { p: [-0.1 + i * 0.054, 0.027, 0.05 - i * 0.02], r: [0, 0.6, 0] });
-      mesh(s, G.box(0.042, 0.05, 0.05), 0xf6cf55);
-      mesh(s, G.box(0.044, 0.012, 0.052), 0xf2bd3a, { p: [0, 0.027, 0], cast: false }); // mặt trên vàng đậm
-      mesh(s, G.box(0.036, 0.036, 0.003), 0xfae38a, { p: [0, 0, 0.0255], cast: false }); // ruột nhạt
-      mesh(s, G.torus(0.017, 0.0032, 4, 14), 0xe0a22e, { p: [0, 0, 0.0275], cast: false });
-      mesh(s, G.torus(0.009, 0.0028, 4, 12), 0xe0a22e, { p: [0.002, 0, 0.0275], cast: false });
-      for (const [px, pz] of [[-0.01, 0.0], [0.008, 0.01], [0.012, -0.012]]) mesh(s, G.cyl(0.004, 0.004, 0.004, 6), 0x5fcf4a, { p: [px, 0.03, pz], cast: false }); // hành lá
-      mesh(s, G.sphere(0.003, 4, 4), 0xfff3d6, { p: [-0.012, 0.03, 0.012], cast: false });
+    // Đĩa dài bầu dục xám xanh: 4 khoanh trứng cuộn xếp chéo, mặt cắt xoắn ốc hướng lên với giăm bông hồng, ớt chuông đỏ, hành lá khoanh; bó hành lá bên cạnh
+    mesh(g, G.cyl(0.19, 0.17, 0.012, 22), 0x7c8892, { p: [0, 0.006, 0], s: [1.05, 1, 0.7], cast: false });
+    for (let i = 0; i < 4; i++) {
+      const s = group(g, { p: [-0.09 + i * 0.06, 0.036, 0.06 - i * 0.04], r: [0, 0.35 - i * 0.05, 0] });
+      mesh(s, G.cyl(0.04, 0.04, 0.055, 14), 0xf0c04a, { s: [1.35, 1, 1] }); // thân trứng cuộn
+      mesh(s, G.torus(0.046, 0.006, 4, 16), 0xc8842a, { p: [0.02, 0.012, 0], r: [Math.PI / 2, 0, 0], s: [1.2, 1, 1], cast: false });
+      mesh(s, G.cyl(0.04, 0.04, 0.004, 14), 0xf8dc7a, { p: [0, 0.029, 0], s: [1.3, 1, 0.95], cast: false }); // mặt cắt
+      for (const [r, a] of [[0.028, 3.6], [0.016, 4.2]]) mesh(s, G.torus(r, 0.0025, 3, 12, Math.PI * 1.6), 0xd49a3a, { p: [0.005, 0.032, 0], r: [Math.PI / 2, 0, a], s: [1.3, 1, 1], cast: false }); // vân xoắn
+      for (let k = 0; k < 3; k++) mesh(s, G.box(0.012, 0.005, 0.01), 0xe89a96, { p: [Math.cos(k * 2.3 + i) * 0.03, 0.033, Math.sin(k * 2.3 + i) * 0.02], r: [0, k + i, 0], cast: false }); // giăm bông
+      for (let k = 0; k < 2; k++) mesh(s, G.box(0.011, 0.005, 0.01), 0xe0341c, { p: [Math.cos(k * 3 + i * 2) * 0.026, 0.034, Math.sin(k * 3 + i * 2) * 0.018], r: [0, k + i, 0], cast: false }); // ớt chuông
+      for (let k = 0; k < 2; k++) mesh(s, G.torus(0.011, 0.0025, 4, 10), 0x5aba3a, { p: [-0.012 + k * 0.016, 0.037 + k * 0.003, 0.004], r: [Math.PI / 2 + 0.2 * k, 0, 0], cast: false }); // hành khoanh
     }
-    mesh(g, G.ico(0.045, 0), 0x3f8f3a, { p: [-0.145, 0.006, -0.03], s: [1.3, 0.16, 1.2], r: [0, 0.6, 0], cast: false }); // lá tía tô
-    mesh(g, G.sphere(0.036, 10, 8), 0xfaf8f0, { p: [-0.145, 0.025, -0.03], s: [1, 0.85, 1] }); // củ cải bào
-    mesh(g, G.sphere(0.017, 8, 6), 0xe8a24a, { p: [-0.145, 0.052, -0.03], s: [1, 0.6, 1], cast: false }); // gừng / cà rốt bào
+    for (let i = 0; i < 4; i++) mesh(g, G.cyl(0.006, 0.006, 0.12, 5), i % 2 ? 0x8ac85a : 0xa6d878, { p: [-0.14 + i * 0.008, 0.02 + (i % 2) * 0.006, -0.1 + i * 0.012], r: [Math.PI / 2, 0, 0.5 + i * 0.05], cast: false }); // bó hành lá
   },
   miso_soup: (g) => {
     // Tô sơn mài đỏ viền đen, canh miso vàng đục, đậu hũ vuông, rong biển wakame, hành lá khoanh; chén cơm phía sau
@@ -951,20 +957,34 @@ const DISHES: Record<string, (g: THREE.Group) => void> = {
     }
   },
   ramen: (g) => {
-    bowl(g, 0xe8c58a, 0x2a1f1a, 0.16);
-    for (let i = 0; i < 3; i++) mesh(g, G.torus(0.04 + i * 0.022, 0.007, 4, 18), 0xf3d98a, { p: [0, 0.1, 0], r: [Math.PI / 2, 0, 0], cast: false });
-    mesh(g, G.cyl(0.04, 0.04, 0.012, 14), 0xd9a07a, { p: [0.05, 0.107, -0.03] }); // chashu
-    halfEgg(g, -0.05, 0.11, -0.02);
-    mesh(g, G.box(0.05, 0.06, 0.004), 0x1f2a1f, { p: [0.0, 0.13, -0.1], r: [-0.3, 0, 0] }); // lá rong biển
-    for (const [x, z] of [[0.0, 0.06], [0.04, 0.05]]) mesh(g, G.cyl(0.008, 0.008, 0.006, 6), 0x5fae57, { p: [x, 0.108, z], cast: false });
+    // Tô sứ trắng viền hoa văn đỏ, nước tương nâu đậm: 2 lát chashu phía trước, 2 nửa trứng ngâm, núi hành lá giữa, rong biển dựng góc, măng, chả cá naruto
+    mesh(g, G.cyl(0.165, 0.11, 0.105, 24), 0xf8f6f0, { p: [0, 0.052, 0] });
+    mesh(g, G.cyl(0.167, 0.166, 0.012, 24), 0xc6392b, { p: [0, 0.092, 0], cast: false }); // viền đỏ
+    mesh(g, G.cyl(0.152, 0.152, 0.006, 24), 0x6a3010, { p: [0, 0.102, 0], cast: false }); // nước dùng
+    for (let i = 0; i < 4; i++) mesh(g, G.torus(0.04 + i * 0.02, 0.006, 4, 18), 0xf0d27a, { p: [0, 0.106, 0], r: [Math.PI / 2, 0, 0], cast: false }); // mì
+    chashu(g, -0.05, 0.116, 0.08, 0.4, 0.052);
+    chashu(g, 0.04, 0.114, 0.095, 0.1, 0.05);
+    ajitama(g, -0.075, 0.118, -0.045, 0.3);
+    ajitama(g, -0.02, 0.118, -0.085, -0.4);
+    for (let k = 0; k < 14; k++) mesh(g, G.torus(0.009, 0.0025, 4, 8), k % 2 ? 0x8ad25a : 0x6cbf4a, { p: [0.0 + Math.cos(k * 2.3) * 0.03, 0.12 + (k % 4) * 0.005, 0.0 + Math.sin(k * 1.9) * 0.025], r: [Math.PI / 2 + k * 0.2, k, 0], cast: false }); // hành lá
+    for (const [x, r] of [[0.07, 0.2], [0.095, -0.25]]) mesh(g, G.box(0.075, 0.09, 0.006), 0x1c2a1c, { p: [x, 0.15, -0.075], r: [0.15, r, 0.3] }); // rong biển
+    for (let k = 0; k < 3; k++) mesh(g, G.capsule(0.01, 0.06), 0xd9b070, { p: [0.095 + k * 0.012, 0.118, 0.0 + k * 0.02], r: [Math.PI / 2, 0, 0.3 + k * 0.1] }); // măng
+    mesh(g, G.cyl(0.026, 0.026, 0.008, 12), 0xfaf6ee, { p: [-0.1, 0.113, 0.03], r: [0.2, 0, 0], cast: false }); // naruto
+    mesh(g, G.torus(0.012, 0.003, 4, 10), 0xe8788a, { p: [-0.1, 0.119, 0.03], r: [Math.PI / 2 + 0.2, 0, 0], cast: false });
   },
   udon: (g) => {
-    bowl(g, 0xf3e3b8, 0xd9433a, 0.15);
-    for (let i = 0; i < 3; i++) mesh(g, G.torus(0.035 + i * 0.026, 0.011, 5, 18), 0xfffaf0, { p: [0, 0.1, 0], r: [Math.PI / 2, 0, 0], cast: false });
-    for (const [x, z] of [[0.04, 0.03], [-0.04, -0.03]]) {
-      mesh(g, G.sphere(0.02, 8, 6), 0x8a5a35, { p: [x, 0.118, z], s: [1, 0.6, 1] });
-      mesh(g, G.cyl(0.007, 0.009, 0.02, 6), 0xf3e9d2, { p: [x, 0.108, z], cast: false });
-    }
+    // Tô gốm kem viền xanh đậm, nước dùng nâu vàng: sợi udon trắng to, thịt bò xào hành tây đầy giữa, cải bó xôi, naruto, tempura vụn vàng, hành lá
+    mesh(g, G.cyl(0.165, 0.11, 0.105, 24), 0xe8dcc4, { p: [0, 0.052, 0] });
+    mesh(g, G.torus(0.165, 0.007, 4, 24), 0x2a3a5a, { p: [0, 0.104, 0], r: [Math.PI / 2, 0, 0], cast: false });
+    mesh(g, G.cyl(0.152, 0.152, 0.006, 24), 0xc88a3a, { p: [0, 0.102, 0], cast: false }); // nước dùng
+    for (let i = 0; i < 6; i++) mesh(g, G.torus(0.05 + i * 0.016, 0.0125, 5, 22, Math.PI * (1.4 + (i % 3) * 0.2)), 0xfdf6e6, { p: [0, 0.108 + (i % 2) * 0.004, 0.0], r: [Math.PI / 2 + (i % 2) * 0.1, 0, i * 1.1], cast: false }); // udon
+    for (let k = 0; k < 22; k++) mesh(g, G.box(0.02, 0.012 + (k % 3) * 0.004, 0.016), k % 3 ? 0x6a3a22 : 0x8a5030, { p: [Math.cos(k * 2.4) * 0.06 * (0.3 + (k % 5) / 5), 0.12 + (k % 4) * 0.006, Math.sin(k * 1.9) * 0.055 * (0.3 + (k % 4) / 4)], r: [k * 0.3, k, k * 0.2], cast: false }); // thịt bò
+    for (let k = 0; k < 6; k++) mesh(g, G.box(0.03, 0.004, 0.012), 0xeed8a0, { p: [Math.cos(k * 2.9) * 0.05, 0.13 + (k % 3) * 0.003, Math.sin(k * 2.3) * 0.045], r: [0, k, 0.2], cast: false }); // hành tây
+    for (let k = 0; k < 8; k++) mesh(g, G.ico(0.024, 0), k % 2 ? 0x1f4a22 : 0x2a5a2a, { p: [-0.09 + (k % 3) * 0.02, 0.114 + (k % 2) * 0.006, -0.07 + (k % 3) * 0.012], r: [k, k * 2, 0], s: [1.3, 0.35, 0.8], cast: false }); // cải bó xôi
+    mesh(g, G.cyl(0.03, 0.03, 0.008, 12), 0xfaf6ee, { p: [-0.095, 0.116, 0.02], r: [0.2, 0, 0], cast: false }); // naruto
+    mesh(g, G.torus(0.014, 0.0035, 4, 10), 0xe8788a, { p: [-0.095, 0.122, 0.02], r: [Math.PI / 2 + 0.2, 0, 0], cast: false });
+    for (let k = 0; k < 14; k++) mesh(g, G.sphere(0.012, 5, 4), k % 2 ? 0xf2d060 : 0xe4b848, { p: [0.08 + Math.cos(k * 2.4) * 0.03, 0.115 + (k % 3) * 0.006, -0.065 + Math.sin(k * 1.9) * 0.03], cast: false }); // tempura vụn
+    for (let k = 0; k < 7; k++) mesh(g, G.box(0.012, 0.012, 0.012), k % 2 ? 0x3fb83a : 0x5ad04a, { p: [Math.cos(k * 2.3) * 0.016, 0.14 + (k % 2) * 0.004, Math.sin(k * 1.9) * 0.016], r: [0, k, 0], cast: false }); // hành lá
   },
   takoyaki: (g) => {
     takoBoat(g);
@@ -1023,22 +1043,35 @@ const DISHES: Record<string, (g: THREE.Group) => void> = {
   },
   // ----- Quán Nhật: xe ramen -----
   shoyu_ramen: (g) => {
-    bowl(g, 0x9a5a2a, 0x2a1f1a, 0.16);
-    for (let i = 0; i < 3; i++) mesh(g, G.torus(0.04 + i * 0.022, 0.007, 4, 18), 0xf3d98a, { p: [0, 0.1, 0], r: [Math.PI / 2, 0, 0], cast: false });
-    mesh(g, G.cyl(0.04, 0.04, 0.012, 14), 0xd9a07a, { p: [0.05, 0.107, -0.03] });
-    halfEgg(g, -0.05, 0.11, -0.02);
-    mesh(g, G.box(0.05, 0.06, 0.004), 0x1f2a1f, { p: [0.0, 0.13, -0.1], r: [-0.3, 0, 0] });
-    for (const [x, z] of [[0.0, 0.07], [0.04, 0.06], [-0.04, 0.07]]) mesh(g, G.box(0.03, 0.004, 0.008), 0xd8b45a, { p: [x, 0.108, z], r: [0, x * 15, 0], cast: false }); // măng
-    for (const [x, z] of [[0.07, 0.04], [0.08, 0.02]]) mesh(g, G.cyl(0.008, 0.008, 0.006, 6), 0x5fae57, { p: [x, 0.108, z], cast: false });
+    // Tô gốm nâu sọc, nước tương nâu cam, mì sợi nhỏ xoắn: chả cá naruto, nửa trứng lòng đào, hành lá, thịt băm, tàu hũ chiên sợi
+    mesh(g, G.cyl(0.16, 0.1, 0.1, 22), 0xb08a5c, { p: [0, 0.05, 0] });
+    for (const y of [0.03, 0.07]) mesh(g, G.torus(0.14 - (0.07 - y) * 0.6, 0.007, 4, 22), 0x7a5a38, { p: [0, y, 0], r: [Math.PI / 2, 0, 0], cast: false }); // sọc bát
+    mesh(g, G.torus(0.16, 0.008, 4, 22), 0x9a7a4c, { p: [0, 0.1, 0], r: [Math.PI / 2, 0, 0], cast: false });
+    mesh(g, G.cyl(0.148, 0.148, 0.006, 22), 0xb86a1c, { p: [0, 0.102, 0], cast: false }); // nước dùng
+    for (let i = 0; i < 6; i++) mesh(g, G.torus(0.025 + i * 0.02, 0.0045, 4, 20), 0xf0cf84, { p: [0, 0.106 + (i % 2) * 0.003, 0.0], r: [Math.PI / 2 + (i % 2) * 0.12, 0, i], cast: false }); // mì sợi nhỏ
+    mesh(g, G.cyl(0.03, 0.03, 0.008, 12), 0xfaf6ee, { p: [-0.09, 0.116, -0.07], r: [0.2, 0, 0], cast: false }); // naruto
+    mesh(g, G.torus(0.014, 0.0035, 4, 10), 0xe8788a, { p: [-0.09, 0.122, -0.07], r: [Math.PI / 2 + 0.2, 0, 0], cast: false });
+    const eg = group(g, { p: [-0.075, 0.118, 0.04], r: [0, 0.3, 0] });
+    mesh(eg, G.sphere(0.04, 10, 8), 0xfbf6e8, { s: [1.1, 0.7, 1.3] });
+    mesh(eg, G.sphere(0.024, 8, 6), 0xf59a1c, { p: [0, 0.014, 0], s: [1, 0.5, 1], cast: false });
+    for (let k = 0; k < 9; k++) mesh(g, G.box(0.014, 0.012, 0.014), k % 2 ? 0x3fb83a : 0x5ad04a, { p: [-0.02 + Math.cos(k * 2.3) * 0.045, 0.117 + (k % 2) * 0.004, -0.045 + Math.sin(k * 1.9) * 0.03], r: [0, k, 0], cast: false }); // hành lá
+    for (let k = 0; k < 7; k++) mesh(g, G.sphere(0.008, 4, 3), 0x7a3a22, { p: [0.04 + Math.cos(k * 2.6) * 0.03, 0.115 + (k % 3) * 0.003, 0.04 + Math.sin(k * 1.7) * 0.03], s: [1.2, 0.8, 1], cast: false }); // thịt băm
+    for (let k = 0; k < 6; k++) mesh(g, G.box(0.065, 0.01, 0.016), k % 2 ? 0xd8a860 : 0xc8903c, { p: [0.06, 0.118 + k * 0.001, -0.08 + k * 0.012], r: [0, 0.5 + k * 0.08, 0], cast: false }); // tàu hũ chiên
   },
   tonkotsu_ramen: (g) => {
-    bowl(g, 0xf4e6c8, 0x2a1f1a, 0.16);
-    for (let i = 0; i < 3; i++) mesh(g, G.torus(0.04 + i * 0.022, 0.007, 4, 18), 0xf6dc8c, { p: [0, 0.1, 0], r: [Math.PI / 2, 0, 0], cast: false });
-    for (const [x, z] of [[0.05, -0.03], [0.06, 0.02]]) mesh(g, G.cyl(0.038, 0.038, 0.012, 14), 0xe0a98a, { p: [x, 0.107, z] });
-    halfEgg(g, -0.05, 0.11, -0.02);
-    mesh(g, G.box(0.05, 0.06, 0.004), 0x1f2a1f, { p: [0.0, 0.13, -0.1], r: [-0.3, 0, 0] });
-    for (const [x, z] of [[-0.02, 0.06], [0.02, 0.07]]) mesh(g, G.box(0.03, 0.005, 0.006), 0xe5463c, { p: [x, 0.108, z], r: [0, x * 30, 0], cast: false }); // gừng đỏ
-    mesh(g, G.cyl(0.015, 0.015, 0.004, 8), 0x2a1a14, { p: [-0.08, 0.108, 0.03], cast: false }); // dầu tỏi đen
+    // Tô trắng viền đen, nước dùng xương hầm trắng đục: 2 lát chashu cuộn, mộc nhĩ đen thái sợi, măng, 2 nửa trứng lòng đào, rong biển, hành lá
+    mesh(g, G.cyl(0.165, 0.11, 0.105, 24), 0xfafafa, { p: [0, 0.052, 0] });
+    mesh(g, G.torus(0.165, 0.005, 4, 24), 0x1c1a1a, { p: [0, 0.104, 0], r: [Math.PI / 2, 0, 0], cast: false });
+    mesh(g, G.cyl(0.155, 0.155, 0.006, 24), 0xf2dfae, { p: [0, 0.102, 0], cast: false }); // nước dùng
+    for (let i = 0; i < 4; i++) mesh(g, G.torus(0.03 + i * 0.016, 0.0035, 4, 20), 0xf8ecc8, { p: [0.0, 0.106, 0.0], r: [Math.PI / 2, 0, i], cast: false }); // mì mảnh
+    chashu(g, -0.075, 0.116, 0.035, 0.2, 0.052, 0xa8643a);
+    chashu(g, -0.03, 0.114, 0.085, -0.3, 0.052, 0xa8643a);
+    for (let k = 0; k < 7; k++) mesh(g, G.torus(0.014, 0.0028, 3, 8, Math.PI * 1.4), 0x2a1f1c, { p: [-0.1 + (k % 4) * 0.02, 0.112 + (k % 3) * 0.003, -0.075 + (k % 3) * 0.012], r: [Math.PI / 2, 0, k * 1.1], cast: false }); // mộc nhĩ
+    for (let k = 0; k < 3; k++) mesh(g, G.box(0.014, 0.006, 0.05), 0xe8cf88, { p: [-0.02 + k * 0.016, 0.114, -0.07], r: [0, 0.4 - k * 0.3, 0] }); // măng
+    ajitama(g, 0.075, 0.118, -0.045, 0.1);
+    ajitama(g, 0.085, 0.118, 0.02, -0.1);
+    mesh(g, G.box(0.04, 0.09, 0.006), 0x1c2a1c, { p: [0.13, 0.15, -0.01], r: [0, 0.7, 0.35] }); // rong biển
+    for (let k = 0; k < 12; k++) mesh(g, G.torus(0.01, 0.0025, 4, 8), k % 2 ? 0x8ad25a : 0x6cbf4a, { p: [0.03 + Math.cos(k * 2.3) * 0.025, 0.115 + (k % 3) * 0.003, 0.07 + Math.sin(k * 1.9) * 0.02], r: [Math.PI / 2 + k * 0.2, k, 0], cast: false }); // hành
   },
   gyoza: (g) => {
     // 8 há cảo xếp tia quanh chén nước chấm: nửa mặt vàng cháy, nếp gấp, đuôi chỉa ra ngoài, hành + mè
