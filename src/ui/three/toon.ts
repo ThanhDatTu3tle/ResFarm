@@ -164,13 +164,47 @@ const bubbleTextures = new Map<string, THREE.Texture>();
  * (📖 cần menu, 😊 chọn xong món, mặt theo tâm trạng, các món đã gọi). Texture có cache theo nội dung.
  * Luôn vẽ đè lên cảnh (không bị quầy / mái quầy / tường che - vd bàn dơ ở quầy chữ L quán Nhật).
  */
+/** Hình món ăn (data URL chụp từ model 3D) theo id công thức; do nơi dùng gán (toon.ts không import được models / itemicons - vòng lặp import). */
+let dishArt: ((recipeId: string) => string) | null = null;
+export function setDishArt(f: (recipeId: string) => string): void {
+  dishArt = f;
+}
+const dishImages = new Map<string, HTMLImageElement>();
+/** Ảnh món chưa nạp xong trong lần vẽ bong bóng hiện tại (vẽ lại khi xong). */
+let dishLoads: Promise<unknown>[] = [];
+
+/**
+ * Icon dạng `dish:<id>~<emoji>` = món ăn: vẽ ảnh model 3D của món (nếu có), chưa có / chưa nạp xong thì vẽ emoji dự phòng.
+ */
+function drawBubbleIcon(c: CanvasRenderingContext2D, icon: string, cx: number, cy: number, size: number): void {
+  if (!icon.startsWith('dish:')) {
+    drawIcon(c, icon, cx, cy, size, EMOJI_FONT);
+    return;
+  }
+  const [id, emoji = '🍽️'] = icon.slice(5).split('~');
+  const url = dishArt?.(id) ?? '';
+  if (url) {
+    let img = dishImages.get(url);
+    if (!img) {
+      img = new Image();
+      img.src = url;
+      dishImages.set(url, img);
+    }
+    if (img.complete && img.naturalWidth) {
+      c.drawImage(img, cx - size / 2, cy - size / 2 + 2, size, size);
+      return;
+    }
+    dishLoads.push(img.decode().catch(() => undefined));
+  }
+  drawIcon(c, emoji, cx, cy, size * 0.85, EMOJI_FONT);
+}
+
 export function bubbleSprite(icons: string[], size = 0.62, bg?: string | null): THREE.Sprite {
   const key = icons.join('|') + (bg ? `#${bg}` : '');
   let tex = bubbleTextures.get(key);
   const n = Math.max(1, icons.length);
   const w = 64 + 96 * n;
-  if (!tex) {
-    tex = canvasTexture(w, 168, (c) => {
+  const build = (): THREE.Texture => canvasTexture(w, 168, (c) => {
       const r = 46;
       // Có màu bàn thì tô nền theo màu đó (viền đậm hơn) để người chơi so với món đang cầm
       c.fillStyle = bg ?? '#fffaf1';
@@ -185,11 +219,24 @@ export function bubbleSprite(icons: string[], size = 0.62, bg?: string | null): 
       c.stroke();
       // che nét viền giữa thân và đuôi bong bóng
       c.fillRect(w / 2 - 14, 120, 28, 12);
-      icons.forEach((icon, i) => drawIcon(c, icon, 32 + 48 + i * 96, 68, 92, EMOJI_FONT));
+      icons.forEach((icon, i) => drawBubbleIcon(c, icon, 32 + 48 + i * 96, 68, 92));
     });
-    bubbleTextures.set(key, tex);
+  let loads: Promise<unknown>[] = [];
+  if (!tex) {
+    dishLoads = [];
+    tex = build();
+    loads = dishLoads;
+    if (!loads.length) bubbleTextures.set(key, tex);
   }
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
+  // Ảnh món chưa nạp xong lúc vẽ (đang vẽ tạm emoji): nạp xong vẽ lại bong bóng bằng ảnh món
+  if (loads.length)
+    void Promise.all(loads).then(() => {
+      const done = build();
+      bubbleTextures.set(key, done);
+      sprite.material.map = done;
+      sprite.material.needsUpdate = true;
+    });
   sprite.center.set(0.5, 0);
   sprite.scale.set((size * w) / 168, size, 1);
   sprite.renderOrder = 20;
