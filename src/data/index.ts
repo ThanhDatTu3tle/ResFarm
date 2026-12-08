@@ -12,7 +12,7 @@ import { stalls } from './market';
 import { recipes } from './recipes';
 import { room, staff, tables, upgrades } from './restaurant';
 import { weathers } from './weather';
-import type { StreetCartKind, ShopStage, Balance, CountryDef, CuisineDef, CuisineId, ShopLineDef, MillTypeDef, ItemDef, ProducerDef, RecipeDef, SlotTypeDef, DecorDef, DecorSlot, RoomDef, StaffDef, StallDef, TableDef, UpgradeDef, WeatherDef, SlotType, QuestDef, RegularDef, PropDef, PetDef, TableKindDef } from './types';
+import type { StreetCartKind, ShopStage, Balance, CountryDef, CountryId, CuisineDef, CuisineId, ShopLineDef, MillTypeDef, ItemDef, ProducerDef, RecipeDef, SlotTypeDef, DecorDef, DecorSlot, RoomDef, StaffDef, StallDef, TableDef, UpgradeDef, WeatherDef, SlotType, QuestDef, RegularDef, PropDef, PetDef, TableKindDef } from './types';
 
 export * from './types';
 
@@ -173,8 +173,10 @@ export function validateContent(c: Content): string[] {
   }
   for (const cu of c.cuisines.all()) {
     for (const slot of ['floor', 'wall', 'furniture'] satisfies DecorSlot[]) {
-      const defaults = defaultDecor(c, cu.id).filter((d) => d.slot === slot);
-      if (defaults.length !== 1 || defaults[0].cost !== 0) errors.push(`quán ${cu.id}, nội thất "${slot}": cần đúng 1 món mặc định giá 0`);
+      for (const country of ['vn', 'jp', 'kr'] satisfies CountryId[]) { // xe đẩy lề đường: mỗi nước có bộ mặc định riêng
+        const defaults = defaultDecor(c, cu.id, country).filter((d) => d.slot === slot);
+        if (defaults.length !== 1 || defaults[0].cost !== 0) errors.push(`quán ${cu.id} (${country}), nội thất "${slot}": cần đúng 1 món mặc định giá 0`);
+      }
     }
   }
   if (!c.weathers.all().length) errors.push('cần ít nhất 1 kiểu thời tiết');
@@ -202,20 +204,27 @@ export function roomFor(c: Content, cuisine: CuisineId): RoomDef {
 }
 
 /** Nội thất bán cho quán phong cách này (món riêng của quán + món dùng chung). */
-export function decorFor(c: Content, cuisine: CuisineId): DecorDef[] {
-  return c.decor.all().filter((d) => decorAllowed(d, cuisine));
+export function decorFor(c: Content, cuisine: CuisineId, country?: CountryId): DecorDef[] {
+  return c.decor.all().filter((d) => decorAllowed(d, cuisine, country));
+}
+
+/** Nước của ván (theo dòng quán đang chơi) - để lọc nội thất lề đường theo nước. */
+export function stateCountry(c: Content, s: { line: string }): CountryId {
+  return c.lines.get(s.line).country;
 }
 
 /** Món nội thất này có bán cho quán phong cách `cuisine` không (cuisine / cuisines / exclude). */
-export function decorAllowed(d: DecorDef, cuisine: CuisineId): boolean {
+export function decorAllowed(d: DecorDef, cuisine: CuisineId, country?: CountryId): boolean {
   if (d.cuisine && d.cuisine !== cuisine) return false;
+  if (country && d.countries && !d.countries.includes(country)) return false;
+  if (country && d.excludeCountries?.includes(country)) return false;
   if (d.cuisines && !d.cuisines.includes(cuisine)) return false;
   return !d.exclude?.includes(cuisine);
 }
 
 /** Nội thất có sẵn từ đầu của quán phong cách này (mỗi slot một món). */
-export function defaultDecor(c: Content, cuisine: CuisineId): DecorDef[] {
-  return decorFor(c, cuisine).filter((d) => d.isDefault);
+export function defaultDecor(c: Content, cuisine: CuisineId, country?: CountryId): DecorDef[] {
+  return decorFor(c, cuisine, country).filter((d) => d.isDefault);
 }
 
 /** Giống này trồng / nuôi được ở loại ô này không (ô chính hoặc alsoIn). */

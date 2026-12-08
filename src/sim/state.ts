@@ -591,7 +591,7 @@ export function createInitialState(content: Content, seed: number, cuisine: Cuis
     .map((r) => r.id);
   const inventory: Record<string, number> = {};
   for (const s of cart ? line.cart.startInventory : content.cuisines.get(cuisine).startInventory) inventory[s.item] = s.qty;
-  const decor = defaultDecor(content, cart ? 'oc' : cuisine); // xe đẩy lề đường: nội thất lề đường (nền xi măng, bàn nhựa)
+  const decor = defaultDecor(content, cart ? 'oc' : cuisine, line.country); // xe đẩy lề đường: nội thất lề đường (nền xi măng, bàn nhựa)
 
   return {
     version: SAVE_VERSION,

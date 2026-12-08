@@ -425,6 +425,10 @@ export interface DecorDef {
   cuisines?: CuisineId[];
   /** Không bán cho các quán này (món dùng chung nhưng không hợp chất quán, vd sàn gỗ óc chó ở quán Việt). */
   exclude?: CuisineId[];
+  /** Chỉ bán cho ván của các nước này (xe đẩy lề đường mỗi nước một kiểu bàn ghế). Bỏ trống = nước nào cũng được. */
+  countries?: CountryId[];
+  /** Không bán cho ván của các nước này. */
+  excludeCountries?: CountryId[];
   /** Màu cho tầng hiển thị, dạng 0xRRGGBB; tên khoá theo slot (xem decor.ts). */
   colors: Record<string, number>;
   /** Sàn có hoa văn (tầng hiển thị vẽ texture thay cho sọc hai màu): 'encaustic' = gạch bông - `a` nền, `b` hoa văn · 'ngocdo' = gạch men ngọc đỏ · 'terracotta' = gạch xưa. */

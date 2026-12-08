@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Game } from '../../sim/game';
 import { tableById, tablePos } from '../../sim/layout';
 import { activeTables } from '../../sim/systems/customers';
-import { isOpenAir, needsUmbrella, umbrellaStash, umbrellasOf } from '../../sim/systems/umbrellas';
+import { isOpenAir, needsUmbrella, umbrellaRack, umbrellasOf } from '../../sim/systems/umbrellas';
 import type { Env, Pick } from './stage';
 import { bubbleSprite, G, group, mesh } from './toon';
 
@@ -14,11 +14,13 @@ import { bubbleSprite, G, group, mesh } from './toon';
 const COLORS = [0xe0553c, 0xf0b43a, 0x4aa3b8, 0x7bb661];
 
 /** Dù: kích thước tán `open` 0 (gấp thành cây dài) → 1 (bung hết). Gốc ở chân cột, cao ~2.4. */
-function makeParasol(color: number): { g: THREE.Group; canopy: THREE.Group } {
+function makeParasol(color: number, arm = 0): { g: THREE.Group; canopy: THREE.Group } {
   const g = new THREE.Group();
   mesh(g, G.cyl(0.05, 0.07, 2.35, 8), 0x8a6a45, { p: [0, 1.18, 0] });
   mesh(g, G.cyl(0.22, 0.28, 0.07, 10), 0x6e6a64, { p: [0, 0.04, 0] }); // đế
   const canopy = group(g, { p: [0, 2.3, 0] });
+  g.userData.arm = arm;
+  if (arm) mesh(g, G.box(arm, 0.05, 0.05), 0x8a6a45, { p: [-arm / 2, 2.28, 0] }); // tay đỡ nối cột sang tán
   mesh(canopy, G.cone(1, 0.55, 8), color, { p: [0, 0.2, 0] });
   mesh(canopy, G.cone(0.62, 0.4, 8), 0xfff1d0, { p: [0, 0.34, 0], s: [1, 1, 1] }); // vành sọc kem
   mesh(canopy, G.sphere(0.07, 8, 6), 0x6e4a2a, { p: [0, 0.52, 0] });
@@ -26,9 +28,10 @@ function makeParasol(color: number): { g: THREE.Group; canopy: THREE.Group } {
 }
 
 /** Đặt độ bung của tán dù. */
-function setOpen(p: { canopy: THREE.Group }, k: number, radius: number): void {
+function setOpen(p: { g: THREE.Group; canopy: THREE.Group }, k: number, radius: number): void {
   const w = 0.12 + 0.88 * k;
   p.canopy.scale.set(radius * w, 1 + (1 - k) * 0.9, radius * w);
+  p.canopy.position.x = -(p.g.userData.arm ?? 0) * k;
   p.canopy.position.y = 2.3 - (1 - k) * 0.45;
 }
 
@@ -89,7 +92,7 @@ export class UmbrellaView {
     // --- Chỗ cất: dù gấp dựa vào chồng bàn ghế ---
     const free = Math.max(0, u.owned - u.open.length - (pushing ? 1 : 0));
     const key = `${free}`;
-    const at = umbrellaStash(ctx);
+    const at = umbrellaRack(ctx);
     this.stash.position.set(this.wx(at.x), 0, this.wz(at.y));
     if (key !== this.stashKey) {
       this.stashKey = key;
@@ -130,7 +133,9 @@ export class UmbrellaView {
       const t = tableById(ctx, id);
       if (!t) continue;
       if (!v) {
-        const p = makeParasol(COLORS[this.views.size % COLORS.length]);
+        // Cột dù cắm bên cạnh bàn (không xuyên qua mặt bàn), tay đỡ đưa tán ra che giữa bàn
+        const arm = t.w / 55 / 2 + 0.3;
+        const p = makeParasol(COLORS[this.views.size % COLORS.length], arm);
         const g = group(this.root);
         g.add(p.g);
         const radius = t.seats >= 4 ? 1.75 : 1.4;
@@ -140,7 +145,7 @@ export class UmbrellaView {
         g.userData.pick = { type: 'table', id } satisfies Pick;
       }
       const at = tablePos(ctx, t);
-      v.g.position.set(this.wx(at.x), 0, this.wz(at.y));
+      v.g.position.set(this.wx(at.x) + t.w / 55 / 2 + 0.3, 0, this.wz(at.y));
       v.g.visible = true;
       v.retiring = false;
     }

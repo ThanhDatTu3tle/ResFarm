@@ -1,5 +1,5 @@
 import { spend } from '../helpers';
-import { decorFor, defaultDecor, lineRecipes, siteCuisine } from '../../data';
+import { decorFor, defaultDecor, lineRecipes, siteCuisine, stateCountry } from '../../data';
 import { activeTables, canPlaceProp, canPlaceTable, findFreeSpot, footprint, freeArtSlot, hasWalls, LAYOUT_GRID, occupiedSeats, propRect, roomOf, tableById, withRotation } from '../layout';
 import { TABLE_CAPS, TABLE_EXTRA_BY_TIER } from './helpers';
 import { OWNER_NAME_MAX, type GameState, type PropState } from '../state';
@@ -253,9 +253,9 @@ export const homeSystem: System = {
       if (!spend(ctx, line.shopCost)) return fail('Không đủ tiền thuê mặt bằng.');
       state.stage = 'shop';
       // Nội thất lề đường (nền xi măng, bàn nhựa) bỏ lại ở vỉa hè (không hoàn tiền: đã dùng rồi), quán mới dùng nội thất mặc định của quán
-      const allowedDecor = new Set(decorFor(content, state.cuisine).map((d) => d.id));
+      const allowedDecor = new Set(decorFor(content, state.cuisine, stateCountry(content, state)).map((d) => d.id));
       state.decor.owned = state.decor.owned.filter((id) => allowedDecor.has(id));
-      for (const def of defaultDecor(content, state.cuisine)) {
+      for (const def of defaultDecor(content, state.cuisine, stateCountry(content, state))) {
         if (!state.decor.owned.includes(def.id)) state.decor.owned.push(def.id);
         state.decor.equipped[def.slot] = def.id;
       }
