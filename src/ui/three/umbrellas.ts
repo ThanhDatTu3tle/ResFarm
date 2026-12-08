@@ -114,7 +114,9 @@ export class UmbrellaView {
     const raining = needsUmbrella(ctx);
     const want = raining || u.open.length > 0 || pushing != null;
     const label = raining ? (u.owned > u.open.length + (pushing ? 1 : 0) ? '⛱️' : '💰') : '⛱️';
-    if (want && !pushing) {
+    // Đã mua đủ dù cho mọi bàn thì không còn gì để mua: bỏ bong bóng túi tiền
+    const full = label === '💰' && u.owned >= activeTables(ctx).filter((t) => !t.takeaway).length;
+    if (want && !pushing && !full) {
       if (!this.bubble || this.bubble.userData.label !== label) {
         if (this.bubble) this.stash.remove(this.bubble);
         this.bubble = bubbleSprite([label], 0.7);

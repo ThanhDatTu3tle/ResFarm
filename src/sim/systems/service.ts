@@ -467,8 +467,8 @@ function stepWorker(ctx: SimContext, w: WaiterState, dt: number): void {
     if (act(ctx, task, w)) {
       const i = w.tasks.indexOf(task);
       if (i >= 0) w.tasks.splice(i, 1);
-      // Mang menu, dọn bàn không tốn sức; ghi món, bưng, lau sàn mỗi việc tốn 1
-      if (task.kind !== 'clean' && task.kind !== 'menu' && task.kind !== 'umbrella' && spendEnergy(ctx, w)) return;
+      // Mang menu, dọn bàn không tốn sức; ghi món, bưng, lau sàn, dựng / thu dù mỗi việc tốn 1
+      if (task.kind !== 'clean' && task.kind !== 'menu' && spendEnergy(ctx, w)) return;
     }
   }
 }
