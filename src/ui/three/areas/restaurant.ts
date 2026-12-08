@@ -1785,6 +1785,11 @@ export class RestaurantArea implements Area {
    * Bấm vào bãi đất hoang: chỉ mở được lô sát quán (lô kế tiếp = hạng hiện tại) - trả tâm lô đó (toạ độ thế giới) để camera lướt tới,
    * và cho lô đó sáng nhấp nháy. null = đã hạng cao nhất.
    */
+  /** Thôi nhấp nháy lô đất (người chơi đóng bảng Mở rộng quán). */
+  stopLotFlash(): void {
+    this.wasteland?.stopFlash();
+  }
+
   focusNextLot(): { x: number; z: number } | null {
     const lot = this.game.state.restaurant.tier;
     const c = this.wasteland?.centerOf(lot);

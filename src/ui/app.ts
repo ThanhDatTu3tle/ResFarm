@@ -178,7 +178,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     <div id="toasts"></div>
     <div id="toasts-left"></div>
     ${preview ? previewBarHtml(content, preview, cart && line ? content.lines.get(line).cart.name : null) : ''}
-    ${visit ? visitBarHtml(game.state) : ''}
+    ${visit ? visitBarHtml(game.state, farmUnlocked(game.ctx)) : ''}
     <div id="photobar"><button class="primary" data-ui="snap">📸 Chụp ảnh quán</button><button data-ui="photo:close">✕ Thoát</button></div>
     <div id="rotate">
       <div class="big">📱↻</div>
@@ -715,6 +715,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     // Đóng bảng Chợ thì camera lướt về toàn cảnh chợ
     if (lastDrawer === 'market' && ui.drawer !== 'market' && ui.area === 'market') stage.unfocus();
     // Đóng bảng nhỏ "Mở rộng quán" thì camera lùi về toàn cảnh quán (trừ lúc đang chuyển cảnh lên hạng - tự lo camera)
+    if (lastDrawer === 'lot' && ui.drawer !== 'lot') restaurant.stopLotFlash();
     if (lastDrawer === 'lot' && ui.drawer !== 'lot' && ui.area === 'restaurant' && !upgradeBusy) stage.unfocus();
     lastDrawer = ui.drawer;
 
@@ -865,8 +866,8 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
 
   // Bấm vào vật thể trong cảnh 3D (đang thăm quán: chỉ cho bấm nhà kính / sạp chợ để đi vào xem)
   stage.onPick = (pick: Pick, held: number) => (visit && pick.type !== 'building' && pick.type !== 'stall' ? undefined : onPick(pick, held));
-  /** Góc camera cố định khi xem bãi đất hoang: chéo từ phía trước bên phải, cách tâm lô ~22 m. */
-  const LOT_VIEW: [number, number, number] = [7.4, 5.9, 20.2];
+  /** Góc camera cố định khi xem bãi đất hoang: chéo từ phía trước bên phải, cách tâm lô ~14 m (gần, góc thấp để thấy rõ rác và rào). */
+  const LOT_VIEW: [number, number, number] = [6, 4.6, 12];
   const onPick = (pick: Pick, _held: number) => {
     if (pick.type === 'slot') {
       // Bác đang ở chợ / kiệt sức: nhắc (vẫn mở bảng để xem)
@@ -1197,7 +1198,12 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     }
     else if (action === 'slot') ui.selectedSlot = ui.selectedSlot === arg ? null : arg;
     else if (action === 'stall') ui.selectedStall = arg || null;
-    else if (action === 'tipTry') {
+    else if (action === 'tipRain') {
+      // Thẻ mẹo mưa: mở thẳng Siêu thị ở tab Trang thiết bị (có cây dù)
+      run({ type: 'tip/seen', id: 'rain' });
+      ui.shopTab = 'equipment';
+      ui.drawer = 'shop';
+    } else if (action === 'tipTry') {
       // Thẻ mẹo: đánh dấu đã xem rồi bật luôn chế độ sắp xếp để người chơi kéo thử
       run({ type: 'tip/seen', id: arg });
       setArea('restaurant');
@@ -1685,11 +1691,11 @@ function prepareVisit(game: Game): void {
 }
 
 /** Thanh trên cùng khi thăm quán: quán của ai, mùa / năm của chủ quán, chuyển khu, nút về quán mình. */
-function visitBarHtml(state: GameState): string {
+function visitBarHtml(state: GameState, farm: boolean): string {
   const cal = calendarOf(state.clock.day);
   return `<div id="preview-fade"></div><div id="visit-bar">
     <div class="vb-text"><b>🏡 Quán của ${esc(ownerName(state.owner))}</b><span>${esc(state.profile.name)} · Mùa ${esc(seasons[cal.season]?.name ?? '')}, năm ${cal.year}</span></div>
-    <div class="vb-areas"><button data-ui="area:farm">🌾 Vườn</button><button data-ui="area:restaurant">🏠 Quán</button><button data-ui="area:market">🧺 Chợ</button></div>
+    <div class="vb-areas">${farm ? '<button data-ui="area:farm">🌾 Vườn</button>' : ''}<button data-ui="area:restaurant">🏠 Quán</button><button data-ui="area:market">🧺 Chợ</button></div>
     <button class="primary" data-ui="visit:home">← Về quán mình</button>
   </div>`;
 }

@@ -2,6 +2,7 @@ import { itemIcon } from './three/itemicons';
 import type { Game } from '../sim/game';
 import { needOf, readyOrders } from '../sim/systems/service';
 import { farmChecklist, tutorialFrozen, tutorialNeed } from '../sim/systems/tutorial';
+import { isOpenAir, needsUmbrella, umbrellasOf } from '../sim/systems/umbrellas';
 import { cmd, esc } from './dom';
 import type { UiState } from './panels';
 
@@ -145,6 +146,19 @@ export function mealCoachTip(game: Game): string {
 export function featureTipHtml(game: Game, ui: UiState): string {
   const { state } = game;
   const r = state.restaurant;
+  // Mưa lần đầu ở quán lề đường: chỉ chỗ mua dù (Siêu thị → Trang thiết bị)
+  if (!state.tutorial && !ui.photo && ui.area === 'restaurant' && !ui.editLayout && isOpenAir(game.ctx) && needsUmbrella(game.ctx) && !r.seenTips?.includes('rain')) {
+    const have = umbrellasOf(r).owned;
+    const how = have
+      ? 'Bấm vào chỗ cất dù (sau chồng bàn ghế) rồi chọn bàn để nhân viên đẩy dù ra.'
+      : `Vào <b>Siêu thị → Trang thiết bị</b> mua dù cho các bàn (${game.content.balance.umbrella.price} xu / cây), rồi bấm chỗ cất dù để đẩy ra bàn.`;
+    const shop = have ? '' : `<button class="mini primary"${uiAttr('tipRain:shop')}>🛒 Mở Siêu thị</button>`;
+    return `<div class="coach" data-key="tip-rain">
+    <div class="coach-head"><em>Mẹo mới</em><b>🌧️ Trời mưa rồi!</b></div>
+    <div class="coach-body">Quán lề đường không có mái nên khách chỉ ngồi bàn <b>có dù</b>. ${how}</div>
+    <div class="coach-actions">${shop}<button class="mini ghost"${cmd({ type: 'tip/seen', id: 'rain' })}>Đã hiểu</button></div>
+  </div>`;
+  }
   if (state.tutorial || ui.photo || ui.area !== 'restaurant' || ui.editLayout || !r.helpers.length || r.seenTips?.includes('zones')) return '';
   return `<div class="coach" data-key="tip-zones">
     <div class="coach-head"><em>Mẹo mới</em><b>🧑‍🍳 Chia khu cho nhân viên</b></div>

@@ -42,6 +42,8 @@ export interface WastelandView {
   centerOf(lot: number): { x: number; z: number } | null;
   /** Lô sáng nhấp nháy vài giây (lô kế tiếp được mở khi người chơi bấm vào bãi đất). */
   flash(lot: number): void;
+  /** Tắt nhấp nháy lô (đóng bảng Mở rộng quán). */
+  stopFlash(): void;
 }
 
 type Rect = [number, number, number, number]; // x1, x2, z1, z2
@@ -97,11 +99,13 @@ export function buildWasteland(parent: THREE.Group, d: WastelandDims): Wasteland
   return {
     centerOf: (id) => lots.find((l) => l.id === id)?.center ?? null,
     flash(id) {
-      flash = { lot: id, until: -1 }; // tính mốc hết ở khung hình kế tiếp (theo đồng hồ env.t)
+      flash = { lot: id, until: Infinity }; // nhấp nháy mãi cho tới khi stopFlash (người chơi thôi xem lô)
+    },
+    stopFlash() {
+      flash = null;
     },
     update(s, t) {
       now = t;
-      if (flash && flash.until < 0) flash.until = t + 4;
       for (const lot of lots) {
         // Lô vừa được chọn: nền sáng lên + viền vàng nhấp nháy
         const on = !!flash && flash.lot === lot.id && now < flash.until;

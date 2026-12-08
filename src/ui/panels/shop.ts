@@ -3,6 +3,8 @@ import { decorModel } from '../three/showcase';
 import { makeProp } from '../three/props';
 import { makePet } from '../three/people';
 import { lockReason } from '../../sim/systems/decor';
+import { activeTables } from '../../sim/systems/customers';
+import { umbrellasOf } from '../../sim/systems/umbrellas';
 import { decorFor, siteCuisine, stateCountry, type DecorDef, type DecorSlot, type ModifierKey } from '../../data';
 import { decorSlotNames } from '../../data/decor';
 import type { Game } from '../../sim/game';
@@ -27,7 +29,7 @@ export function bonusText(modifiers?: Partial<Record<ModifierKey, number>>): str
 }
 
 /** Tab chưa mở ở hạng lề đường: chỉ báo cần lên Quán ăn. */
-const lockedTab = (name: string) => `<div class="card" data-key="locked"><b>🔒 ${name} chưa mở</b><div class="muted">Lên hạng <b>Quán ăn</b> trở lên mới mua được mục này. Quán lề đường chỉ dùng bàn ghế, sàn nhà và bàn thêm.</div></div>`;
+const lockedTab = (name: string) => `<div class="card" data-key="locked"><b>🔒 ${name} chưa mở</b><div class="muted">Lên hạng <b>Quán ăn</b> trở lên mới mua được mục này. Quán lề đường chỉ dùng bàn ghế, sàn nhà, bàn thêm và dù che mưa.</div></div>`;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 
@@ -101,6 +103,25 @@ export const shopPanel: Panel = {
         });
       })
       .join('');
+
+    // Quán lề đường: chỉ có dù che mưa (mặc định có sẵn trong Trang thiết bị), các món khác chờ lên hạng Quán ăn
+    const umbrellaCard = (() => {
+      const have = umbrellasOf(state.restaurant).owned;
+      const max = activeTables(game.ctx).filter((t) => !t.takeaway).length;
+      const price = content.balance.umbrella.price;
+      const canBuy = have < max;
+      return shopCard({
+        key: 'umbrella',
+        cls: canBuy ? '' : 'owned',
+        pic: '<div class="dc-pic"><span class="dc-emoji">⛱️</span></div>',
+        name: 'Dù che mưa',
+        price: canBuy ? coins(price) : '',
+        side: `<span class="pill">Có ${have}/${max}</span>`,
+        info: 'Trời mưa khách chỉ ngồi bàn có dù. Mỗi bàn một cây; nhân viên đẩy dù ra bàn và thu về khi tạnh.',
+        btns: `<button${cmd({ type: 'umbrella/buy' })}${canBuy && state.money >= price ? '' : ' disabled'}>${canBuy ? 'Mua' : '✔ Đủ cho mọi bàn'}</button>`,
+      });
+    })();
+    const streetEquipment = umbrellaCard + lockedTab('Các trang thiết bị khác');
 
     // Đồ trang trí đặt tự do (F4): mua là tự bày vào chỗ trống
     const owned = (id: string) => state.restaurant.props.filter((p) => p.def === id).length;
@@ -178,7 +199,7 @@ export const shopPanel: Panel = {
       { id: 'pets', label: 'Thú cưng', html: pets },
       { id: 'tables', label: 'Bàn thêm', html: tables },
       ...decorTabs,
-      { id: 'equipment', label: 'Trang thiết bị', html: street ? lockedTab('Trang thiết bị') : equipment },
+      { id: 'equipment', label: 'Trang thiết bị', html: street ? streetEquipment : equipment },
     ];
     const cur = tabs.find((t) => t.id === uiState.shopTab) ?? tabs[0];
     const tabBar = `<div class="menu-tabs shop-tabs">${tabs.map((t) => `<button class="${t.id === cur.id ? 'on' : ''}"${ui(`shopTab:${t.id}`)}>${esc(t.label)}</button>`).join('')}</div>`;
