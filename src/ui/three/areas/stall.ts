@@ -228,8 +228,10 @@ export class StallArea implements Area {
     const jpMeat = countryOf(game.ctx) === 'jp';
     const jp = this.jpCoc && def.interior === 'butcher'; // Chợ cóc kiểu Nhật (mới làm cho sạp thịt)
     const jpb = binh && jpMeat; // Chợ bình dân kiểu Nhật
+    const krb = binh && countryOf(game.ctx) === 'kr'; // Chợ bình dân kiểu Hàn
     const kr = coc && def.interior === 'butcher' && countryOf(game.ctx) === 'kr'; // Chợ cóc kiểu Hàn (sạp thịt)
-    if (binh) { if (jpb) this.jpShopWall(def.interior === 'butcher'); else this.oldPaintWall(); }
+    // Chợ bình dân Hàn: sạp hải sản / đồ khô bỏ hai bảng nhỏ vì bể và kệ che vách
+    if (binh) { if (jpb) this.jpShopWall(def.interior === 'butcher'); else if (krb) this.krBackdrop(def, def.id === 'meat' || def.id === 'produce'); else this.oldPaintWall(); }
     mesh(g, G.box(12, 0.1, 9), jp || this.krCoc ? 0x7a8084 : coc || binh ? 0x9aa0a3 : 0xe8dcc4, { p: [0, 0, -1], receive: true });
     for (let i = -5; i <= 5; i++) if ((!coc && !binh) || i % 3 === 0) mesh(g, G.box(0.03, 0.11, 9), coc || binh ? 0x7f8588 : 0xd6c7aa, { p: [i, 0.01, -1], cast: false });
     // Vách sau + hai bên (vải bạt) và mái sọc
@@ -240,7 +242,7 @@ export class StallArea implements Area {
     if (jp) this.jpTarp();
     else if (kr) this.krAwning();
     else if (coc) this.cocUmbrellas();
-    else if (binh) { if (jpb) this.jpAwning(JP_AWNING[def.id] ?? '市場'); else this.cocUmbrellas(true); } // bình dân cũng che 3 cây dù lớn (chân đế bánh xe + đá chèn), có đèn kẹp trên cột
+    else if (binh) { if (jpb) this.jpAwning(JP_AWNING[def.id] ?? '市場'); else if (krb) { this.krAwning(); this.addLamps([[-2.4, 4.3, -1.2], [2.4, 4.3, -1.2]], 5.9, true); } else this.cocUmbrellas(true); } // bình dân cũng che 3 cây dù lớn (chân đế bánh xe + đá chèn), có đèn kẹp trên cột
     if (!coc && !binh) for (const sx of [-4.85, 4.85]) mesh(g, G.cyl(0.08, 0.08, 5.0, 8), 0x8a5a35, { p: [sx, 2.5, 0.3] });
     if (!coc && !binh) this.addLamps(def.interior === 'butcher' ? [[-2.6, 4.2, -1.8], [2.6, 4.2, -1.8], [-1.2, 4.0, -3.2], [1.6, 4.0, -3.2]] : [[-2.6, 4.2, -1.8], [2.6, 4.2, -1.8]], 4.9, def.interior === 'butcher');
     if (jpb && def.interior !== 'butcher') {
@@ -259,7 +261,7 @@ export class StallArea implements Area {
     if (coc) {
       // Chợ cóc: bảng tên ván ép dán lên vách tôn, dựng trong buildButcherCoc
     } else if (def.interior === 'butcher' || def.interior === 'crates' || def.interior === 'tanks' || def.interior === 'dry') {
-      if (binh && !jpb) {
+      if (binh && !jpb && !krb) {
         // Hộp đèn: thùng tôn sơn trắng viền đỏ, chữ đỏ đậm, gắn sát vách
         const lb = group(g, { p: [0, 3.0, -3.95] });
         mesh(lb, G.box(6.0, 1.0, 0.22), 0xc0392b);
@@ -1804,7 +1806,7 @@ export class StallArea implements Area {
   }
 
   /** Vách sau chợ cóc Hàn: tường ốp gạch men trắng ố, biển 정육점 nền đỏ chữ vàng, hai bảng đỏ nhỏ 한우 / 국내산. */
-  private krBackdrop(def: StallDef): void {
+  private krBackdrop(def: StallDef, withTags = true): void {
     const g = this.content;
     const wall = group(g, { p: [0, 0, -4.1] });
     mesh(wall, G.box(9.9, 4.8, 0.02), 0xd9dcd6, { p: [0, 2.5, 0], cast: false });
@@ -1819,7 +1821,7 @@ export class StallArea implements Area {
     name.position.set(0, 0, 0.09);
     sign.add(name);
     const tags = KR_TAGS[def.id] ?? ['시장', '식품'];
-    for (const [bx, txt] of [[-3.7, tags[0]], [3.7, tags[1]]] as [number, string][]) {
+    for (const [bx, txt] of withTags ? ([[-3.7, tags[0]], [3.7, tags[1]]] as [number, string][]) : []) {
       const b = group(g, { p: [bx, 2.6, -4.0] });
       mesh(b, G.box(1.2, 0.62, 0.05), 0xffffff);
       mesh(b, G.box(1.1, 0.52, 0.03), 0xc4252b, { p: [0, 0, 0.03], cast: false });
