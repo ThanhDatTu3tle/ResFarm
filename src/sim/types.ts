@@ -63,6 +63,10 @@ export type Command =
   | { type: 'service/deliver'; orderIds: number[]; partyId: number }
   | { type: 'service/clean'; tableId: string }
   | { type: 'service/mop'; stainId: number }
+  /** Dù che mưa (quán lề đường): mua thêm 1 cây · bồi bàn đẩy dù ra bàn / thu dù về. */
+  | { type: 'umbrella/buy' }
+  | { type: 'umbrella/open'; tableId: string }
+  | { type: 'umbrella/close'; tableId: string }
   | { type: 'contract/deliver'; contractId: number }
   /** Đơn giao tận nơi: nhận cuộc gọi (trừ nguyên liệu, món vào bếp) / từ chối. */
   | { type: 'takeout/accept'; id: number }
@@ -136,7 +140,7 @@ export interface SimEvents {
   /** Nhóm khách cần bồi bàn: mang menu (menu) hoặc tới ghi món (order). */
   'party/needs': { partyId: number; need: 'menu' | 'order' };
   /** Bồi bàn vừa làm xong một việc. */
-  'waiter/done': { kind: 'menu' | 'takeOrder' | 'pickup' | 'deliver' | 'handoff' | 'clean' | 'mop'; partyId: number | null };
+  'waiter/done': { kind: 'menu' | 'takeOrder' | 'pickup' | 'deliver' | 'handoff' | 'clean' | 'mop' | 'umbrella'; partyId: number | null };
   /** Đơn giao tận nơi: khách gọi tới · đủ món đóng gói · shipper chở đi · giao xong (về quán nhận tiền) · nhỡ cuộc gọi. */
   'takeout/call': { id: number };
   'takeout/packed': { id: number };

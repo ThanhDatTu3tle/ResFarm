@@ -4,6 +4,7 @@ import { activeTables, canPlaceProp, canPlaceTable, findFreeSpot, footprint, fre
 import { TABLE_CAPS, TABLE_EXTRA_BY_TIER } from './helpers';
 import { OWNER_NAME_MAX, type GameState, type PropState } from '../state';
 import { fail, ok, type SimContext, type System } from '../types';
+import { furnitureLocked } from './customers';
 
 /**
  * QUÁN CỦA RIÊNG MÌNH (Giai đoạn 3):
@@ -197,6 +198,8 @@ export const homeSystem: System = {
       return ok();
     },
     'table/store'(ctx, cmd) {
+      const locked = furnitureLocked(ctx);
+      if (locked) return fail(locked);
       const r = ctx.state.restaurant;
       const table = tableById(ctx, cmd.tableId);
       if (!table) return fail('Không có bàn này.');
@@ -208,6 +211,8 @@ export const homeSystem: System = {
       return ok();
     },
     'table/unstore'(ctx, cmd) {
+      const locked = furnitureLocked(ctx);
+      if (locked) return fail(locked);
       const r = ctx.state.restaurant;
       if (!r.storedTables?.includes(cmd.tableId)) return fail('Bàn này không có trong kho.');
       r.storedTables = r.storedTables.filter((id) => id !== cmd.tableId);
@@ -225,6 +230,8 @@ export const homeSystem: System = {
       return ok();
     },
     'layout/rotateTable'(ctx, cmd) {
+      const locked = furnitureLocked(ctx);
+      if (locked) return fail(locked);
       const table = tableById(ctx, cmd.tableId);
       if (!table) return fail('Không có bàn này.');
       const at = ctx.state.restaurant.layout[table.id] ?? { x: table.x, y: table.y };

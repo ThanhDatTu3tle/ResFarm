@@ -123,6 +123,8 @@ const migrations: Record<number, (old: any) => any> = {
   27: (s) => ({ ...s, takeout: { orders: [], nextCall: 0 }, restaurant: { ...(s.restaurant as object), couriers: [] }, version: 28 }),
   // Giai đoạn 0 (lộ trình xe đẩy → quán): quốc gia + dòng quán + giai đoạn; ván cũ đã có quán nên ở sẵn giai đoạn quán
   28: (s) => ({ ...s, line: DEFAULT_LINE[s.cuisine as CuisineId] ?? 'vn_pho', stage: 'shop', version: 29 }),
+  // Dù che mưa cho quán lề đường (chưa mua cây nào)
+  29: (s) => ({ ...s, restaurant: { ...(s.restaurant as object), umbrellas: { owned: 0, open: [] } }, version: 30 }),
 };
 
 export function serialize(state: GameState): string {
@@ -225,6 +227,7 @@ function reconcile(state: GameState, content: Content): GameState {
     if (t.kind === 'clean') return tableIds.has(t.tableId);
     if (t.kind === 'mop') return r.stains.some((s) => s.id === t.stainId);
     if (t.kind === 'pickup') return true;
+    if (t.kind === 'umbrella') return tableIds.has(t.tableId);
     if (t.kind === 'handoff') {
       t.orderIds = t.orderIds.filter((id) => r.orders.some((o) => o.id === id));
       return t.orderIds.length > 0;

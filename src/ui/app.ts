@@ -12,7 +12,7 @@ import { billDue } from '../sim/systems/crew';
 import { tutorialJump } from '../sim/systems/tutorial';
 import { seedTakeoutDemo } from '../sim/systems/takeout';
 import { cleanOwner, ownerName, type GameState, type OwnerProfile, type TutorialStep } from '../sim/state';
-import { inShift } from '../sim/systems/customers';
+import { furnitureLocked, inShift } from '../sim/systems/customers';
 import { festivals, seasons } from '../data/calendar';
 import { calendarOf } from '../sim/calendar';
 import { createContent, decorFor, siteCuisine, lineRecipes, type Content, type CuisineId, type MillType } from '../data';
@@ -116,13 +116,14 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     // ?event=critic ép sự kiện xảy ra ngay khi quán mở (critic / inspector / tour_bus / outage / big_tippers)
     const ev = params.get('event');
     if (ev) game.state.event = { id: ev, at: 0, status: 'scheduled', minutesLeft: defOf(ev).duration ?? 0, partyId: null, result: null };
+    // ?weather ép thời tiết (đặt trước ?do để lệnh phụ thuộc mưa - dựng dù - chạy được)
+    const weather = params.get('weather');
+    if (weather && content.weathers.has(weather)) game.state.weather = { id: weather, minutesLeft: 100000 };
     for (const command of JSON.parse(params.get('do') ?? '[]') as Command[]) game.dispatch(command);
     // ?takeout: có khách gọi đặt món giao tận nơi ngay khi quán mở cửa (quán phải đủ hạng - kèm ?do nâng hạng)
     // ?takeout=demo: dựng sẵn tình huống (1 đơn món đã ở quầy line, 1 đơn đã đóng gói, thuê sẵn 1 shipper) để thử nhanh
     if (params.get('takeout') === 'demo') seedTakeoutDemo(game.ctx);
     else if (params.has('takeout')) game.state.takeout.nextCall = 1;
-    const weather = params.get('weather');
-    if (weather && content.weathers.has(weather)) game.state.weather = { id: weather, minutesLeft: 100000 };
   }
   if (import.meta.env.DEV && params.has('ffserve')) {
     // Chỉ bản dev: ?ff=200&ffserve tua từng phút, tự mang menu + ghi món (không bưng) để xem bong bóng màu bàn và món trên quầy;
@@ -600,11 +601,14 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       setTimeout(() => pushNotice(shopNotice(game)), 2600);
     }, 600);
   });
+  let upgradeBusy = false;
   game.bus.on('restaurant/upgraded', (e) => {
     const tier = content.room.tiers[e.tier - 1];
     // Chuyển cảnh lên hạng: đóng bảng, camera lướt vào lô đất vừa dọn → màn sáng dần lên → dựng quán mới đúng góc đó
     // → màn tan ra, camera lùi chậm về toàn cảnh, pháo hoa bắn trên phần quán mới, sàn mới sáng lên, kèn rộn ràng
     ui.drawer = null;
+    upgradeBusy = true;
+    setTimeout(() => (upgradeBusy = false), 5000);
     const lot = restaurant.lotCenter(e.tier - 1);
     if (stage.areaId === 'restaurant' && lot) stage.focusAt(lot.x, lot.z, LOT_VIEW);
     const veil = root.querySelector<HTMLElement>('#upgrade-veil') ?? root.appendChild(Object.assign(document.createElement('div'), { id: 'upgrade-veil' }));
@@ -710,6 +714,8 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     }
     // Đóng bảng Chợ thì camera lướt về toàn cảnh chợ
     if (lastDrawer === 'market' && ui.drawer !== 'market' && ui.area === 'market') stage.unfocus();
+    // Đóng bảng nhỏ "Mở rộng quán" thì camera lùi về toàn cảnh quán (trừ lúc đang chuyển cảnh lên hạng - tự lo camera)
+    if (lastDrawer === 'lot' && ui.drawer !== 'lot' && ui.area === 'restaurant' && !upgradeBusy) stage.unfocus();
     lastDrawer = ui.drawer;
 
     morph($('hud'), hudHtml(game, ui, money.value));
@@ -793,6 +799,11 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
 
   /** Thanh trên cùng ở chế độ sắp xếp: hướng dẫn, và nút cho món đang chọn (xoay / cất kho / bán lại). */
   const editBar = (): string => {
+    const locked = furnitureLocked(game.ctx);
+    const note = locked ? `<span class="edit-lock" data-key="edit-lock">🔒 Quán đang mở cửa / còn khách: bàn ghế chỉ dời được ngoài giờ bán - đồ trang trí thì dời thoải mái.</span>` : '';
+    return note + editBarInner();
+  };
+  const editBarInner = (): string => {
     const { state, ctx } = game;
     const sel = ui.editSelected;
     const table = sel ? tableById(ctx, sel) : null;
@@ -944,7 +955,10 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       // rồi mở bảng Quán (thẻ dọn lô / nâng hạng ở đầu bảng)
       const c = restaurant.focusNextLot();
       if (c) stage.focusAt(c.x, c.z, LOT_VIEW);
-      ui.drawer = 'restaurant';
+      ui.drawer = 'lot';
+    } else if (pick.type === 'umbrella') {
+      // Bấm chỗ cất dù: mở bảng nhỏ bên phải (mua dù / chọn bàn đẩy dù ra / thu dù)
+      ui.drawer = ui.drawer === 'umbrella' ? null : 'umbrella';
     } else if (pick.type === 'cashier') {
       // Bấm quầy cashier: đang cầm món giao tận nơi thì mang tới đóng gói; không thì mở bảng Đơn hàng (nhận cuộc gọi)
       const r = game.state.restaurant;
@@ -959,6 +973,10 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       servePartyAt(Number(pick.id));
     } else if ((pick.type === 'table' || pick.type === 'prop') && ui.editLayout) {
       ui.editSelected = ui.editSelected === pick.id ? null : pick.id;
+    } else if (pick.type === 'table' && !ui.editLayout && ui.drawer === 'umbrella') {
+      // Đang mở bảng dù: bấm bàn = đẩy dù ra bàn đó (trời mưa) / thu dù về (đã có dù)
+      const has = game.state.restaurant.umbrellas?.open.includes(pick.id);
+      if (run({ type: has ? 'umbrella/close' : 'umbrella/open', tableId: pick.id })) sound.play('pop');
     } else if (pick.type === 'table' && !ui.editLayout) {
       // Bấm vào bàn = bấm vào nhóm khách ở bàn đó (quầy ghế đơn có nhiều nhóm: ưu tiên nhóm hợp việc đang làm)
       const here = game.state.restaurant.parties.filter((p) => p.tableId === pick.id);
@@ -992,7 +1010,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
 
   // Kéo bàn khi đang ở chế độ sắp xếp
   // Kéo bàn / đồ trang trí khi đang ở chế độ sắp xếp; thả ra thì chọn luôn món đó (hiện nút xoay / cất / bán)
-  stage.dragFilter = (pick) => ui.editLayout && ((pick.type === 'helper' && !visit) || ((pick.type === 'table' && !tableById(game.ctx, pick.id)?.fixed) || pick.type === 'prop'));
+  stage.dragFilter = (pick) => ui.editLayout && ((pick.type === 'helper' && !visit) || ((pick.type === 'table' && !tableById(game.ctx, pick.id)?.fixed && !furnitureLocked(game.ctx)) || pick.type === 'prop'));
   stage.onDrag = (pick, x, z, end) => {
     // Kéo nhân viên thuê: đặt khu phục vụ (vòng 2,5 m), thả ở khu quá 6 bàn thì báo lỗi, giữ khu cũ
     if (pick.type === 'helper') {
@@ -1658,7 +1676,7 @@ function demoVisit(content: Content, cuisine: CuisineId): GameState {
  */
 function prepareVisit(game: Game): void {
   const s = game.state;
-  s.clock.minute = 7 * 60;
+  s.clock.minute = game.content.balance.shifts[0].from;
   s.clock.phase = 'open';
   s.crew = { ...s.crew, restaurantAway: null, farmerAway: null, pending: [], meals: [], bill: [], farmerWaiting: false, farmerBack: null };
   s.event = null;

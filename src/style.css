@@ -5430,3 +5430,53 @@ svg.ic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; display: inline-b
 button.round.quest-btn.glow {
   animation: quest-glow 1.4s ease-in-out infinite;
 }
+
+/* ---------- Thống nhất cỡ chữ cho dialog + gọn Tổng kết ngày (một màn, không cuộn) ---------- */
+:root {
+  --fs-title: 16px;
+  --fs-body: 14px;
+  --fs-small: 12.5px;
+}
+#drawer.modal #panel { font-size: var(--fs-body); }
+#drawer.modal #panel .muted,
+#drawer.modal #panel small,
+.dialog .muted { font-size: var(--fs-small); }
+#drawer.modal #panel h3,
+#drawer.modal #panel h4,
+#drawer.modal #panel .rp-tape { font-size: var(--fs-title); }
+#drawer.modal #panel .row b,
+#drawer.modal #panel .card b { font-size: var(--fs-body); }
+.badge-card b { font-size: var(--fs-body); }
+.badge-card small { font-size: var(--fs-small); }
+
+.dialog.dayend-book { max-height: 96vh; max-height: 96dvh; }
+.dialog.dayend-book .book-scroll { padding: 8px 12px 4px; overflow-y: auto; }
+.dialog.dayend-book .book .page { padding: 12px 16px 10px; gap: 8px; }
+.dialog.dayend-book .guest-tiles .tile { padding: 4px 2px; }
+.dialog.dayend-book .guest-tiles .tile i { font-size: 22px; }
+.dialog.dayend-book .guest-tiles .tile b { font-size: 20px; }
+.dialog.dayend-book .profit { padding: 6px 8px; }
+.dialog.dayend-book .profit strong { font-size: 30px; }
+.dialog.dayend-book .ledger-row { height: 26px; font-size: var(--fs-body); }
+.dialog.dayend-book .book-note { padding: 5px 10px; font-size: var(--fs-small); }
+.dialog.dayend-book .book-extra { padding: 8px 4px 2px; gap: 6px; }
+.dialog.dayend-book .book-extra .stock-box { padding: 6px 12px; }
+.dialog.dayend-book .book-extra .stock-grid { max-height: none; overflow: visible; margin-top: 4px; }
+.dialog.dayend-book .book-extra > .muted { display: none; }
+.dialog.dayend-book .book-foot { padding: 6px 14px 10px; }
+.dialog.dayend-book .book-foot button { padding: 8px; font-size: 16px; }
+/* Thành tựu: mỗi hàng đúng 4 thẻ */
+.badge-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#drawer.modal .badge-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dialog.dayend-book .book-extra .stock-grid { display: flex; flex-wrap: nowrap; overflow: hidden; gap: 6px; mask-image: linear-gradient(90deg, #000 88%, transparent); }
+.dialog.dayend-book .book-extra .stock-grid > * { flex: 0 0 auto; }
+.dialog.dayend-book .book-extra .stock-box h3.tape { font-size: 13px; padding: 1px 10px; }
+@media (max-height: 520px) {
+  .dialog.dayend-book .book .page { padding: 8px 14px 6px; gap: 5px; }
+  .dialog.dayend-book .book-note { display: none; }
+  .dialog.dayend-book .guest-tiles .tile i { font-size: 18px; }
+  .dialog.dayend-book .profit strong { font-size: 26px; }
+  .dialog.dayend-book .ledger-row { height: 23px; }
+}
+.dialog.dayend-book .book-extra .stock-grid { justify-content: flex-start; }
+.edit-lock { flex: 1 1 100%; font-size: var(--fs-small); color: #8a3a2a; }

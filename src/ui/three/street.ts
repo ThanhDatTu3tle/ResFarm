@@ -602,7 +602,7 @@ export function buildStreetKitchen(r: THREE.Object3D, d: StreetDims, mats: Stree
     // Theo giờ thực env.t (không theo dt: khung hình thưa vẫn kéo đủ), ~1.5 s là bung hết
     const step = awnT < 0 ? 1 : Math.min(1, Math.max(0, env.t - awnT) * 2.5);
     awnT = env.t;
-    awnK += ((env.rain > 0.2 ? 1 : 0) - awnK) * step;
+    awnK += (0 - awnK) * step; // mái không còn tự kéo ra che sân: bàn nào muốn tránh mưa thì phải dựng dù (umbrellas.ts)
     void dt;
     awning.visible = awnK > 0.02;
     awning.scale.z = Math.max(0.02, awnK);

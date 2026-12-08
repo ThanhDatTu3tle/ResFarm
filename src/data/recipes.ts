@@ -16,7 +16,7 @@ const COOK_EASY = 8;
 const COOK_HARD = 40;
 const COOK_SECONDS: [number, number] = [4, 10];
 const HEAD_CHEF_SPEED = 1.6;
-const MINUTES_PER_SECOND = 1.5;
+const MINUTES_PER_SECOND = 960 / 1320; // = balance.minutesPerSecond (1 ngày 07:00–23:00 = 22 phút thực)
 function cookMinutes(difficulty: number): number {
   const k = Math.max(0, Math.min(1, (difficulty - COOK_EASY) / (COOK_HARD - COOK_EASY)));
   const seconds = COOK_SECONDS[0] + k * (COOK_SECONDS[1] - COOK_SECONDS[0]);

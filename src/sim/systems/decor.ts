@@ -3,6 +3,7 @@ import type { GameState } from '../state';
 import { spend } from '../helpers';
 import { canPlaceTable, LAYOUT_GRID } from '../layout';
 import { resolveOverlaps } from './home';
+import { furnitureLocked } from './customers';
 import { fail, ok, type System } from '../types';
 
 /** Điều kiện cấp quán / cấp bếp của món: ghi rõ ở `need`, không thì suy từ cấp người chơi (quán lề đường không đòi cấp quán). */
@@ -50,6 +51,8 @@ export const decorSystem: System = {
       return ok();
     },
     'layout/moveTable'(ctx, cmd) {
+      const locked = furnitureLocked(ctx);
+      if (locked) return fail(locked);
       const x = Math.round(cmd.x / LAYOUT_GRID) * LAYOUT_GRID;
       const y = Math.round(cmd.y / LAYOUT_GRID) * LAYOUT_GRID;
       const problem = canPlaceTable(ctx, cmd.tableId, x, y);

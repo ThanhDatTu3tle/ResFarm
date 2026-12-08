@@ -470,7 +470,7 @@ export const crewSystem: System = {
     'day/end'(ctx) {
       const { state, content } = ctx;
       if (state.clock.phase !== 'open') return fail('Ngày đang kết thúc rồi.');
-      if (state.clock.minute < content.balance.crew.endDayAfter) return fail('Sau 21:00 mới kết thúc ngày sớm được.');
+      if (state.clock.minute < content.balance.crew.endDayAfter) return fail('Sau 22:00 mới kết thúc ngày sớm được.');
       if (state.restaurant.parties.length) return fail('Quán còn khách, đợi khách về hết đã.');
       finishAll(ctx);
       state.clock.phase = 'closing';

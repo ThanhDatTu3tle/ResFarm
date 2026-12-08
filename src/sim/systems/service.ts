@@ -8,6 +8,8 @@ import { fail, ok, type Command, type SimContext, type System } from '../types';
 import { awayReason, dropWork, tire } from './crew';
 import { placeOrders, startBrowsing } from './customers';
 import { checkPacked } from './takeout';
+import { hasUmbrella, isOpenAir, needsUmbrella, umbrellaStash, umbrellasOf } from './umbrellas';
+import { spend } from '../helpers';
 
 /**
  * PHỤC VỤ - người chơi đóng vai bồi bàn. Bấm vào khách / quầy line / bàn dơ / vết bẩn là giao việc; bồi bàn làm lần lượt:
@@ -97,6 +99,13 @@ function targetOf(ctx: SimContext, task: WaiterTask, w: WaiterState): Point | nu
     if (!task.orderIds.every((id) => w.carrying.includes(id))) return passSpot(ctx);
     return roomOf(ctx).cashier?.stand ?? null;
   }
+  if (task.kind === 'umbrella') {
+    // Dựng dù: lấy ở chỗ cất rồi đẩy tới bàn; thu dù: tới bàn gấp lại rồi đẩy về chỗ cất
+    const t = tableById(ctx, task.tableId);
+    if (!t) return null;
+    const atTable = task.open === !!task.got;
+    return atTable ? serviceSpot(t, tablePos(ctx, t), [0]) : umbrellaStash(ctx);
+  }
   if (task.kind === 'clean') {
     const t = tableById(ctx, task.tableId);
     return t && r.dirty[t.id]?.length ? serviceSpot(t, tablePos(ctx, t), r.dirty[t.id]) : null;
@@ -115,6 +124,18 @@ function targetOf(ctx: SimContext, task: WaiterTask, w: WaiterState): Point | nu
 function act(ctx: SimContext, task: WaiterTask, w: WaiterState): boolean {
   const { state, bus } = ctx;
   const r = state.restaurant;
+  if (task.kind === 'umbrella') {
+    const u = umbrellasOf(r);
+    if (!task.got) {
+      // Dựng: nhận dù ở chỗ cất · thu: gấp dù lại ở bàn (dù không còn che bàn nữa)
+      task.got = true;
+      if (!task.open) u.open = u.open.filter((id) => id !== task.tableId);
+      return false;
+    }
+    if (task.open && !u.open.includes(task.tableId)) u.open.push(task.tableId);
+    bus.emit('waiter/done', { kind: 'umbrella', partyId: null });
+    return true;
+  }
   if (task.kind === 'clean') {
     delete r.dirty[task.tableId];
     bus.emit('waiter/done', { kind: 'clean', partyId: null });
@@ -357,6 +378,40 @@ export const serviceSystem: System = {
       r.waiter.tasks.push({ kind: 'clean', tableId: cmd.tableId });
       return ok();
     },
+    'umbrella/buy'(ctx) {
+      const r = ctx.state.restaurant;
+      if (!isOpenAir(ctx)) return fail('Quán có mái che rồi, không cần dù.');
+      const u = umbrellasOf(r);
+      if (u.owned >= activeTables(ctx).length) return fail('Mỗi bàn một cây dù là đủ rồi.');
+      const price = ctx.content.balance.umbrella.price;
+      if (!spend(ctx, price)) return fail(`Chưa đủ ${price} xu mua dù.`);
+      u.owned++;
+      return ok();
+    },
+    'umbrella/open'(ctx, cmd) {
+      const blocked = waiterBlocked(ctx);
+      if (blocked) return fail(blocked);
+      const r = ctx.state.restaurant;
+      const u = umbrellasOf(r);
+      if (!isOpenAir(ctx)) return fail('Quán có mái che rồi, không cần dù.');
+      if (!needsUmbrella(ctx)) return fail('Trời không mưa, cứ để dù cất gọn nhé.');
+      if (!tableById(ctx, cmd.tableId) || tableById(ctx, cmd.tableId)!.takeaway) return fail('Không có bàn này.');
+      if (hasUmbrella(ctx, cmd.tableId) || taskTaken(ctx, (t) => t.kind === 'umbrella' && t.tableId === cmd.tableId)) return fail('Bàn này có dù rồi.');
+      const queued = r.waiter.tasks.filter((t) => t.kind === 'umbrella' && t.open).length;
+      if (u.open.length + queued >= u.owned) return fail(u.owned ? 'Dù đã đem ra hết rồi - mua thêm dù nếu cần.' : 'Quán chưa có cây dù nào - mua dù trước nhé (50 xu / cây).');
+      r.waiter.tasks.push({ kind: 'umbrella', tableId: cmd.tableId, open: true });
+      return ok();
+    },
+    'umbrella/close'(ctx, cmd) {
+      const blocked = waiterBlocked(ctx);
+      if (blocked) return fail(blocked);
+      const r = ctx.state.restaurant;
+      if (!hasUmbrella(ctx, cmd.tableId)) return fail('Bàn này chưa dựng dù.');
+      if (needsUmbrella(ctx) && r.parties.some((p) => p.tableId === cmd.tableId)) return fail('Bàn đang có khách ngồi dưới dù.');
+      if (taskTaken(ctx, (t) => t.kind === 'umbrella' && t.tableId === cmd.tableId)) return fail('Đang có người lo cây dù này rồi.');
+      r.waiter.tasks.push({ kind: 'umbrella', tableId: cmd.tableId, open: false });
+      return ok();
+    },
     'service/mop'(ctx, cmd) {
       const blocked = waiterBlocked(ctx);
       if (blocked) return fail(blocked);
@@ -413,7 +468,7 @@ function stepWorker(ctx: SimContext, w: WaiterState, dt: number): void {
       const i = w.tasks.indexOf(task);
       if (i >= 0) w.tasks.splice(i, 1);
       // Mang menu, dọn bàn không tốn sức; ghi món, bưng, lau sàn mỗi việc tốn 1
-      if (task.kind !== 'clean' && task.kind !== 'menu' && spendEnergy(ctx, w)) return;
+      if (task.kind !== 'clean' && task.kind !== 'menu' && task.kind !== 'umbrella' && spendEnergy(ctx, w)) return;
     }
   }
 }

@@ -28,6 +28,7 @@ import { dishIconUrl } from '../itemicons';
 import { easeOutBack, wobble } from '../../ease';
 import { Particles } from '../fx';
 import { FestiveSet } from '../festive';
+import { UmbrellaView } from '../umbrellas';
 import { nextWaypoint } from '../../../sim/pathing';
 import { Curbside } from '../curbside';
 import { Chatter, HUNGRY_UNTIL, updateHunger } from '../chatter';
@@ -131,6 +132,8 @@ function tagSprite(name: string, hearts: string): THREE.Sprite {
   return sprite;
 }
 const WALK_SPEED = 4.2;
+/** Khoảng cách tối thiểu giữa hai người (mét) - dưới mức này khách đang đi sẽ lách ra. */
+const PERSON_GAP = 0.55;
 const TABLE_TOP = 0.8;
 const COUNTER_TOP = 1.1;
 const WALL_H = 4.9;
@@ -2024,6 +2027,7 @@ export class RestaurantArea implements Area {
 
   // ---------- Chén dĩa dơ, vết bẩn sàn ----------
 
+  private umbrellas: UmbrellaView | null = null;
   private dirtyViews = new Map<string, THREE.Group>();
   private stainViews = new Map<number, { g: THREE.Group; ring: THREE.Mesh; level: number }>();
   private holdRing = new THREE.MeshBasicMaterial({ color: 0x5fd068, transparent: true, opacity: 0.9, depthTest: false });
@@ -2549,6 +2553,8 @@ export class RestaurantArea implements Area {
     this.updateEquipment(env);
     this.updateDirty(env);
     this.updateStains(env);
+    this.umbrellas ??= new UmbrellaView(this.root, this.game, (x) => this.wx(x), (y) => this.wz(y), () => this.waiter?.g ?? null);
+    this.umbrellas.update(env, Math.max(0, dt));
 
     // Ánh sáng trong nhà
     for (const lamp of this.lamps) lamp.intensity = this.street ? env.night * 1.4 : 0.25 + env.night * 1.5;
@@ -2750,6 +2756,7 @@ export class RestaurantArea implements Area {
     // Di chuyển khách
     // dt có thể âm ở khung hình đầu (tua ?ff= lâu hơn mốc rAF): kẹp về 0 để không chia 0/0 ra NaN
     const step = WALK_SPEED * Math.max(0, dt) * Math.max(1, speed);
+    const walkers: [typeof this.actors extends Map<string, infer A> ? A : never, number, number][] = [];
     for (const [key, actor] of this.actors) {
       if (!seen.has(key)) actor.leaving = true;
       if (actor.leaving && !actor.exitSet) {
@@ -2791,6 +2798,22 @@ export class RestaurantArea implements Area {
         pos.y = Math.abs(Math.sin(env.t * 11 + pos.x)) * 0.07;
         actor.g.rotation.y = Math.atan2(dx, dz);
         animatePerson(actor.g, env.t, { walk: 1 });
+        walkers.push([actor, dx / sdist, dz / sdist]);
+      }
+    }
+    // Khách đang đi tránh nhau: không đi dính / xuyên qua người đang đứng hoặc đi ngược chiều (đẩy nhẹ sang bên)
+    for (const [a, hx, hz] of walkers) {
+      for (const b of this.actors.values()) {
+        if (a === b || a.g.position.y > 0.5) continue;
+        const ddx = a.g.position.x - b.g.position.x;
+        const ddz = a.g.position.z - b.g.position.z;
+        const d = Math.hypot(ddx, ddz);
+        if (d >= PERSON_GAP || d < 1e-4) continue;
+        // Đối đầu thì lách sang bên phải mình; còn lại thì giãn ra theo hướng từ người kia
+        const side = ddx * hx + ddz * hz < 0 ? 1 : 0.4;
+        const push = Math.min(PERSON_GAP - d, step * 0.8) * side;
+        a.g.position.x += (ddx / d) * push + -hz * push * 0.6;
+        a.g.position.z += (ddz / d) * push + hx * push * 0.6;
       }
     }
 

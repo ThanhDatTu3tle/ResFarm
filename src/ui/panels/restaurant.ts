@@ -49,7 +49,6 @@ export const restaurantPanel: Panel = {
     const tier = tiers[state.restaurant.tier - 1];
     const cartDef = state.stage === 'cart' ? content.lines.get(state.line).cart : null;
     const pets = state.profile.petsOut.map((id) => content.pets.get(id));
-    const upgrade = upgradeCards(game);
     const stored = state.restaurant.props.filter((p) => p.stored);
     const storage = stored.length
       ? `<h3>Kho đồ trang trí</h3>${stored
@@ -81,7 +80,6 @@ export const restaurantPanel: Panel = {
           </div></div>
       </section>
       <section class="rp-col">
-        <div class="rp-box" data-key="upgrade"><h4 class="rp-tape">Mở rộng quán</h4>${upgrade}</div>
         <div class="rp-box" data-key="tables"><h4 class="rp-tape">Bàn ăn</h4>
           <div class="chips">${tables}</div>
           <div class="rp-line"><span>👥 Đang xếp hàng</span><b>${waiting} nhóm</b></div>
@@ -94,6 +92,16 @@ export const restaurantPanel: Panel = {
         ${stored.length ? `<div class="rp-box" data-key="storage">${storage.replace('<h3>Kho đồ trang trí</h3>', '<h4 class="rp-tape">Kho đồ trang trí</h4>')}</div>` : ''}
       </section>
     </div>`;
+  },
+};
+
+/** Bấm bãi đất hoang cạnh quán: camera lướt tới lô đất, bảng nhỏ bên phải hiện thẻ dọn lô / nâng hạng / lên quán (không che màn hình). */
+export const lotPanel: Panel = {
+  id: 'lot',
+  label: 'Mở rộng quán',
+  icon: '🏗️',
+  render(game) {
+    return `<div class="lot-panel">${upgradeCards(game)}</div>`;
   },
 };
 
