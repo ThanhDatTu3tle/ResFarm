@@ -6,6 +6,8 @@ import { addUmbrella, adultShape, animatePerson, LOOKS, makeCrate, makeLampPost,
 import { collectSway, sway, type Area, type Env, type Pick } from '../stage';
 import { blinkLeds, emojiSprite, G, group, ledFrame, mesh, seeded, toon, type V3, paintSeason } from '../toon';
 import { signText } from '../cuisine';
+import { stallSignName } from '../stallnames';
+import { countryOf } from '../../../sim/helpers';
 import { FestiveSet } from '../festive';
 import { OwnerWalker, randIn, type Spot } from '../owner';
 import { CAR_COLORS, CAR_KINDS, makeCar, makeScooter, setVehicleLights } from '../farmkit';
@@ -312,7 +314,7 @@ export class MarketArea implements Area {
     const icon = emojiSprite(def.icon, 0.62);
     icon.position.set(-W / 2 + 0.45, 0, 0.12);
     board.add(icon);
-    const name = signText(def.name, '#3b2a1e', W - 0.9, 0.62);
+    const name = signText(stallSignName(def, countryOf(game.ctx)), '#3b2a1e', W - 0.9, 0.62);
     name.position.set(0.3, 0, 0.075);
     board.add(name);
     // Sạp hải sản: viền đèn LED nhấp nháy quanh bảng tên
@@ -393,7 +395,7 @@ export class MarketArea implements Area {
     const icon = emojiSprite(def.icon, 0.42);
     icon.position.set(-w / 2 + 0.3, 0, 0.1);
     board.add(icon);
-    const name = signText(def.name, '#3b2a1e', w - 0.7, 0.42);
+    const name = signText(stallSignName(def, countryOf(this.game.ctx)), '#3b2a1e', w - 0.7, 0.42);
     name.position.set(0.22, 0, 0.065);
     board.add(name);
   }
