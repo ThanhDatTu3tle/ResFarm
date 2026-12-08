@@ -25,8 +25,8 @@ export const decor: DecorDef[] = [
   // Quán Ốc ngoài trời: nền bê tông, nâng cấp là gạch hoa lề đường (ô vuông xen hai màu)
   { id: 'floor_street', name: 'Nền bê tông vỉa hè', icon: '⬛', slot: 'floor', cost: 0, level: 1, isDefault: true, cuisine: 'oc', colors: { a: 0xaeaca6, b: 0xa29f99 } },
   // Xe đẩy lề đường (hạng quán 1, `siteCuisine` = 'oc'): nền xi măng mặc định → gạch lát vỉa hè ô vuông (chỉ bán ở lề đường, lên quán thì đổi sang nội thất quán)
-  { id: 'floor_street_gach_do', name: 'Gạch vỉa hè ô đỏ', icon: '🟥', slot: 'floor', cost: 200, level: 2, cuisine: 'oc', pattern: 'checker', colors: { a: 0xe9dcc4, b: 0xc0553f }, modifiers: { patience: 1.03 } },
-  { id: 'floor_street_gach_xanh', name: 'Gạch vỉa hè ô xanh xám', icon: '🟦', slot: 'floor', cost: 350, level: 3, cuisine: 'oc', pattern: 'checker', colors: { a: 0xdfe4e6, b: 0x6f8f9c }, modifiers: { patience: 1.05 } },
+  { id: 'floor_street_gach_do', name: 'Gạch vỉa hè ô đỏ', icon: '🟥', slot: 'floor', cost: 200, level: 2, cuisine: 'oc', excludeCountries: ['jp'], pattern: 'checker', colors: { a: 0xe9dcc4, b: 0xc0553f }, modifiers: { patience: 1.03 } },
+  { id: 'floor_street_gach_xanh', name: 'Gạch vỉa hè ô xanh xám', icon: '🟦', slot: 'floor', cost: 350, level: 3, cuisine: 'oc', excludeCountries: ['jp'], pattern: 'checker', colors: { a: 0xdfe4e6, b: 0x6f8f9c }, modifiers: { patience: 1.05 } },
   // Quán Ốc dùng chung nền gạch với quán Việt (giai đoạn 20): 2 nền lề đường riêng ngừng bán (save cũ được trả tiền)
   { id: 'floor_gach_do', name: 'Gạch lề đường đỏ', icon: '🟥', slot: 'floor', cost: 300, level: 2, cuisine: 'oc', exclude: ['oc'], colors: { a: 0xc95f4c, b: 0xe2b8a0 }, modifiers: { patience: 1.03 } },
   { id: 'floor_gach_hoa', name: 'Gạch hoa lề đường', icon: '🌼', slot: 'floor', cost: 500, level: 3, cuisine: 'oc', exclude: ['oc'], colors: { a: 0xe9e1cf, b: 0x5f9a8f }, modifiers: { patience: 1.05 } },
@@ -71,10 +71,11 @@ export const decor: DecorDef[] = [
   { id: 'furn_basic', name: 'Bàn ghế gỗ mộc', icon: '🪑', slot: 'furniture', cost: 0, level: 1, isDefault: true, cuisine: 'vn', colors: { top: 0x8e5634, base: 0x5e3520, seat: 0x8e5634, back: 0x5e3520 } },
   { id: 'furn_jp', name: 'Bàn ghế gỗ sồi, đệm xám xanh', icon: '🪑', slot: 'furniture', cost: 0, level: 1, isDefault: true, cuisine: 'jp', colors: { top: 0xe2bd86, base: 0xd2a46a, seat: 0x5d6e84, back: 0xd2a46a } },
   { id: 'furn_kr', name: 'Bàn nướng gỗ xám, ghế da bò', icon: '🪑', slot: 'furniture', cost: 0, level: 1, isDefault: true, cuisine: 'kr', colors: { top: 0xd3cec6, base: 0x2e3137, seat: 0xb5703a, back: 0xb5703a } },
-  { id: 'furn_oc', name: 'Bàn ghế nhựa xanh đỏ', icon: '🪑', slot: 'furniture', cost: 0, level: 1, isDefault: true, cuisine: 'oc', colors: { top: 0x3f8fd2, base: 0x2f6fb0, seat: 0xd93a32, back: 0x3f8fd2 } },
+  { id: 'furn_oc_jp', name: 'Bàn gỗ mộc, ghế hộp gỗ', icon: '🪑', slot: 'furniture', cost: 0, level: 1, isDefault: true, cuisine: 'oc', countries: ['jp'], colors: { top: 0xc9a06a, base: 0x6e4a2c, seat: 0xb98a58, back: 0xb98a58 } },
+  { id: 'furn_oc', name: 'Bàn ghế nhựa xanh đỏ', icon: '🪑', slot: 'furniture', cost: 0, level: 1, isDefault: true, cuisine: 'oc', excludeCountries: ['jp'], colors: { top: 0x3f8fd2, base: 0x2f6fb0, seat: 0xd93a32, back: 0x3f8fd2 } },
   // Bàn ghế nhựa lề đường: nhựa xanh ghế đỏ (mặc định) → nhựa trắng ghế xanh → nhựa cam ghế vàng
-  { id: 'furn_oc_white', name: 'Bàn ghế nhựa trắng, ghế xanh', icon: '🪑', slot: 'furniture', cost: 200, level: 2, cuisine: 'oc', colors: { top: 0xeef0f2, base: 0xc7ccd1, seat: 0x3f8fd2, back: 0x3f8fd2 }, modifiers: { patience: 1.03 } },
-  { id: 'furn_oc_orange', name: 'Bàn ghế nhựa cam, ghế vàng', icon: '🪑', slot: 'furniture', cost: 350, level: 3, cuisine: 'oc', colors: { top: 0xf08a3c, base: 0xc96a22, seat: 0xf2c230, back: 0xf2c230 }, modifiers: { patience: 1.05 } },
+  { id: 'furn_oc_white', name: 'Bàn ghế nhựa trắng, ghế xanh', icon: '🪑', slot: 'furniture', cost: 200, level: 2, cuisine: 'oc', excludeCountries: ['jp'], colors: { top: 0xeef0f2, base: 0xc7ccd1, seat: 0x3f8fd2, back: 0x3f8fd2 }, modifiers: { patience: 1.03 } },
+  { id: 'furn_oc_orange', name: 'Bàn ghế nhựa cam, ghế vàng', icon: '🪑', slot: 'furniture', cost: 350, level: 3, cuisine: 'oc', excludeCountries: ['jp'], colors: { top: 0xf08a3c, base: 0xc96a22, seat: 0xf2c230, back: 0xf2c230 }, modifiers: { patience: 1.05 } },
   { id: 'furn_white', name: 'Bàn ghế sơn trắng', icon: '🪑', slot: 'furniture', cost: 450, level: 2, exclude: ['oc', 'jp', 'kr'], colors: { top: 0xe8dcc2, base: 0xcbbfa6, seat: 0x6fb7c9, back: 0xe8dcc2 }, modifiers: { patience: 1.05 } },
   { id: 'furn_oak', name: 'Gỗ sồi đệm xanh', icon: '🪑', slot: 'furniture', cost: 800, level: 3, exclude: ['vn', 'oc', 'jp', 'kr'], colors: { top: 0xc98b4f, base: 0x5a3a22, seat: 0x3f8f6a, back: 0x5a3a22 }, modifiers: { patience: 1.1 } },
   { id: 'furn_luxury', name: 'Bộ sang trọng', icon: '👑', slot: 'furniture', cost: 1500, level: 5, exclude: ['vn', 'oc', 'jp', 'kr'], colors: { top: 0x3b2a2a, base: 0x1f1a17, seat: 0xc8483a, back: 0xd4af37 }, modifiers: { patience: 1.15, tip: 1.15 } },

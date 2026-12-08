@@ -3,7 +3,7 @@ import { decorModel } from '../three/showcase';
 import { makeProp } from '../three/props';
 import { makePet } from '../three/people';
 import { lockReason } from '../../sim/systems/decor';
-import { decorFor, siteCuisine, type DecorDef, type DecorSlot, type ModifierKey } from '../../data';
+import { decorFor, siteCuisine, stateCountry, type DecorDef, type DecorSlot, type ModifierKey } from '../../data';
 import { decorSlotNames } from '../../data/decor';
 import type { Game } from '../../sim/game';
 import { cmd, esc, ui } from '../dom';
@@ -74,7 +74,7 @@ export const shopPanel: Panel = {
     const decorTabs = (Object.keys(decorSlotNames) as DecorSlot[])
       .filter((slot) => !(street && slot === 'wall'))
       .map((slot) => {
-        const cards = decorFor(content, siteCuisine(state))
+        const cards = decorFor(content, siteCuisine(state), stateCountry(content, state))
           .filter((d) => d.slot === slot)
           .map((d) => decorCard(game, d, uiState))
           .join('');

@@ -15,7 +15,7 @@ import { cleanOwner, ownerName, type GameState, type OwnerProfile, type Tutorial
 import { furnitureLocked, inShift } from '../sim/systems/customers';
 import { festivals, seasons } from '../data/calendar';
 import { calendarOf } from '../sim/calendar';
-import { createContent, decorFor, siteCuisine, lineRecipes, type Content, type CuisineId, type MillType } from '../data';
+import { createContent, decorFor, siteCuisine, stateCountry, lineRecipes, type Content, type CuisineId, type MillType } from '../data';
 import { Game } from '../sim/game';
 import { deserialize, readSnapshot, serialize } from '../sim/save';
 import { addFriend, deleteMe, friendSnapshot, inviteLink, listFriends, onlineEnabled, pushSnapshot, qrSvg, removeFriend, setSharing, signIn, takeInvite, usedBefore } from './online';
@@ -1614,7 +1614,7 @@ function maxOut(game: Game): void {
   for (const r of lineRecipes(content, state)) run({ type: 'menu/unlock', recipeId: r.id });
   // Nội thất: mỗi loại chọn món đắt nhất của phong cách quán này
   const best = new Map<string, { id: string; cost: number }>();
-  for (const d of decorFor(content, siteCuisine(state))) if (d.cost > (best.get(d.slot)?.cost ?? -1)) best.set(d.slot, { id: d.id, cost: d.cost });
+  for (const d of decorFor(content, siteCuisine(state), stateCountry(content, state))) if (d.cost > (best.get(d.slot)?.cost ?? -1)) best.set(d.slot, { id: d.id, cost: d.cost });
   for (const { id } of best.values()) {
     run({ type: 'decor/buy', decorId: id });
     run({ type: 'decor/equip', decorId: id });
