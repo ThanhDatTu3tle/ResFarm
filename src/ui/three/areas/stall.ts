@@ -80,6 +80,11 @@ const FRONT_MAX = 10;
  * `size` = cỡ biểu tượng cũ (m), `scale` = cạnh dài nhất của model so với size, `y` = độ cao tâm biểu tượng; model (gốc ở đáy) đặt ngay trên mặt khay `floor`, lớp trên chồng cao hơn.
  */
 /** Thứ tự ưu tiên treo lên giá ở sạp thịt. */
+/** Màu đậm hơn một chút (khe thùng nhựa). */
+function shade2(c: number): number {
+  return (((c >> 16) & 255) * 0.7 << 16) | (((c >> 8) & 255) * 0.7 << 8) | ((c & 255) * 0.7);
+}
+
 const HANG = ['whole_chicken', 'pork_knuckle', 'beef_ribs', 'sausage', 'beef', 'pork', 'chicken'];
 
 function goodsPiece(id: string, icon: string, size: number, k: number, y: number, floor: number, stacked: boolean, scale: number): { obj: THREE.Object3D; y: number } {
@@ -114,7 +119,7 @@ export class StallArea implements Area {
   /** Lời rao của người bán (StallDef.calls). */
   private chatter: Chatter | null = null;
   /** Người bán làm gì: vẫy chào (mặc định), chặt thịt (sạp thịt), lựa hải sản bỏ lên cân (sạp hải sản). */
-  private vendorMode: 'wave' | 'chop' | 'weigh' = 'wave';
+  private vendorMode: 'wave' | 'chop' | 'weigh' | 'sit' = 'wave';
   /** Sạp hải sản: kim cân (lắc khi đặt hàng lên), con tôm trên tay người bán, hướng quay mặt về phía cân. */
   private weigh: { needle: THREE.Object3D; held: THREE.Object3D; toScale: number } | null = null;
   private eaters = new Map<string, THREE.Group>();
@@ -170,10 +175,16 @@ export class StallArea implements Area {
     this.stockKey = stallItems(this.game.ctx, this.stallId).join(',');
     const def = content.stalls.get(this.stallId);
     const index = content.stalls.all().indexOf(def);
-    this.view = def.kind === 'kiosk' ? { position: [0, 4.6, 7.4], target: [0, 1.5, -2.4], orbit: 0.45 } : { position: [0, 6.6, 7.6], target: [0, 1.1, -1], orbit: 0.45 };
+    const coc = this.isCoc(def);
+    this.view = def.kind === 'kiosk' ? { position: [0, 4.6, 7.4], target: [0, 1.5, -2.4], orbit: 0.45 } : coc ? { position: [0, 7.4, 9.6], target: [0, 1.9, -1.5], orbit: 0.45 } : { position: [0, 6.6, 7.6], target: [0, 1.1, -1], orbit: 0.45 };
     if (def.kind === 'kiosk') this.buildKiosk(def);
     else this.buildStall(def, STALL_COLORS[index % STALL_COLORS.length], index);
     if (this.vendor) this.chatter = new Chatter(this.vendor, def.calls ?? [], 1.95, index, 0.16);
+  }
+
+  /** Chợ cóc: sạp nguyên liệu ở hạng quán lề đường (rank 1) - bản xập xệ, dù lớn, vách tôn cũ. */
+  private isCoc(def: StallDef): boolean {
+    return shopRank(this.game.ctx) === 1 && (def.interior === 'butcher' || def.interior === 'crates' || def.interior === 'tanks' || def.interior === 'dry');
   }
 
   /** Sạp nguyên liệu: sàn gạch, mái bạt sọc, kệ thùng phía sau, quầy gỗ bày khay hàng có biển giá (sạp 'tanks': bể nước, xem buildTanks). */
@@ -181,15 +192,18 @@ export class StallArea implements Area {
     const { game } = this;
     const g = this.content;
     const tanks = def.interior === 'tanks';
-    mesh(g, G.box(12, 0.1, 9), 0xe8dcc4, { p: [0, 0, -1], receive: true });
-    for (let i = -5; i <= 5; i++) mesh(g, G.box(0.03, 0.11, 9), 0xd6c7aa, { p: [i, 0.01, -1], cast: false });
+    // Chợ cóc: sạp thịt ở hạng quán lề đường - sàn xi măng nứt ố bẩn, mái bạt xanh vá víu (xem buildButcherCoc)
+    const coc = this.isCoc(def);
+    mesh(g, G.box(12, 0.1, 9), coc ? 0x9aa0a3 : 0xe8dcc4, { p: [0, 0, -1], receive: true });
+    for (let i = -5; i <= 5; i++) if (!coc || i % 3 === 0) mesh(g, G.box(0.03, 0.11, 9), coc ? 0x7f8588 : 0xd6c7aa, { p: [i, 0.01, -1], cast: false });
     // Vách sau + hai bên (vải bạt) và mái sọc
     // Mái nâng cao (5 m) để từ góc nhìn mặc định thấy trọn bảng hiệu trên vách sau
     mesh(g, G.box(10, 4.9, 0.15), 0xf6efe0, { p: [0, 2.45, -4.2] });
-    for (const sx of [-1, 1]) mesh(g, G.box(0.15, 4.9, 4.4), 0xf6efe0, { p: [sx * 5, 2.45, -2.1] });
-    for (let i = 0; i < 10; i++) mesh(g, G.box(1, 0.08, 4.8), i % 2 ? color : 0xffffff, { p: [-4.5 + i, 5.0, -2], r: [0.12, 0, 0], cast: false });
-    for (const sx of [-4.85, 4.85]) mesh(g, G.cyl(0.08, 0.08, 5.0, 8), 0x8a5a35, { p: [sx, 2.5, 0.3] });
-    this.addLamps(def.interior === 'butcher' ? [[-2.6, 4.2, -1.8], [2.6, 4.2, -1.8], [-1.2, 4.0, -3.2], [1.6, 4.0, -3.2]] : [[-2.6, 4.2, -1.8], [2.6, 4.2, -1.8]], 4.9, def.interior === 'butcher');
+    if (!coc) for (const sx of [-1, 1]) mesh(g, G.box(0.15, 4.9, 4.4), 0xf6efe0, { p: [sx * 5, 2.45, -2.1] }); // chợ cóc: hai bên để thông thoáng
+    if (!coc) for (let i = 0; i < 10; i++) mesh(g, G.box(1, 0.08, 4.8), coc ? (i % 2 ? 0x2f6aa8 : 0x3b7bbf) : i % 2 ? color : 0xffffff, { p: [-4.5 + i, 5.0, -2], r: [0.12, 0, 0], cast: false });
+    if (coc) this.cocUmbrellas();
+    if (!coc) for (const sx of [-4.85, 4.85]) mesh(g, G.cyl(0.08, 0.08, 5.0, 8), 0x8a5a35, { p: [sx, 2.5, 0.3] });
+    if (!coc) this.addLamps(def.interior === 'butcher' ? [[-2.6, 4.2, -1.8], [2.6, 4.2, -1.8], [-1.2, 4.0, -3.2], [1.6, 4.0, -3.2]] : [[-2.6, 4.2, -1.8], [2.6, 4.2, -1.8]], 4.9, def.interior === 'butcher');
     // Kệ thùng gỗ sau lưng người bán (sạp bể cá: vách sau dành cho bể). Quầy trước chỉ 2 tầng khay (`FRONT_MAX` món)
     // để không che người bán; hàng còn lại bày trên tầng trên của kệ sau (cao hơn đầu người bán, nhìn từ camera vẫn thấy)
     const noShelf = def.interior === 'butcher' || def.interior === 'crates' || def.interior === 'dry';
@@ -199,7 +213,9 @@ export class StallArea implements Area {
       if (row === 1 && shelfItems.length) continue;
       for (let i = 0; i < 6; i++) mesh(g, G.box(1, 0.5, 0.5), 0xc98b4f, { p: [-3.4 + i * 1.36, 1.2 + row * 0.9, -3.7] });
     }
-    if (def.interior === 'butcher' || def.interior === 'crates' || def.interior === 'tanks' || def.interior === 'dry') {
+    if (coc) {
+      // Chợ cóc: bảng tên ván ép dán lên vách tôn, dựng trong buildButcherCoc
+    } else if (def.interior === 'butcher' || def.interior === 'crates' || def.interior === 'tanks' || def.interior === 'dry') {
       // Biển gỗ treo trên vách gạch: tấm ván sẫm có viền, chữ kem, hai sợi dây thừng treo lên xà
       const sea = def.interior === 'tanks'; // sạp hải sản: ván sơn xanh biển, nhỏ hơn để chừa viền đèn LED
       const bw = sea ? 5.3 : 5.9;
@@ -221,29 +237,34 @@ export class StallArea implements Area {
       g.add(name);
     }
     // Sạp hải sản: viền đèn LED nhấp nháy quanh tên sạp trên vách
-    if (def.id === 'seafood') {
+    if (def.id === 'seafood' && !coc) {
       const frame = group(g, { p: [0, 3.5, -3.93] });
       this.leds = ledFrame(frame, 5.75, 1.02, 0.04);
     }
     // Khách mua hàng: chỗ đứng theo kiểu sạp (không che khay / biển giá từ góc nhìn mặc định)
     if (tanks) {
+      if (coc) {
+        this.buildTanksCoc(def, index);
+        return;
+      }
       this.buildTanks(def, index);
       this.addShoppers(index, [[-4.55, 0.3, Math.PI / 2 + 0.3], [-2.0, 0.9, Math.PI]], [0, 1.6, 1.6]);
       return;
     }
     if (def.interior === 'butcher') {
-      const front = this.buildButcher(def, index);
+      const front = coc ? this.buildButcherCoc(def, index) : this.buildButcher(def, index);
       // Khách đứng ngoài hai đầu tủ kính và đi dạo trước mép tủ - không xuyên vào hàng bày
       const sz = Math.max(-0.5, front - 1.1);
       this.addShoppers(index, [[-4.3, sz, Math.PI - 0.5], [4.3, sz, Math.PI + 0.5]], [0, front + 0.9, 2.2]);
       return;
     }
     if (def.interior === 'crates') {
-      this.buildCrates(def, index);
+      if (coc) this.buildCratesCoc(def, index);
+      else this.buildCrates(def, index);
       return;
     }
     if (def.interior === 'dry') {
-      this.buildDry(def, index);
+      this.buildDry(def, index, coc);
       return;
     }
     // Người bán sau quầy
@@ -313,8 +334,9 @@ export class StallArea implements Area {
    * bậc sau hũ nhựa nắp vàng; hai bên vách là kệ chất hộp, lon, gói đủ màu; hai chùm túi mì / bánh phở treo lủng lẳng ngoài rìa.
    * Bấm bao bì → mua (Pick 'goods'), biển giá gác trên mép.
    */
-  private buildDry(def: StallDef, index: number): void {
+  private buildDry(def: StallDef, index: number, coc = false): void {
     const g = this.content;
+    if (coc) this.cocBackdrop(def);
     const items = this.stock(def);
     const PER = 7;
     const rows = Math.max(1, Math.ceil(items.length / PER));
@@ -349,7 +371,7 @@ export class StallArea implements Area {
         k++;
       };
       if (kind === 'sack') {
-        mesh(box, G.cyl(0.52, 0.45, 0.36, 14), 0xc9a56b, { p: [0, 0.18, 0] }); // bao giấy kraft
+        mesh(box, G.cyl(0.52, 0.45, 0.36, 14), coc && step === 1 ? 0xe6dfc6 : 0xc9a56b, { p: [0, 0.18, 0] }); // bao giấy kraft (chợ cóc: hàng giữa là bao dứa trắng ngà)
         mesh(box, G.torus(0.52, 0.035, 4, 16), 0xb98f55, { p: [0, 0.36, 0], r: [Math.PI / 2, 0, 0], cast: false }); // miệng bao cuộn lại
         mesh(box, G.cyl(0.47, 0.47, 0.01, 14), 0x3a2a1e, { p: [0, 0.372, 0], cast: false });
         for (let iz = 0; iz < 3; iz++) for (let ix = 0; ix < 3; ix++) put((ix - 1) * 0.25, 0.36, (iz - 1) * 0.22 + 0.02);
@@ -357,7 +379,7 @@ export class StallArea implements Area {
         put(0, 0.66, 0);
       } else {
         mesh(box, G.cyl(0.42, 0.42, 0.78, 14), JAR, { p: [0, 0.4, 0], cast: false, receive: false }); // hũ nhựa trong
-        mesh(box, G.cyl(0.44, 0.44, 0.1, 14), 0xf2c14e, { p: [0, 0.83, 0] }); // nắp vàng
+        mesh(box, G.cyl(0.44, 0.44, 0.1, 14), coc ? 0xd04a3c : 0xf2c14e, { p: [0, 0.83, 0] }); // nắp (chợ cóc: nắp đỏ)
         mesh(box, G.cyl(0.4, 0.4, 0.03, 12), 0xe6d19a, { p: [0, 0.02, 0], cast: false });
         for (let iz = 0; iz < 3; iz++) for (let ix = 0; ix < 3; ix++) put((ix - 1) * 0.22, 0.06, (iz - 1) * 0.2, 0.28);
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(sx * 0.12, 0.28, sz * 0.1, 0.28);
@@ -369,7 +391,7 @@ export class StallArea implements Area {
     });
     // Kệ hai bên vách: chất hộp, lon, gói đủ màu (chỉ để nhìn)
     const PAL = [0xe2574c, 0xf2c14e, 0x3f8f5a, 0x2f6fb3, 0xf6efe0, 0xd9785b, 0x9a6bd1, 0xc9a56b];
-    for (const sx of [-1, 1]) {
+    for (const sx of coc ? [] : [-1, 1]) {
       const shelf = group(g, { p: [sx * 4.0, 0, -3.82] });
       for (const sy of [-0.8, 0.8]) mesh(shelf, G.box(0.1, 4.2, 0.1), 0x6b4a2f, { p: [sx * 0.8 + sy * 0.0, 2.1, 0], cast: false }); // trụ
       for (let l = 0; l < 4; l++) {
@@ -396,13 +418,18 @@ export class StallArea implements Area {
       mesh(g, G.cone(0.07, 0.16, 6), 0xf4f4f0, { p: [hx, hy + 0.2, -1.2], cast: false }); // nút buộc miệng túi
       mesh(g, G.box(0.2, 0.12, 0.01), 0x3f8f5a, { p: [hx, hy - 0.05, -0.9], cast: false });
     }
-    // Người bán đứng trên bục thùng gỗ sau cùng (như sạp rau củ)
-    mesh(g, G.box(2.4, 1.3, 1.0), 0x7a4f2d, { p: [0, 0.65, -3.65] });
-    const vendor = makePerson(LOOKS[(index * 3 + 5) % LOOKS.length], 'none', adultShape(index * 3 + 5));
-    vendor.position.set(0, 1.3, -3.6);
-    vendor.scale.setScalar(1.25);
-    g.add(vendor);
-    this.vendor = vendor;
+    // Người bán đứng trên bục thùng gỗ sau cùng (như sạp rau củ); chợ cóc: ngồi ghế nhựa thấp
+    if (coc) {
+      this.cocSeatedVendor(index, 0, -3.5);
+      this.cocUmbrellas(true);
+    } else {
+      mesh(g, G.box(2.4, 1.3, 1.0), 0x7a4f2d, { p: [0, 0.65, -3.65] });
+      const vendor = makePerson(LOOKS[(index * 3 + 5) % LOOKS.length], 'none', adultShape(index * 3 + 5));
+      vendor.position.set(0, 1.3, -3.6);
+      vendor.scale.setScalar(1.25);
+      g.add(vendor);
+      this.vendor = vendor;
+    }
     const sx = totalW / 2 + 0.4;
     this.addShoppers(index, [[-sx, -0.2, Math.PI / 2 + 0.3], [sx, -0.4, -Math.PI / 2 - 0.3]], [0, 0.8, 2.2]);
   }
@@ -880,6 +907,391 @@ export class StallArea implements Area {
     return cz + depth / 2;
   }
 
+  /**
+   * Chợ cóc: 3 cây dù bạt cỡ lớn ghép lại làm mái (cao thấp lệch nhau, mép dù có diềm vải lượn răng cưa), cột dù sắt đứng sau lưng sạp.
+   */
+  /** Chợ cóc dùng chung: vách sau là mảng tôn sóng cũ chắp vá + bảng tên ván ép viết tay. */
+  private cocBackdrop(def: StallDef): void {
+    const g = this.content;
+    // Vách sau: mảng tôn sóng cũ chắp vá nhiều tấm - xanh bạc màu, rỉ nâu cam, xám tróc sơn, loang vệt rỉ chảy dọc rãnh tôn
+    const WZ = -4.115;
+    const wall = group(g);
+    const frac = (v: number) => v - Math.floor(v);
+    const rnd = (a: number) => frac(Math.sin(a * 12.9898 + 78.233) * 43758.5453);
+    const PAL = [0x9cc3aa, 0xc4cac8, 0x9a5230, 0x6e6560, 0xaab5b8, 0x9cc3aa];
+    const colW = [1.7, 1.5, 1.9, 1.6, 1.7, 1.5];
+    const splits = [2.3, 2.9, 2.1, 2.6, 2.4, 2.0];
+    let cx0 = -4.95;
+    colW.forEach((cw, ci) => {
+      for (let row = 0; row < 2; row++) {
+        const y0 = row === 0 ? 0.1 : splits[ci];
+        const y1 = row === 0 ? splits[ci] + 0.08 : 4.9;
+        const h = y1 - y0;
+        const base = PAL[Math.floor(rnd(ci * 7 + row * 3 + 1) * PAL.length)];
+        const zz = WZ + (ci % 2) * 0.012 + row * 0.01;
+        const n = Math.round(cw / 0.12);
+        const sw = cw / n;
+        for (let i = 0; i < n; i++) {
+          const dark = i % 2 ? 0.92 : 1.0; // sóng tôn: rãnh tối, đỉnh sáng
+          const c = (((base >> 16) & 255) * dark << 16) | (((base >> 8) & 255) * dark << 8) | ((base & 255) * dark);
+          mesh(wall, G.box(sw - 0.004, h, 0.05), c, { p: [cx0 + sw * (i + 0.5), y0 + h / 2, zz], cast: false });
+        }
+        const rusty = base === 0x9a5230;
+        const streaks = rusty ? 3 : 7; // tôn xanh / xám loang rỉ nhiều hơn, tôn đã rỉ thì thêm mảng trắng tróc sơn
+        for (let k = 0; k < streaks; k++) {
+          const sxp = cx0 + 0.1 + rnd(ci * 31 + row * 17 + k) * (cw - 0.2);
+          const sh = 0.5 + rnd(ci * 13 + row * 5 + k * 3) * (h * 0.7);
+          const stop = rnd(k + ci) > 0.5; // loang từ mép trên xuống, hoặc dưới lên
+          const col = rusty ? (k % 2 ? 0xd7d9d2 : 0x7a3f20) : k % 3 ? 0xa95a30 : 0xe6e9e4;
+          mesh(wall, G.box(0.04 + rnd(k * 2 + ci) * 0.05, sh, 0.012), col, { p: [sxp, stop ? y1 - sh / 2 : y0 + sh / 2, zz + 0.03], cast: false });
+        }
+        mesh(wall, G.box(cw, 0.07, 0.07), 0x5e5a56, { p: [cx0 + cw / 2, y0 + 0.02, zz + 0.045], cast: false }); // mép tấm tôn chồng lên
+        for (const nx of [0.12, cw - 0.12]) mesh(wall, G.sphere(0.022, 5, 4), 0x3a3633, { p: [cx0 + nx, y1 - 0.12, zz + 0.04], cast: false }); // đinh tán
+      }
+      cx0 += cw;
+    });
+    mesh(wall, G.box(9.9, 0.5, 0.012), 0x5a5550, { p: [0, 0.35, WZ + 0.05], cast: false }); // vệt bẩn chân vách
+    mergeStatic(wall);
+    // Bảng tên: ván ép dán chữ đỏ viết tay, hơi xiên, treo hai sợi dây điện lên xà
+    const sign = group(g, { p: [0, 3.0, -3.95], r: [0, 0, -0.02] });
+    mesh(sign, G.box(5.2, 0.85, 0.05), 0xd9c9a3);
+    mesh(sign, G.box(5.2, 0.06, 0.07), 0x8f6236, { p: [0, 0.4, 0], cast: false });
+    mesh(sign, G.box(5.2, 0.06, 0.07), 0x8f6236, { p: [0, -0.4, 0], cast: false });
+    for (const sx of [-1, 1]) mesh(sign, G.cyl(0.01, 0.01, 1.0, 4), 0x2a2a2a, { p: [sx * 2.3, 0.9, 0.03], cast: false });
+    const label = signText(def.name, '#a82a20', 4.7, 0.6);
+    label.position.set(0, 0, 0.04);
+    sign.add(label);
+
+  }
+
+  /** Hàng bày kiểu rổ / thau nhựa tròn: thành thau, viền, đống hàng chất đầy (hoặc mặt nước + đá cho hải sản). Trả về nhóm đã gắn Pick. */
+  private cocBasin(id: string, p: V3, color: number, o: { r?: number; water?: number; ice?: boolean; tag?: boolean } = {}): THREE.Group {
+    const g = this.content;
+    const r = o.r ?? 0.52;
+    const basin = group(g, { p });
+    basin.userData.pick = { type: 'goods', id } satisfies Pick;
+    mesh(basin, G.cyl(r, r * 0.78, 0.26, 18), color, { p: [0, 0.13, 0] });
+    mesh(basin, G.torus(r, 0.03, 5, 18), color, { p: [0, 0.26, 0], r: [Math.PI / 2, 0, 0], cast: false });
+    const item = this.game.content.items.get(id);
+    let k = 0;
+    const put = (px: number, py: number, pz: number, size: number) => {
+      const { obj, y } = goodsPiece(id, item.icon, size, k, py, py, false, 1.1);
+      obj.position.set(px, y, pz);
+      if (obj.type !== 'Sprite') obj.rotation.z = Math.sin(k * 2.3) * 0.14;
+      basin.add(obj);
+      if (o.water != null && k % 3 === 0) this.bobbers.push({ obj, y, phase: k * 1.7 + p[0] });
+      k++;
+    };
+    if (o.water != null) {
+      mesh(basin, G.cyl(r - 0.05, r - 0.05, 0.01, 18), o.water, { p: [0, 0.268, 0], cast: false }); // mặt nước nhô sát miệng thau
+      if (o.ice) for (let i = 0; i < 9; i++) mesh(basin, G.box(0.1, 0.08, 0.1), 0xeaf6fb, { p: [Math.cos(i * 2.4) * 0.28, 0.29, Math.sin(i * 2.4) * 0.28], r: [i, i * 2, 0], cast: false }); // đá cây
+      for (let i = 0; i < 6; i++) put(Math.cos(i * 1.05) * 0.22, 0.27, Math.sin(i * 1.05) * 0.22, 0.34);
+      put(0, 0.3, 0, 0.36);
+    } else {
+      mesh(basin, G.cyl(r - 0.04, r - 0.04, 0.01, 18), 0x3a2a1e, { p: [0, 0.268, 0], cast: false });
+      for (let i = 0; i < 7; i++) put(Math.cos(i * 0.9) * 0.27, 0.25, Math.sin(i * 0.9) * 0.27, 0.4);
+      for (let i = 0; i < 4; i++) put(Math.cos(i * 1.6 + 0.5) * 0.14, 0.42, Math.sin(i * 1.6 + 0.5) * 0.14, 0.4);
+      put(0, 0.58, 0, 0.4);
+    }
+    mergeStatic(basin);
+    if (o.tag !== false) this.priceTag(basin, id, [0, 0.16, r + 0.2], r * 2 - 0.1, -1.1);
+    return basin;
+  }
+
+  /** Người bán ngồi trên ghế nhựa thấp (dáng ngồi, thỉnh thoảng vẫy chào). */
+  private cocSeatedVendor(index: number, x: number, z: number, hat: 'none' | 'straw' = 'straw'): void {
+    const g = this.content;
+    const vendor = makePerson(LOOKS[(index * 3 + 5) % LOOKS.length], hat, { ...adultShape(index * 3 + 5), width: 1.1 });
+    vendor.position.set(x, 0, z);
+    vendor.scale.setScalar(1.25);
+    g.add(vendor);
+    const stool = group(g, { p: [x, 0, z] });
+    mesh(stool, G.cyl(0.24, 0.22, 0.05, 12), 0xd04a3c, { p: [0, 0.34, -0.02] });
+    for (let a = 0; a < 4; a++) mesh(stool, G.cyl(0.025, 0.03, 0.34, 5), 0xd04a3c, { p: [Math.cos(a * 1.57 + 0.78) * 0.15, 0.17, -0.02 + Math.sin(a * 1.57 + 0.78) * 0.15] });
+    this.vendor = vendor;
+    this.vendorMode = 'sit';
+  }
+
+  /** Chợ cóc - sạp rau củ quả: rổ / thau nhựa đủ màu chất đầy rau quả, xếp san sát 3 hàng, hàng trước đặt thẳng xuống sàn, hàng sau kê lên pallet. */
+  private buildCratesCoc(def: StallDef, index: number): void {
+    const g = this.content;
+    this.cocBackdrop(def);
+    const BIG = ['orange', 'apple', 'mango'];
+    const stock = this.stock(def);
+    const items = [...BIG.filter((id) => stock.includes(id)), ...stock.filter((id) => !BIG.includes(id))];
+    const PER = 7;
+    const rows = Math.max(1, Math.ceil(items.length / PER));
+    const per = Math.max(1, Math.ceil(items.length / rows));
+    const CW = 1.2;
+    const totalW = per * CW + 0.3;
+    const COLORS = [0xd04a3c, 0x2f6fb3, 0x3f9e5a, 0x16a3a8, 0xe08a2e, 0xc94a8a];
+    const STEP = 0.42;
+    for (let r = 0; r < rows; r++) {
+      const step = rows - 1 - r;
+      if (step === 0) continue;
+      const topY = step * STEP;
+      mesh(g, G.box(totalW, topY, 0.9), 0x8f6a45, { p: [0, topY / 2, -0.55 - step * 1.0] });
+      for (const fy of [0.3, 0.65]) mesh(g, G.box(totalW + 0.02, 0.025, 0.02), 0x6b4a2f, { p: [0, topY * fy, -0.55 - step * 1.0 + 0.46], cast: false });
+    }
+    items.forEach((id, i) => {
+      const r = Math.floor(i / per);
+      const c = i % per;
+      const rowCount = r === rows - 1 ? items.length - r * per : per;
+      const step = rows - 1 - r;
+      const x = (c - (rowCount - 1) / 2) * CW;
+      this.cocBasin(id, [x, step * STEP, -0.55 - step * 1.0], COLORS[(c * 2 + r) % COLORS.length]);
+    });
+    const back = -0.55 - (rows - 1) * 1.0;
+    this.cocSeatedVendor(index, 0, back - 1.2);
+    mesh(g, G.cyl(0.3, 0.22, 0.12, 14), 0xc8d0d5, { p: [1.6, 0.08, back - 1.2] }); // thau inox
+    for (let i = 0; i < 3; i++) mesh(g, G.sphere(0.15, 8, 6), 0xf4f4f0, { p: [-1.5 + i * 0.16, 0.12, back - 1.1 + (i % 2) * 0.1], s: [1.2, 0.5, 1] }); // chồng túi nilon
+    this.cocUmbrellas(true);
+    const sx = totalW / 2 + 0.5;
+    this.addShoppers(index, [[-sx, 0.1, Math.PI / 2 + 0.3], [sx, -0.1, -Math.PI / 2 - 0.3]], [0, 0.9, 2.2]);
+  }
+
+  /** Chợ cóc - sạp hải sản: thau nhựa đựng nước + cá tôm sống, thùng xốp đá lạnh; hàng trước dưới sàn, hàng sau trên ván gác thùng nhựa. */
+  private buildTanksCoc(def: StallDef, index: number): void {
+    const g = this.content;
+    this.cocBackdrop(def);
+    const items = this.stock(def);
+    const rows = items.length > 6 ? 2 : 1;
+    const per = Math.ceil(items.length / rows);
+    const CW = 1.3;
+    const totalW = per * CW + 0.3;
+    const WATER = [0x6fc4e8, 0x7acdeb];
+    const BASIN = [0x2f6fb3, 0xd04a3c, 0xf1f1ec, 0x2f6fb3, 0x16a3a8];
+    if (rows === 2) {
+      // Hàng sau kê trên ván gác lên các thùng nhựa
+      for (let i = 0; i < Math.ceil(totalW / 1.6); i++) {
+        const cx = (i - (Math.ceil(totalW / 1.6) - 1) / 2) * 1.6;
+        mesh(g, G.box(0.9, 0.46, 0.7), i % 2 ? 0x2f6fb3 : 0xd04a3c, { p: [cx, 0.23, -1.7] });
+      }
+      mesh(g, G.box(totalW, 0.06, 0.9), 0x8f6a45, { p: [0, 0.49, -1.7] });
+    }
+    items.forEach((id, i) => {
+      const r = Math.floor(i / per);
+      const c = i % per;
+      const rowCount = r === rows - 1 ? items.length - r * per : per;
+      const back = rows === 2 && r === 0;
+      const x = (c - (rowCount - 1) / 2) * CW;
+      const shellfish = ['oc_huong', 'oc_mong_tay', 'so_diep', 'ngheu', 'hau', 'oc_bu', 'oc_len'].includes(id);
+      const col = BASIN[(c + r) % BASIN.length];
+      // Cá, mực, tôm: thùng xốp trắng đầy đá; ốc sò: thau nhựa có nước
+      this.cocBasin(id, [x, back ? 0.52 : 0, back ? -1.7 : rows === 2 ? -0.5 : -0.9], shellfish ? col : 0xf1f1ec, { water: WATER[i % 2], ice: !shellfish });
+    });
+    const backZ = rows === 2 ? -1.7 : -0.9;
+    this.cocSeatedVendor(index, 0, backZ - 1.5);
+    // Cân đĩa treo + thùng phuy nước + vòi
+    const drum = group(g, { p: [3.4, 0, backZ - 1.2] });
+    mesh(drum, G.cyl(0.36, 0.34, 0.8, 14), 0x2f6fb3, { p: [0, 0.4, 0] });
+    for (const dy of [0.2, 0.6]) mesh(drum, G.torus(0.36, 0.015, 4, 14), 0x25578c, { p: [0, dy, 0], r: [Math.PI / 2, 0, 0], cast: false });
+    mesh(g, G.cyl(0.2, 0.2, 0.1, 12), 0xc8d0d5, { p: [-2.4, 0.06, backZ - 1.3] }); // đĩa cân
+    mesh(g, G.box(0.35, 0.3, 0.3), 0xf1f1ec, { p: [-3.0, 0.15, backZ - 1.2], cast: false }); // thùng xốp
+    this.cocUmbrellas(true);
+    const sx = totalW / 2 + 0.5;
+    this.addShoppers(index, [[-sx, 0.1, Math.PI / 2 + 0.3], [sx, -0.1, -Math.PI / 2 - 0.3]], [0, 0.9, 2.2]);
+  }
+
+  /** Đèn bóng tròn có chao chụp nửa, cổ sắt kẹp vào chân bàn (x, z = chân bàn), cổ vươn về phía `dir` trên mặt bàn. */
+  private clampLamp(x: number, z: number, dir: 1 | -1, top: number): void {
+    const g = this.content;
+    const STEEL = 0xb8bec2;
+    const lp = group(g, { p: [x, 0, z] });
+    mesh(lp, G.box(0.12, 0.16, 0.12), 0x2a2d30, { p: [0, 0.6, 0], cast: false }); // càng kẹp vào chân bàn
+    mesh(lp, G.cyl(0.022, 0.022, top - 0.6, 6), STEEL, { p: [0, 0.6 + (top - 0.6) / 2, 0] });
+    mesh(lp, G.sphere(0.04, 8, 6), STEEL, { p: [0, top, 0], cast: false });
+    mesh(lp, G.cyl(0.02, 0.02, 0.55, 6), STEEL, { p: [dir * 0.27, top, 0], r: [0, 0, Math.PI / 2] }); // cổ vươn ngang
+    const head = group(lp, { p: [dir * 0.55, top, 0], r: [-0.8, 0, 0] }); // chao hất ra sau, bóng chúc về phía khách
+    mesh(head, G.cyl(0.035, 0.2, 0.2, 14), 0x2a2d30, { p: [0, -0.06, 0], r: [0, 0, dir * 0.15] }); // chao nửa
+    const bulb = new THREE.MeshBasicMaterial({ color: 0xbfb8a8 });
+    mesh(head, G.sphere(0.13, 12, 10), bulb, { p: [0, -0.26, 0], cast: false });
+    mesh(head, G.cyl(0.05, 0.05, 0.06, 8), 0xdfe3df, { p: [0, -0.12, 0], cast: false }); // đui bóng
+    const light = new THREE.PointLight(0xffb050, 0, 0, 0);
+    light.position.set(x + dir * 0.55, top - 0.3, z + 0.15);
+    g.add(light);
+    this.lamps.push({ light, bulb });
+    this.warmLamps = true;
+  }
+
+  private cocUmbrellas(lamps = false): void {
+    const g = this.content;
+    const specs: { x: number; z: number; y: number; r: number; col: number; trim: number[] }[] = [
+      { x: -4.4, z: -2.6, y: 5.25, r: 3.3, col: 0x39404c, trim: [0x4fa05a, 0xe4c88a] },
+      { x: 0.0, z: -3.6, y: 5.0, r: 3.4, col: 0x2d4a73, trim: [0xd9823a, 0xdfe3df] },
+      { x: 4.4, z: -2.6, y: 5.35, r: 3.2, col: 0x4a3f45, trim: [0x4fa05a, 0xd9473f] },
+    ];
+    specs.forEach((u, n) => {
+      const um = group(g, { p: [u.x, u.y, u.z] });
+      mesh(um, G.cone(u.r, 0.62, 16), u.col, { p: [0, 0.3, 0], cast: true });
+      for (let k = 0; k < 8; k++) { // nan dù: các đường sáng hơn một chút chạy từ đỉnh ra mép
+        const a = (k / 8) * Math.PI * 2 + n * 0.2;
+        mesh(um, G.box(0.05, 0.02, u.r * 0.93), u.col + 0x0f0f0f, { p: [Math.sin(a) * u.r * 0.46, 0.3 - 0.0 + 0.04, Math.cos(a) * u.r * 0.46], r: [0.17, a, 0], cast: false });
+      }
+      mesh(um, G.cone(0.12, 0.25, 8), 0x2a2a2a, { p: [0, 0.68, 0], cast: false }); // chóp dù
+      const skirt = 18;
+      for (let k = 0; k < skirt; k++) { // diềm vải lượn răng cưa quanh mép
+        const a = (k / skirt) * Math.PI * 2;
+        const e = new THREE.Group();
+        e.position.set(Math.sin(a) * (u.r - 0.04), -0.08, Math.cos(a) * (u.r - 0.04));
+        e.rotation.y = a;
+        um.add(e);
+        const col = u.trim[k % 2];
+        mesh(e, G.box(2 * Math.PI * u.r / skirt - 0.02, 0.22, 0.02), col, { p: [0, -0.12, 0], r: [0.12, 0, 0], cast: false });
+        mesh(e, G.box(0.3, 0.3, 0.02), col, { p: [0, -0.3, 0.02], r: [0.12, 0, Math.PI / 4], cast: false });
+      }
+      mesh(g, G.cyl(0.045, 0.05, u.y + 0.5, 8), 0x6f767b, { p: [u.x, (u.y + 0.5) / 2, u.z] }); // cột dù sắt
+      if (lamps) { // đèn bóng tròn kẹp vào cột dù (sạp không có bàn để kẹp)
+        const dir = u.x > 0.5 ? -1 : 1;
+        this.clampLamp(u.x + dir * 0.09, u.z, dir, 2.3);
+      }
+      // Chân dù: vành bánh xe tải cũ (rỉ nâu) hàn 4 nan sắt vào cột, lòng vành chèn đá cho nặng
+      const base = group(g, { p: [u.x, 0.05, u.z] });
+      mesh(base, G.cyl(0.7, 0.74, 0.07, 22), 0x5a2f22, { cast: false }); // gờ đáy vành
+      mesh(base, G.cyl(0.55, 0.6, 0.3, 22), 0x6b3a2a, { p: [0, 0.17, 0] }); // thành vành
+      mesh(base, G.torus(0.55, 0.025, 5, 22), 0x7a4430, { p: [0, 0.32, 0], r: [Math.PI / 2, 0, 0], cast: false }); // mép vành
+      mesh(base, G.cyl(0.5, 0.5, 0.01, 22), 0x7d7a74, { p: [0, 0.335, 0], cast: false }); // mặt nền trong vành (xi măng cũ)
+      for (let k = 0; k < 4; k++) mesh(base, G.box(0.46, 0.03, 0.05), 0x7a4430, { p: [Math.cos(k * Math.PI / 2 + 0.4) * 0.28, 0.4, Math.sin(k * Math.PI / 2 + 0.4) * 0.28], r: [0, -(k * Math.PI / 2 + 0.4), 0.0], cast: false }); // nan sắt hàn vào cột
+      const STONE = [0x8d8d88, 0x77746f, 0xa09d97, 0x6c6a66];
+      for (let k = 0; k < 11; k++) { // đá chèn
+        const a = k * 2.4 + n;
+        const rr = (k % 4 === 0 ? 0.05 : 0.22) + (k % 3) * 0.08;
+        mesh(base, G.ico(0.11 + (k % 3) * 0.035, 0), STONE[k % 4], { p: [Math.cos(a) * rr, 0.38 + (k % 2) * 0.06, Math.sin(a) * rr], r: [k, k * 2, 0] });
+      }
+    });
+  }
+
+  /**
+   * CHỢ CÓC - sạp thịt hạng lề đường: sạp nhỏ xập xệ. Vách sau là tôn sóng cũ có mảng rỉ, mái bạt xanh vá víu, sàn xi măng nứt
+   * ố bẩn; hàng bày trên mâm nhôm / rổ nhựa đặt lên tấm ván gác trên mấy thùng nhựa, thịt treo móc trên cây tre gác hai cọc;
+   * thớt là khúc gỗ, cân đồng hồ lò xo, ghế nhựa, thùng xốp đá, tấm bảng gỗ dán viết tay. Trả về z mép trước hàng bày.
+   */
+  private buildButcherCoc(def: StallDef, index: number): number {
+    const g = this.content;
+    const WOOD = [0x9a6a3e, 0x86582f, 0xa97a4a, 0x8f6236];
+    const BAMBOO = 0xb89a52;
+    const z0 = -1.4;
+    const H = 0.8;
+    this.cocBackdrop(def);
+
+    const items = stallItems(this.game.ctx, def.id);
+    // Bàn thớt phía sau: mấy tấm ván ghép trên bốn chân gỗ, dưới gầm là thau nhựa + thùng xốp
+    const L = 7.0;
+    const D = 1.1;
+    for (let i = 0; i < 5; i++) mesh(g, G.box(L, 0.05, D / 5 - 0.01), WOOD[i % 4], { p: [0, H, z0 - D / 2 + (i + 0.5) * (D / 5)] });
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) mesh(g, G.box(0.08, H, 0.08), 0x6b4a2f, { p: [sx * (L / 2 - 0.15), H / 2, z0 + sz * (D / 2 - 0.1)] });
+    mesh(g, G.box(L - 0.3, 0.03, 0.06), 0x6b4a2f, { p: [0, 0.3, z0 + D / 2 - 0.1], cast: false });
+    for (const [bx, col] of [[-2.6, 0x2f6fb3], [-0.4, 0xd04a3c], [2.4, 0x2f6fb3]] as [number, number][]) {
+      mesh(g, G.cyl(0.34, 0.28, 0.2, 14), col, { p: [bx, 0.1, z0 - 0.1] }); // thau nhựa
+      mesh(g, G.torus(0.34, 0.02, 4, 14), col, { p: [bx, 0.2, z0 - 0.1], r: [Math.PI / 2, 0, 0], cast: false });
+    }
+    for (const bx of [-1.5, 0.9, 3.1]) mesh(g, G.box(0.55, 0.32, 0.4), 0xf1f1ec, { p: [bx, 0.16, z0 - 0.1], cast: false }); // thùng xốp
+    // Khúc gỗ làm thớt + dao phay cắm + cân đồng hồ
+    const stump = group(g, { p: [1.3, H + 0.03, z0] });
+    mesh(stump, G.cyl(0.5, 0.53, 0.25, 14), 0x6b4a2f, { p: [0, 0.125, 0] });
+    mesh(stump, G.cyl(0.46, 0.46, 0.012, 14), 0xc99a62, { p: [0, 0.255, 0], cast: false });
+    for (let k = 0; k < 4; k++) mesh(stump, G.box(0.3, 0.008, 0.014), 0x9a6a3e, { p: [(k - 1.5) * 0.04, 0.262, (k - 1.5) * 0.1], r: [0, 0.4 + k * 0.5, 0], cast: false }); // vết dao
+    mesh(stump, G.box(0.38, 0.1, 0.26), 0xa8333a, { p: [-0.08, 0.31, 0.04], r: [0, 0.4, 0] }); // tảng thịt đang chặt
+    const chop = group(stump, { p: [0.28, 0.34, 0.18], r: [0.25, 0.4, 0.15] });
+    mesh(chop, G.box(0.03, 0.12, 0.035), 0x3a2a1e, { p: [0, 0.14, 0] });
+    mesh(chop, G.box(0.012, 0.2, 0.14), 0xdfe6ea);
+    const sc = group(g, { p: [2.75, H + 0.03, z0 - 0.05] }); // cân đồng hồ lò xo: mặt tròn trắng, kim đỏ, đĩa inox
+    mesh(sc, G.cyl(0.2, 0.24, 0.1, 14), 0x4a8a5a, { p: [0, 0.05, 0] });
+    mesh(sc, G.cyl(0.032, 0.032, 0.28, 8), 0x4a8a5a, { p: [0, 0.22, 0] });
+    mesh(sc, G.cyl(0.22, 0.22, 0.06, 18), 0xf6f3ec, { p: [0, 0.46, 0.04], r: [Math.PI / 2 - 0.25, 0, 0] });
+    mesh(sc, G.box(0.014, 0.17, 0.012), 0xc0392b, { p: [0.04, 0.47, 0.085], r: [-0.25, 0, -0.5], cast: false });
+    mesh(sc, G.cyl(0.26, 0.2, 0.05, 16), 0xc8d0d5, { p: [0, 0.36 + 0.2, -0.14] });
+    mesh(sc, G.box(0.2, 0.08, 0.15), 0xa8333a, { p: [0, 0.62 + 0.0, -0.14], r: [0, 0.3, 0] });
+
+    // Cây tre gác hai cọc tre treo thịt (móc sắt), bịch nilon đỏ + nón lá treo bên cọc phải
+    const x1 = -L / 2 + 0.2;
+    const x2 = 0.0;
+    const top = 2.45;
+    for (const x of [x1, x2]) {
+      mesh(g, G.cyl(0.05, 0.055, top - H, 7), BAMBOO, { p: [x, H + (top - H) / 2, z0 - 0.3] });
+      for (const ny of [1.2, 1.9]) mesh(g, G.torus(0.055, 0.012, 4, 8), 0x8c7338, { p: [x, ny, z0 - 0.3], r: [Math.PI / 2, 0, 0], cast: false });
+    }
+    mesh(g, G.cyl(0.04, 0.04, x2 - x1 + 0.2, 7), BAMBOO, { p: [(x1 + x2) / 2, top, z0 - 0.3], r: [0, 0, Math.PI / 2] });
+    mesh(g, G.cone(0.28, 0.14, 12), 0xe0c27a, { p: [x2 + 0.06, 1.7, z0 - 0.2], r: [0.4, 0, 0.2], cast: false }); // nón lá treo cọc
+    mesh(g, G.sphere(0.12, 8, 6), 0xd9473f, { p: [x1 + 0.1, 1.75, z0 - 0.15], s: [0.8, 1.3, 0.7], cast: false }); // bịch nilon đỏ
+    const FILL = ['pork', 'beef', 'sausage', 'chicken', 'pork'];
+    const hung = HANG.filter((id) => items.includes(id)).slice(0, 5);
+    const NC = 5;
+    const span = (x2 - x1) / NC;
+    for (let i = 0; i < NC; i++) {
+      const id = hung[i] ?? FILL[i];
+      const cluster = group(g, { p: [x1 + span * (i + 0.5), top, z0 - 0.3] });
+      if (hung[i]) cluster.userData.pick = { type: 'goods', id } satisfies Pick;
+      for (let k = 0; k < 2; k++) this.meatSlab(cluster, id, (k - 0.5) * span * 0.4, k + i);
+    }
+
+    // Hàng bày: tấm ván dài gác trên mấy thùng nhựa; mỗi loại một mâm nhôm / rổ nhựa lót lá chuối, biển giá cắm mép trước
+    const bz = z0 + D / 2 + 0.62;
+    const crates = [0xd04a3c, 0x2f6fb3, 0xd04a3c, 0x2f6fb3, 0xd04a3c];
+    crates.forEach((col, i) => {
+      const cx = (i - 2) * 1.55;
+      mesh(g, G.box(0.9, 0.5, 0.72), col, { p: [cx, 0.25, bz] });
+      for (let s = 0; s < 3; s++) mesh(g, G.box(0.7, 0.05, 0.012), shade2(col), { p: [cx, 0.1 + s * 0.14, bz + 0.37], cast: false }); // khe thùng
+    });
+    mesh(g, G.box(L, 0.06, 0.86), WOOD[0], { p: [0, 0.53, bz] });
+    mesh(g, G.box(L, 0.06, 0.04), WOOD[1], { p: [0, 0.5, bz + 0.45], cast: false });
+    const rows = Math.max(1, Math.ceil(items.length / 8));
+    const per = Math.ceil(items.length / rows);
+    const GAP = 0.08;
+    const tw = Math.min(0.84, (L - 0.4 - GAP * (per - 1)) / per);
+    const TRAY = [0xc8cdd0, 0xd04a3c, 0xc8cdd0, 0x2f6fb3];
+    items.forEach((id, i) => {
+      const row = Math.floor(i / per);
+      const col = i % per;
+      const rowCount = row === rows - 1 ? items.length - row * per : per;
+      const tx = (col - (rowCount - 1) / 2) * (tw + GAP);
+      const tz = bz - 0.12 - (rows - 1 - row) * 0.36 + (rows === 1 ? 0.04 : 0);
+      const lift = (rows - 1 - row) * 0.14;
+      const tray = group(g, { p: [tx, 0.56 + lift, tz] });
+      tray.userData.pick = { type: 'goods', id } satisfies Pick;
+      const tc = TRAY[i % TRAY.length];
+      mesh(tray, G.box(tw, 0.05, 0.5), tc);
+      for (const sz of [-1, 1]) mesh(tray, G.box(tw, 0.1, 0.03), tc, { p: [0, 0.05, sz * 0.235], cast: false });
+      for (const sx of [-1, 1]) mesh(tray, G.box(0.03, 0.1, 0.5), tc, { p: [sx * (tw / 2 - 0.015), 0.05, 0], cast: false });
+      mesh(tray, G.box(tw - 0.08, 0.012, 0.42), 0x6faa4f, { p: [0, 0.035, 0], cast: false }); // lá chuối lót
+      const item = this.game.content.items.get(id);
+      for (let k = 0; k < 3; k++) {
+        const { obj, y } = goodsPiece(id, item.icon, Math.min(0.3, tw * 0.36), k, 0.05, 0.05, false, 1);
+        obj.position.set((k - 1) * tw * 0.3, y + 0.02, (k % 2) * 0.08 - 0.03);
+        tray.add(obj);
+      }
+      this.priceTag(tray, id, [0, 0.06, 0.36], tw - 0.06, -1.25);
+    });
+
+    // Người bán đội nón lá, đứng trên cái pallet gỗ sau thớt, tạp dề nilon xanh cũ
+    const vendor = makePerson(LOOKS[(index * 3 + 5) % LOOKS.length], 'straw', { ...adultShape(index * 3 + 5), width: 1.15 });
+    vendor.position.set(1.3, 0.3, z0 - 0.78);
+    for (let i = 0; i < 3; i++) mesh(g, G.box(1.3, 0.04, 0.26), WOOD[(i + 1) % 4], { p: [1.3, 0.28, z0 - 0.5 - i * 0.28] }); // pallet
+    for (const px of [-0.55, 0, 0.55]) mesh(g, G.box(0.14, 0.26, 0.84), 0x6b4a2f, { p: [1.3 + px, 0.13, z0 - 0.78], cast: false });
+    vendor.scale.setScalar(1.25);
+    mesh(vendor, G.box(0.42, 0.5, 0.05), 0x3f7fb0, { p: [0, 0.55, 0.19], cast: false });
+    const cleaver = group(vendor.userData.rig.armR as THREE.Object3D, { p: [0, -0.3, 0.02], r: [Math.PI / 2, 0, 0] });
+    mesh(cleaver, G.box(0.03, 0.12, 0.035), 0x3a2a1e, { p: [0, 0.02, 0] });
+    mesh(cleaver, G.box(0.012, 0.2, 0.13), 0xdfe6ea, { p: [0, 0.17, 0.04] });
+    g.add(vendor);
+    this.vendor = vendor;
+    this.vendorMode = 'chop';
+
+    // Đèn bóng tròn kẹp vào chân bàn (hai chân sau + cọc tre giữa)
+    this.clampLamp(-L / 2 + 0.15, z0 - D / 2 + 0.1, 1, 2.0);
+    this.clampLamp(L / 2 - 0.15, z0 - D / 2 + 0.1, -1, 2.0);
+    this.clampLamp(x2, z0 - 0.3, 1, 2.05);
+    // Đồ lặt vặt: ghế nhựa đỏ, thùng phuy xanh có nắp, quạt cây
+    const stool = group(g, { p: [-3.3, 0, z0 - 0.9] });
+    mesh(stool, G.cyl(0.22, 0.2, 0.05, 12), 0xd04a3c, { p: [0, 0.4, 0] });
+    for (const a of [0, 1, 2, 3]) mesh(stool, G.cyl(0.025, 0.03, 0.4, 5), 0xd04a3c, { p: [Math.cos(a * 1.57 + 0.78) * 0.14, 0.2, Math.sin(a * 1.57 + 0.78) * 0.14] });
+    const drum = group(g, { p: [3.1, 0, -3.1] });
+    mesh(drum, G.cyl(0.36, 0.34, 0.8, 14), 0x2f6fb3, { p: [0, 0.4, 0] });
+    for (const dy of [0.2, 0.6]) mesh(drum, G.torus(0.36, 0.015, 4, 14), 0x25578c, { p: [0, dy, 0], r: [Math.PI / 2, 0, 0], cast: false });
+    mesh(drum, G.cyl(0.34, 0.34, 0.03, 14), 0x25578c, { p: [0, 0.82, 0], cast: false });
+    return bz + 0.43 + 0.1;
+  }
+
   /** Tiệm 25caaaaa: phòng hồng, quầy pha chế có biển logo, bảng menu, bàn ghế cho cả đội ngồi ăn. */
   private buildKiosk(def: StallDef): void {
     const g = this.content;
@@ -1086,6 +1498,8 @@ export class StallArea implements Area {
       const weighing = u > 0.45 && u < 0.7;
       w.needle.rotation.z = weighing ? -0.6 - Math.sin((u - 0.45) * 40) * 0.25 * (0.7 - u) * 4 : -0.05;
       animatePerson(v, t, { reach: u < 0.25 ? 1 : 0, carry: u > 0.3 && u < 0.62, wave: u > 0.82 ? wave : 0 });
+    } else if (this.vendorMode === 'sit') {
+      animatePerson(v, t, { sit: true, wave });
     } else {
       animatePerson(v, t, { wave });
     }
