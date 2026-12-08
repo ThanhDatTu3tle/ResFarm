@@ -67,7 +67,9 @@ export class MarketArea implements Area {
   private lights: THREE.PointLight[] = [];
   private houseWindowMat = toon(0xfff1c2, { emissive: 0xffc861, emissiveIntensity: 0 });
   private bobbers: { obj: THREE.Object3D; y: number; phase: number; amp: number }[] = [];
-  private walkers: { g: THREE.Group; range: number; speed: number; phase: number }[] = [];
+  private walkers: { g: THREE.Group; range: number; speed: number; phase: number; z: number }[] = [];
+  /** Vật cản người đi dạo phải tránh: sạp / tiệm (hình chữ nhật) + xe hàng rong, bàn ghế nhựa (hình tròn). */
+  private blockers: { x: number; z: number; rx: number; rz: number }[] = [];
   private vendors: THREE.Group[] = [];
   /** Lời rao của từng người bán (StallDef.calls), bật lệch giờ nhau. */
   private chatters: Chatter[] = [];
@@ -134,10 +136,14 @@ export class MarketArea implements Area {
       if (def.kind === 'kiosk') this.buildKiosk(game, def, x, color, i);
       else this.buildStall(game, def, x, color, i);
       this.centers.set(def.id, { x, z: STALL_Z + 1.2 });
+      // Sạp / tiệm: người đi dạo đứng ngoài mép mái (rộng ±2.8 m, sâu tới ~z = 0.4) + bảng chân đứng bên cạnh
+      this.blockers.push({ x, z: STALL_Z - 0.6, rx: 2.8, rz: 2.0 });
+      if (def.standee) this.blockers.push({ x: x + 3.35, z: STALL_Z + 1.25, rx: 0.8, rz: 0.8 });
     });
     all.filter((d) => d.spot).forEach((def, i) => {
       this.buildStreetVendor(game, def, i);
       this.centers.set(def.id, { x: def.spot!.x, z: def.spot!.z });
+      this.blockers.push({ x: def.spot!.x, z: def.spot!.z, rx: 1.7, rz: 1.5 }); // xe / gánh hàng rong
     });
     this.swayNodes = collectSway(this.root);
     // Tối ưu: gộp mesh của cảnh tĩnh (đất, vỉa hè, đường, dãy nhà, cột đèn, cây, thùng, biển LED)
@@ -284,7 +290,7 @@ export class MarketArea implements Area {
       addUmbrella(g, UMBRELLA_COLORS[i % UMBRELLA_COLORS.length]); // trời mưa thì bung dù
       g.position.z = 2.2 + i * 1.05;
       top.add(g);
-      this.walkers.push({ g, range: 6 + rnd() * 6, speed: 0.12 + rnd() * 0.1, phase: rnd() * 6 });
+      this.walkers.push({ g, range: 6 + rnd() * 6, speed: 0.12 + rnd() * 0.1, phase: rnd() * 6, z: g.position.z });
     }
   }
 
@@ -414,6 +420,7 @@ export class MarketArea implements Area {
       set.g.userData.pick = { type: 'stall', id: def.id } satisfies Pick;
       this.root.add(set.g);
       mergeStatic(set.g);
+      this.blockers.push({ x: tx, z: tz, rx: 1.05, rz: 1.05 }); // bộ bàn ghế nhựa
       for (const st of set.seats) this.kioskSeats.push({ x: tx + st.x, z: tz + st.z, face: st.face }); // ngồi quay mặt vào bàn
     }
   }
@@ -547,6 +554,14 @@ export class MarketArea implements Area {
     for (const w of this.walkers) {
       const a = env.t * w.speed + w.phase;
       w.g.position.x = Math.sin(a) * w.range;
+      // Né sạp / xe hàng rong / bàn ghế: nếu đường đi cắt vật cản thì lách ra mép gần nhất (đi dịch dần, không giật)
+      let wantZ = w.z;
+      for (const b of this.blockers) {
+        const px = Math.abs(w.g.position.x - b.x);
+        if (px > b.rx + 0.5 || Math.abs(wantZ - b.z) > b.rz + 0.5) continue;
+        wantZ = b.z + b.rz + 0.6; // mép ngoài của vật cản (cộng chỗ rộng của người)
+      }
+      w.g.position.z += (wantZ - w.g.position.z) * Math.min(1, dt * 5);
       w.g.position.y = Math.abs(Math.sin(env.t * 9 + w.phase)) * 0.06;
       w.g.rotation.y = Math.cos(a) > 0 ? Math.PI / 2 : -Math.PI / 2;
       animatePerson(w.g, env.t, { walk: 1 });

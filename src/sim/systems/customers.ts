@@ -5,6 +5,7 @@ import { tutorialHoldsGuests, tutorialLunch } from './tutorial';
 import { rand, randInt, randRange, weightedIndex } from '../../core/rng';
 import { addReputation, addXp, earn, hasAll, modifier, removeAll } from '../helpers';
 import { activeTables, occupiedSeats, roomOf, tableById, tablePos, takeawayStands } from '../layout';
+import { canAcceptGuests, hasUmbrella, needsUmbrella } from './umbrellas';
 import type { Party } from '../state';
 import { favoriteOf, pickRegular, regularPaid, regularTipBonus } from './regulars';
 
@@ -50,7 +51,8 @@ export const customerSystem: System = {
       r.spawnTimer -= dt;
       if (r.spawnTimer <= 0) {
         r.spawnTimer = nextSpawnDelay(ctx);
-        if (r.parties.filter((p) => p.phase === 'queue').length < b.maxQueue) spawnParty(ctx, { takeaway: takeawayRoll(ctx) });
+        // Trời mưa ở quán lề đường: chưa dựng dù bàn nào thì không khách nào ghé
+        if (canAcceptGuests(ctx) && r.parties.filter((p) => p.phase === 'queue').length < b.maxQueue) spawnParty(ctx, { takeaway: takeawayRoll(ctx) });
       }
     }
 
@@ -178,8 +180,10 @@ export function inShift(ctx: SimContext, minute = ctx.state.clock.minute): boole
 /** Tìm chỗ cho nhóm `size` người: ưu tiên bàn ít ghế thừa nhất (bỏ qua ghế còn chén dĩa dơ). */
 export function findSeats(ctx: SimContext, size: number): { tableId: string; seats: number[] } | null {
   let best: { tableId: string; seats: number[]; waste: number } | null = null;
+  const rainy = needsUmbrella(ctx);
   for (const t of activeTables(ctx)) {
     if (size > (t.maxParty ?? (t.shared ? 1 : t.seats))) continue;
+    if (rainy && !hasUmbrella(ctx, t.id)) continue; // trời mưa: chỉ ngồi bàn có dù
     const taken = [...occupiedSeats(ctx, t.id), ...(ctx.state.restaurant.dirty[t.id] ?? [])];
     if (!t.shared && taken.length > 0) continue;
     const free = Array.from({ length: t.seats }, (_, i) => i).filter((i) => !taken.includes(i));
@@ -260,8 +264,8 @@ function walkToSeat(ctx: SimContext, tableId: string): number {
   const t = tableById(ctx, tableId);
   if (!t) return 0;
   const at = tablePos(ctx, t);
-  // Nhân 1.8 + 1.5 phút: đường đi thật vòng qua bàn ghế, có khi chờ người đi trước - ước dư để nhân viên không tới bàn trước khách
-  return (Math.hypot(at.x - room.width / 2, at.y - room.height) * 1.8) / ctx.content.balance.arrival.seatUnitsPerMinute + 1.5;
+  // Nhân 1.8 + 0.75 phút: đường đi thật vòng qua bàn ghế, có khi chờ người đi trước - ước dư để nhân viên không tới bàn trước khách
+  return (Math.hypot(at.x - room.width / 2, at.y - room.height) * 1.8) / ctx.content.balance.arrival.seatUnitsPerMinute + 0.75;
 }
 
 /** Thêm một nhóm khách vào hàng chờ. `opts`: nhóm đặc biệt của sự kiện (vd nhà phê bình đi một mình). */
@@ -446,4 +450,14 @@ function updatePeeker(ctx: SimContext, dt: number): void {
     party.walking = 0; // đã đứng ngay cửa
     r.peeker = null;
   } else r.peeker = null;
+}
+
+/**
+ * Bàn ghế chỉ sắp xếp được ngoài giờ buôn bán (đồ trang trí thì lúc nào cũng dời được): quán đang trong ca / còn khách thì khoá.
+ * Trả lý do hiện cho người chơi, hoặc null nếu được sắp xếp.
+ */
+export function furnitureLocked(ctx: SimContext): string | null {
+  const open = ctx.state.clock.phase === 'open' && inShift(ctx);
+  if (open || ctx.state.restaurant.parties.length) return 'Quán đang mở cửa / còn khách - bàn ghế chỉ sắp xếp được ngoài giờ bán (đồ trang trí thì dời được bất cứ lúc nào).';
+  return null;
 }

@@ -603,6 +603,8 @@ export interface Balance {
    * nhận túi `pack` phút rồi đi. Lên hạng quán ăn thì hết khách mang về.
    */
   takeaway: { chance: number; pack: number };
+  /** Dù che mưa của quán lề đường: giá mỗi cây (xu). */
+  umbrella: { price: number };
   helpers: { hireCost: number; names: string[]; speedMul: number; sickChance: number };
   /** Người làm vườn: giá thuê, cấp mở từng chỗ (chỗ thứ i mở ở cấp levels[i]), tên, tốc độ (m/phút game), phút làm 1 việc, chỗ đứng chờ. */
   /** Nông trại khoá tới khi người chơi đủ cấp + quán đủ hạng (ẩn khu, bác nông dân, nhiệm vụ nông trại). */

@@ -282,11 +282,11 @@ describe('nông trại', () => {
     game.dispatch({ type: 'farm/till', slotId: 'field-0' });
     game.dispatch({ type: 'farm/plant', slotId: 'field-0', producerId: 'cabbage' });
     game.state.farm.slots[0].wet = 1e6;
-    game.tick(21 * 60 - 7 * 60);
+    game.tick(22 * 60 - 7 * 60);
     expect(game.dispatch({ type: 'day/end' }).ok).toBe(true);
     for (let i = 0; i < 200 && game.state.clock.phase !== 'summary'; i++) game.tick(1);
     expect(game.dispatch({ type: 'day/next' }).ok).toBe(true);
-    game.tick(60 + 1); // tới 07:01 sáng hôm sau
+    game.tick(1); // tới 07:01 sáng hôm sau
     expect(game.state.farm.slots[0].stage).toBe('ready');
   });
 
@@ -1183,6 +1183,9 @@ describe('quán của riêng mình', () => {
     Object.assign(game.state, { money: 5000, level: 9 });
     game.state.restaurant.tier = 2; // hạng 1 chưa mua thêm bàn được (mỗi hạng +1 bàn mỗi loại)
     expect(game.dispatch({ type: 'table/buy', kind: 'pair' }).ok).toBe(true);
+    // Đang trong ca: bàn ghế bị khoá, ngoài giờ bán mới xoay / dời được
+    expect(game.dispatch({ type: 'layout/rotateTable', tableId: 'medium' })).toMatchObject({ ok: false });
+    game.state.clock.minute = 13 * 60;
     const extra = game.state.restaurant.extraTables[0];
     expect(activeTables(game.ctx).some((t) => t.id === extra.id)).toBe(true);
     for (const t of activeTables(game.ctx).filter((t) => !t.fixed)) {
@@ -1235,18 +1238,18 @@ describe('quán của riêng mình', () => {
 });
 
 describe('ca làm, khay bưng nhiều món, dọn dẹp (đợt 14)', () => {
-  it('ngày 06:00–24:00; chỉ đón khách trong 2 ca, giờ nghỉ trưa không có khách mới; hết ca sàn có vết bẩn', () => {
+  it('ngày 07:00–23:00; chỉ đón khách trong 3 ca, giờ nghỉ không có khách mới; hết ca sàn có vết bẩn', () => {
     const game = newGame(5);
-    expect(game.state.clock.minute).toBe(6 * 60);
+    expect(game.state.clock.minute).toBe(7 * 60);
     const events: string[] = [];
     game.bus.on('shift/started', (e) => events.push(`start${e.index}`));
     game.bus.on('shift/ended', (e) => events.push(`end${e.index}`));
     const arrivals: number[] = [];
     game.bus.on('party/arrived', () => arrivals.push(game.state.clock.minute));
-    game.tick(15 * 60 - 6 * 60 + 1); // tới 15:01
+    game.tick(14 * 60 - 7 * 60 + 1); // tới 14:01
     expect(events).toEqual(['start0', 'end0', 'start1']);
     expect(arrivals.length).toBeGreaterThan(0);
-    expect(arrivals.every((m) => (m >= 7 * 60 && m < 12 * 60 + 1) || m >= 15 * 60)).toBe(true);
+    expect(arrivals.every((m) => (m >= 8 * 60 && m < 12 * 60 + 1) || m >= 14 * 60)).toBe(true);
     expect(game.state.restaurant.stains.length).toBe(content.balance.stains.perShift);
   });
 
@@ -1740,7 +1743,7 @@ describe('cả đội: năng lượng, giờ nghỉ ra chợ, hoá đơn', () =>
     expect(fresh.state.crew.farmerAway).toBeNull();
     expect(fresh.state.crew.pending.some((p) => p.who === 'farmer')).toBe(false);
     // Tối vẫn ra chợ ăn cùng cả đội
-    fresh.state.clock.minute = 21 * 60;
+    fresh.state.clock.minute = 22 * 60;
     fresh.tick(2);
     expect(fresh.state.crew.farmerAway).toBe('dinner');
     expect(fresh.state.crew.pending.some((p) => p.who === 'farmer')).toBe(true);
@@ -1896,12 +1899,12 @@ describe('cả đội: năng lượng, giờ nghỉ ra chợ, hoá đơn', () =>
       game.bus.on('party/arrived', () => {
         const m = game.state.clock.minute;
         hours.add(Math.floor(m / 60));
-        if (m >= 15 * 60) firstAfternoon = Math.min(firstAfternoon, m);
+        if (m >= 14 * 60) firstAfternoon = Math.min(firstAfternoon, m);
       });
       // Khách không ai phục vụ thì bỏ về, hàng chờ không đầy mãi
-      while (game.state.clock.minute < 20 * 60 + 30 && game.state.clock.phase === 'open') game.tick(1);
-      for (const h of [7, 8, 9, 10, 15, 16, 17, 18, 19]) expect(hours.has(h), `seed ${seed}, ${h}h`).toBe(true);
-      expect(firstAfternoon).toBeLessThan(15 * 60 + 15);
+      while (game.state.clock.minute < 21 * 60 && game.state.clock.phase === 'open') game.tick(1);
+      for (const h of [8, 9, 10, 14, 15, 19, 20]) expect(hours.has(h), `seed ${seed}, ${h}h`).toBe(true);
+      expect(firstAfternoon).toBeLessThan(14 * 60 + 15);
     }
   });
 
@@ -2591,7 +2594,7 @@ describe('nhịp quán (giai đoạn 11b)', () => {
   });
 
   it('thời gian ăn theo số khách: 1 người 10–15 s … 5–6 người 45–60 s', () => {
-    const s = (m: number) => m / content.balance.minutesPerSecond;
+    const s = (m: number) => Math.round((m / content.balance.minutesPerSecond) * 1e6) / 1e6;
     const t = content.balance.eatTime;
     expect([s(t[0][0]), s(t[0][1])]).toEqual([10, 15]);
     expect([s(t[1][0]), s(t[1][1])]).toEqual([15, 30]);
@@ -3027,7 +3030,7 @@ describe('giờ nghỉ và đóng cửa', () => {
 
   it('tối: sau giờ đóng cửa khách đang chờ ngoài cửa về luôn, không vào ngồi rồi bị mời về', () => {
     const game = quietGame();
-    game.state.clock.minute = 21 * 60 + 5;
+    game.state.clock.minute = 22 * 60 + 5;
     const p = spawnParty(game.ctx)!;
     p.walking = 0;
     game.tick(1);
@@ -3197,5 +3200,69 @@ describe('Khách mua mang về + quán lề đường không có shipper', () =>
     const p = spawnParty(game.ctx, { takeaway: true });
     const loaded = deserialize(serialize(game.state), content)!;
     expect(loaded.restaurant.parties.find((x) => x.id === p.id)).toMatchObject({ takeaway: true, tableId: 'take1' });
+  });
+});
+
+describe('mưa + dù che mưa (quán lề đường)', () => {
+  const rainGame = () => {
+    const game = new Game(content, { seed: 3, cuisine: 'oc' });
+    game.state.restaurant.spawnTimer = 1;
+    game.state.weather = { id: 'rain', minutesLeft: 1e9 };
+    game.state.clock.minute = 9 * 60;
+    game.state.money = 1000;
+    return game;
+  };
+
+  it('2 ngày đầu không mưa; mưa xong thì tạnh, không mưa liền hai đợt', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const game = new Game(content, { seed });
+      const seen: string[] = [];
+      for (let day = 1; day <= 12; day++) {
+        game.state.clock.day = day;
+        game.state.weather.minutesLeft = 0;
+        game.tick(1);
+        const id = game.state.weather.id;
+        if (day <= 2) expect(['rain', 'drizzle', 'storm']).not.toContain(id);
+        seen.push(id);
+      }
+      for (let i = 1; i < seen.length; i++) {
+        const wet = (id: string) => id === 'rain' || id === 'drizzle' || id === 'storm';
+        expect(wet(seen[i - 1]) && wet(seen[i]), `seed ${seed}: ${seen.join()}`).toBe(false);
+      }
+    }
+  });
+
+  it('trời mưa mà chưa dựng dù thì không khách nào tới; mua dù + dựng ở một bàn thì khách chỉ ngồi bàn đó', () => {
+    const game = rainGame();
+    game.tick(60);
+    expect(game.state.restaurant.parties).toHaveLength(0);
+    expect(game.dispatch({ type: 'umbrella/open', tableId: 'pair' }).ok).toBe(false); // chưa mua dù
+    const before = game.state.money;
+    expect(game.dispatch({ type: 'umbrella/buy' }).ok).toBe(true);
+    expect(game.state.money).toBe(before - 50);
+    expect(game.dispatch({ type: 'umbrella/open', tableId: 'pair' }).ok).toBe(true);
+    for (let i = 0; i < 30; i++) game.tick(1);
+    expect(game.state.restaurant.umbrellas!.open).toEqual(['pair']);
+    for (const p of game.state.restaurant.parties) if (p.tableId) expect(p.tableId).toMatch(/pair|take/);
+    // Tạnh mưa: thu dù về chỗ cất
+    game.state.weather = { id: 'sunny', minutesLeft: 1e9 };
+    game.state.restaurant.parties = [];
+    expect(game.dispatch({ type: 'umbrella/close', tableId: 'pair' }).ok).toBe(true);
+    for (let i = 0; i < 80; i++) game.tick(1);
+    expect(game.state.restaurant.umbrellas!.open).toEqual([]);
+    expect(game.state.restaurant.waiter.tasks).toEqual([]);
+  });
+
+  it('quán có mái che (không phải lề đường) không cần dù', () => {
+    const game = new Game(content, { seed: 3, cuisine: 'vn' });
+    expect(game.dispatch({ type: 'umbrella/buy' }).ok).toBe(false);
+  });
+
+  it('save cũ (v29) nâng lên v30 có trường dù', () => {
+    const old = JSON.parse(serialize(newGame().state));
+    old.version = 29;
+    delete old.restaurant.umbrellas;
+    const state = deserialize(JSON.stringify(old), content)!;
+    expect(state.restaurant.umbrellas).toEqual({ owned: 0, open: [] });
   });
 });

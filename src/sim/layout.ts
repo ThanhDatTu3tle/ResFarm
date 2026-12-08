@@ -214,10 +214,10 @@ export function takeawayStands(ctx: SimContext): TableDef[] {
     const y = cartY + 0.5 * U + 26;
     const cx = room.width / 2 + CURB_CART.x[kind]! * U;
     // Xe hủ tiếu: cột điện cách tâm xe -1.95 m; xe bánh mì: cột đèn sát mép trái khu quán (cách mép trái 8)
-    at = kind === 'hutieu' ? [{ x: cx - 2.15 * U, y }, { x: cx - 1.4 * U, y }] : [{ x: 30, y }, { x: 72, y }];
+    at = kind === 'hutieu' ? [{ x: cx - 2.5 * U, y }, { x: cx - 1.3 * U, y }] : [{ x: 24, y }, { x: 90, y }]; // cách nhau ≥ 1,2 m để hai khách không đứng chồng lên nhau
   } else {
     // Quán Ốc: bảng tên ở (W/2 - 4.75 m, kitchenDepth - 0.35 m): khách đứng phía dưới bảng, sát bãi cỏ bên trái
-    at = [{ x: 12, y: room.kitchenDepth + 28 }, { x: 56, y: room.kitchenDepth + 28 }];
+    at = [{ x: 10, y: room.kitchenDepth + 28 }, { x: 80, y: room.kitchenDepth + 28 }];
   }
   return TAKEAWAY_IDS.map((id, i) => ({ id, name: 'Khách mua mang về', seats: 1, takeaway: true, fixed: true, x: at[i].x, y: at[i].y, w: 20, h: 20 }));
 }

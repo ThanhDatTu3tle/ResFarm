@@ -6,7 +6,8 @@ import { farmPanel } from './farm';
 import { inventoryPanel } from './inventory';
 import { marketPanel } from './market';
 import { menuPanel } from './menu';
-import { restaurantPanel } from './restaurant';
+import { lotPanel, restaurantPanel } from './restaurant';
+import { umbrellaPanel } from './umbrella';
 import { regularsPanel } from './regulars';
 import { shopPanel } from './shop';
 import type { Panel } from './types';
@@ -14,4 +15,4 @@ import type { Panel } from './types';
 export type { Panel, UiState } from './types';
 
 /** Thứ tự nút mở panel. Panel mới thêm vào đây. */
-export const panels: Panel[] = [restaurantPanel, crewPanel, regularsPanel, menuPanel, shopPanel, marketPanel, farmPanel, farmhandsPanel, contractsPanel, inventoryPanel, achievementsPanel];
+export const panels: Panel[] = [restaurantPanel, lotPanel, umbrellaPanel, crewPanel, regularsPanel, menuPanel, shopPanel, marketPanel, farmPanel, farmhandsPanel, contractsPanel, inventoryPanel, achievementsPanel];

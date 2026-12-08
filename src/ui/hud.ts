@@ -90,7 +90,7 @@ export function hudHtml(game: Game, ui: UiState, moneyShown: number): string {
       : lunch
         ? `<span class="tag closed" title="Giờ nghỉ: đi chợ, ra nông trại; mở lại lúc ${clockText(nextShift.from)}">Nghỉ trưa</span>`
         : `<span class="tag closed" title="${nextShift ? `Quán mở cửa lúc ${clockText(nextShift.from)}` : 'Quán đã đóng cửa'}">Đóng cửa</span>`;
-  // Sau 21:00 (quán đã đóng, cả đội ở chợ): cho kết thúc ngày sớm
+  // Sau 22:00 (quán đã đóng, cả đội ở chợ): cho kết thúc ngày sớm
   const endDay =
     open && state.clock.minute >= b.crew.endDayAfter
       ? `<button class="end-day"${cmd({ type: 'day/end' })} title="Đi ngủ sớm, sang màn tổng kết ngày">🌙 Kết thúc ngày</button>`
@@ -163,7 +163,7 @@ export function moneyText(amount: number): string {
 /** Bảng mở bằng nút tròn dọc bên phải dưới bánh răng (chỉ icon); các bảng còn lại nằm ở thanh dưới. */
 export const SIDE_PANELS = ['farm', 'farmhands', 'restaurant', 'crew'];
 /** Bảng không có nút trên thanh dưới: Thành tựu (nút 🏆 cạnh tiền / uy tín), Chợ (bấm sạp ngoài chợ mới mở). */
-export const OFF_BAR = [...SIDE_PANELS, 'achievements', 'market'];
+export const OFF_BAR = [...SIDE_PANELS, 'achievements', 'market', 'lot', 'umbrella'];
 
 /** Nút 🏆 Thành tựu nằm chung cụm cấp + tiền + uy tín (góc trái trên). */
 function trophyButton(game: Game, ui: UiState): string {
@@ -350,7 +350,7 @@ const GUIDE: [string, string][] = [
   ['⚡', 'Mỗi người trong đội có 30 năng lượng, làm việc là tốn; cạn là xỉu. Giờ nghỉ trưa và tối cả đội ra chợ ăn hàng rong (tự chọn món), ăn xong bạn thanh toán hoá đơn. Lúc đó quán / nông trại tạm nghỉ. Xem bảng Nhân viên.'],
   ['📖', 'Thực đơn: bật món còn đủ nguyên liệu. Hết nguyên liệu khách sẽ bỏ về.'],
   ['🛒', 'Siêu thị: đổi sàn, sơn tường, bàn ghế, mua trang thiết bị và sắp xếp lại bàn.'],
-  ['🌙', 'Ngày chạy 06:00–24:00. Quán mở 2 ca: 07:00–12:00 và 15:00–20:00. Sau 21:00 có nút "Kết thúc ngày" để đi ngủ sớm. Hết ngày xem tổng kết; ban đêm cây vẫn lớn.'],
+  ['🌙', 'Ngày chạy 07:00–23:00. Quán mở 3 ca: 08:00–12:00, 14:00–17:00 và 19:00–22:00. Sau 22:00 có nút "Kết thúc ngày" để đi ngủ sớm. Hết ngày xem tổng kết; ban đêm cây vẫn lớn.'],
 ];
 
 export function settingsHtml(ui: UiState, prefs: { music: boolean; sfx: boolean }, cuisine?: string): string {

@@ -334,7 +334,9 @@ export type WaiterTask =
   /** Dọn chén dĩa dơ ở bàn. */
   | { kind: 'clean'; tableId: string }
   /** Lau một vết bẩn trên sàn. */
-  | { kind: 'mop'; stainId: number };
+  | { kind: 'mop'; stainId: number }
+  /** Đẩy dù từ chỗ cất ra bàn rồi bung (open) / thu dù ở bàn rồi đẩy về chỗ cất. `got`: đã lấy được dù (đang đẩy đi). */
+  | { kind: 'umbrella'; tableId: string; open: boolean; got?: boolean };
 
 export interface WaiterState extends Vitals {
   /** Vị trí theo toạ độ mặt bằng. */
@@ -401,6 +403,8 @@ export interface RestaurantState {
    * Save cũ không có: coi như đã dọn đủ cho hạng hiện tại (lotsCleared).
    */
   lots?: { cleared: number; clearing?: { lot: number; left: number } };
+  /** Dù che mưa (quán lề đường): số cây đã mua + các bàn đang dựng dù (chưa mua = không có). */
+  umbrellas?: { owned: number; open: string[] };
   /** Chén dĩa dơ khách để lại: tableId -> các ghế còn dơ. Ghế dơ không xếp khách được tới khi dọn. */
   dirty: Record<string, number[]>;
   /** Vết bẩn trên sàn (toạ độ mặt bằng), level 1..maxLevel. */
@@ -491,7 +495,7 @@ export interface DayStats {
   guestsLost: number;
 }
 
-export const SAVE_VERSION = 29;
+export const SAVE_VERSION = 30;
 
 export interface OwnerProfile {
   gender: 'male' | 'female';
@@ -625,6 +629,7 @@ export function createInitialState(content: Content, seed: number, cuisine: Cuis
       shipper: { energy: b.crew.shipperMaxEnergy, fainted: false, trip: null },
       couriers: [],
       helpers: [],
+      umbrellas: { owned: 0, open: [] },
       dirty: {},
       stains: [],
     },

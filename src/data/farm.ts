@@ -2,7 +2,7 @@ import { balance } from './balance';
 import type { MillTypeDef, ProducerDef, SlotTypeDef } from './types';
 
 /**
- * Một NGÀY nông trại tính bằng phút game: cả ngày mở cửa (06:00 → 24:00) + phần cộng qua đêm (`balance.nightMinutes`).
+ * Một NGÀY nông trại tính bằng phút game: cả ngày mở cửa (07:00 → 23:00) + phần cộng qua đêm (`balance.nightMinutes`).
  * Gieo lúc mấy giờ thì đúng giờ đó `n` ngày sau là chín (đất ẩm, chưa nâng cấp, ngoài trời).
  */
 export const FARM_DAY = balance.closeMinute - balance.openMinute + balance.nightMinutes;
