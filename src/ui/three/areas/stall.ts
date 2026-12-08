@@ -93,6 +93,9 @@ const JP_NOREN: Record<string, string[]> = { meat: ['牛', '豚', '鶏'], produc
 /** Chữ trên đèn lồng giấy của từng sạp chợ Nhật. */
 const JP_LANTERN: Record<string, string> = { meat: '肉', produce: '菜', seafood: '魚', dry: '麺' };
 
+/** Chữ trên diềm mái hiên chợ bình dân Nhật. */
+const JP_AWNING: Record<string, string> = { meat: '精肉店', produce: '八百屋', seafood: '鮮魚店', dry: '乾物店' };
+
 const HANG = ['whole_chicken', 'pork_knuckle', 'beef_ribs', 'sausage', 'beef', 'pork', 'chicken'];
 
 function goodsPiece(id: string, icon: string, size: number, k: number, y: number, floor: number, stacked: boolean, scale: number): { obj: THREE.Object3D; y: number } {
@@ -216,10 +219,10 @@ export class StallArea implements Area {
     this.jpCoc = coc && countryOf(game.ctx) === 'jp';
     this.roofBuilt = false;
     this.lampBuilt = false;
-    const jpMeat = def.interior === 'butcher' && countryOf(game.ctx) === 'jp';
+    const jpMeat = countryOf(game.ctx) === 'jp';
     const jp = this.jpCoc && def.interior === 'butcher'; // Chợ cóc kiểu Nhật (mới làm cho sạp thịt)
     const jpb = binh && jpMeat; // Chợ bình dân kiểu Nhật
-    if (binh) { if (jpb) this.jpShopWall(); else this.oldPaintWall(); }
+    if (binh) { if (jpb) this.jpShopWall(def.interior === 'butcher'); else this.oldPaintWall(); }
     mesh(g, G.box(12, 0.1, 9), jp ? 0x7a8084 : coc || binh ? 0x9aa0a3 : 0xe8dcc4, { p: [0, 0, -1], receive: true });
     for (let i = -5; i <= 5; i++) if ((!coc && !binh) || i % 3 === 0) mesh(g, G.box(0.03, 0.11, 9), coc || binh ? 0x7f8588 : 0xd6c7aa, { p: [i, 0.01, -1], cast: false });
     // Vách sau + hai bên (vải bạt) và mái sọc
@@ -229,9 +232,13 @@ export class StallArea implements Area {
     if (!coc && !binh) for (let i = 0; i < 10; i++) mesh(g, G.box(1, 0.08, 4.8), i % 2 ? color : 0xffffff, { p: [-4.5 + i, 5.0, -2], r: [0.12, 0, 0], cast: false });
     if (jp) this.jpTarp();
     else if (coc) this.cocUmbrellas();
-    else if (binh) { if (jpb) this.jpAwning(); else this.cocUmbrellas(true); } // bình dân cũng che 3 cây dù lớn (chân đế bánh xe + đá chèn), có đèn kẹp trên cột
+    else if (binh) { if (jpb) this.jpAwning(JP_AWNING[def.id] ?? '市場'); else this.cocUmbrellas(true); } // bình dân cũng che 3 cây dù lớn (chân đế bánh xe + đá chèn), có đèn kẹp trên cột
     if (!coc && !binh) for (const sx of [-4.85, 4.85]) mesh(g, G.cyl(0.08, 0.08, 5.0, 8), 0x8a5a35, { p: [sx, 2.5, 0.3] });
     if (!coc && !binh) this.addLamps(def.interior === 'butcher' ? [[-2.6, 4.2, -1.8], [2.6, 4.2, -1.8], [-1.2, 4.0, -3.2], [1.6, 4.0, -3.2]] : [[-2.6, 4.2, -1.8], [2.6, 4.2, -1.8]], 4.9, def.interior === 'butcher');
+    if (jpb && def.interior !== 'butcher') {
+      if (def.id !== 'dry') this.jpNoren(3.2, 2.75, -3.8, JP_NOREN[def.id]); // sạp đồ khô: kệ hũ hai bên đã đầy, bỏ rèm
+      this.addLamps([[-2.4, 4.3, -1.2], [2.4, 4.3, -1.2]], 5.9, false);
+    }
     // Kệ thùng gỗ sau lưng người bán (sạp bể cá: vách sau dành cho bể). Quầy trước chỉ 2 tầng khay (`FRONT_MAX` món)
     // để không che người bán; hàng còn lại bày trên tầng trên của kệ sau (cao hơn đầu người bán, nhìn từ camera vẫn thấy)
     const noShelf = def.interior === 'butcher' || def.interior === 'crates' || def.interior === 'dry';
@@ -1523,11 +1530,11 @@ export class StallArea implements Area {
   }
 
   /** Mái hiên vải chàm của tiệm thịt Nhật (chợ bình dân): vải xanh chàm nghiêng, diềm trắng chữ Hán, cột gỗ sẫm, đèn lồng. */
-  private jpAwning(): void {
+  private jpAwning(text = '精肉店'): void {
     const g = this.content;
     for (let i = 0; i < 3; i++) mesh(g, G.box(3.26, 0.05, 4.6), i % 2 ? 0x2d4678 : 0x233a66, { p: [(i - 1) * 3.3, 5.9, -2], r: [0.12, 0, 0], cast: false });
     mesh(g, G.box(9.9, 0.62, 0.04), 0x233a66, { p: [0, 5.55, 0.4], cast: false }); // diềm vải rủ
-    const t = signText('精肉店', '#fbfaf4', 3.4, 0.5);
+    const t = signText(text, '#fbfaf4', 3.4, 0.5);
     t.position.set(0, 5.55, 0.43);
     g.add(t);
     for (const sx of [-1, 1]) mesh(g, G.cyl(0.09, 0.09, 5.9, 8), 0x4a2f1c, { p: [sx * 4.7, 2.95, 0.3] }); // cột gỗ
@@ -1536,12 +1543,13 @@ export class StallArea implements Area {
   }
 
   /** Vách sau tiệm thịt Nhật: tường kem, nửa trên ốp lam gỗ nằm ngang, tấm áp phích sơ đồ cắt thịt bò. */
-  private jpShopWall(): void {
+  private jpShopWall(meat = true): void {
     const w = group(this.content, { p: [0, 0, -4.115] });
     mesh(w, G.box(9.9, 4.8, 0.02), 0xe4d6b4, { p: [0, 2.5, 0], cast: false });
     mesh(w, G.box(9.9, 1.3, 0.03), 0xf3efe4, { p: [0, 0.75, 0.01], cast: false }); // chân tường ốp gạch trắng
     for (let i = 0; i < 17; i++) mesh(w, G.box(9.9, 0.11, 0.04), i % 2 ? 0x8a5a35 : 0x7a4a2c, { p: [0, 1.75 + i * 0.17, 0.02], cast: false }); // lam gỗ
     mesh(w, G.box(9.9, 0.06, 0.05), 0x4a2f1c, { p: [0, 1.45, 0.03], cast: false });
+    if (!meat) { mergeStatic(w); return; }
     // Áp phích sơ đồ cắt thịt bò (nền trắng, hình bò đen có vạch chia)
     const pos = group(w, { p: [-3.7, 2.7, 0.05] });
     mesh(pos, G.box(1.1, 1.4, 0.02), 0xfbfaf4, { cast: false });
