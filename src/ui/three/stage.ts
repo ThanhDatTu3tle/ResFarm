@@ -34,7 +34,9 @@ export type Pick =
   /** Bảng menu trong Tiệm 25caaaaa (id = id sạp): mở bảng gọi món cho cả đội. */
   | { type: 'menuboard'; id: string }
   /** Nhân viên phục vụ thuê (id = HelperState.id): kéo thả để đặt khu phục vụ. */
-  | { type: 'helper'; id: string };
+  | { type: 'helper'; id: string }
+  /** Chỗ cất dù che mưa (quán lề đường): bấm để đem dù ra bàn / mua dù / thu dù. */
+  | { type: 'umbrella'; id: string };
 
 /** Môi trường chung cho mọi khu, tính lại mỗi khung hình từ state (giờ + thời tiết). Mọi giá trị 0..1 trừ `t`. */
 export interface Env {
@@ -71,7 +73,7 @@ export interface Area {
   icon: string;
   root: THREE.Group;
   /** Góc nhìn mặc định; `orbit` là góc xoay ngang tối đa sang mỗi bên (radian). */
-  view: { position: V3; target: V3; orbit: number; zoomOut?: number };
+  view: { position: V3; target: V3; orbit: number; zoomOut?: number; lock?: boolean };
   /** Vùng mưa rơi (trong nhà thì chỉ mưa phía ngoài cửa sổ). */
   rainBox: { min: V3; max: V3 };
   /** Khu ngoài trời: có vệt gió bay ngang khi trời gió. */
@@ -390,10 +392,14 @@ export class Stage {
     const distance = offset.length();
     c.minDistance = distance * 0.3;
     // `zoomOut`: khu cho lùi xa hơn mặc định (quán: thấy cả bãi đất hoang quanh quán)
-    c.maxDistance = distance * (this.current.view.zoomOut ?? 1.25);
+    const lock = !!this.current.view.lock;
+    c.maxDistance = distance * (this.current.view.zoomOut ?? (lock ? 1 : 1.25));
     const azimuth = Math.atan2(offset.x, offset.z);
     c.minAzimuthAngle = azimuth - orbit;
     c.maxAzimuthAngle = azimuth + orbit;
+    // `lock`: khoá góc nhìn (không xoay, không kéo dời), chỉ phóng to - lùi tối đa đúng góc mặc định (sạp chợ: luôn thấy rõ mọi món)
+    c.enableRotate = !lock;
+    c.enablePan = !lock;
     // Chợ: mở ra là lùi hết cỡ để thấy trọn biển LED quảng cáo
     if (this.current.id === 'market') this.camera.position.copy(c.target).add(offset.setLength(c.maxDistance));
     c.update();
