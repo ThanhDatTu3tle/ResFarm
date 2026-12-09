@@ -24,6 +24,7 @@ import { mergeAdded, mergeStatic } from '../merge';
 import { countryOf } from '../../../sim/helpers';
 import { HOLD_MS, type Area, type Env, type Pick } from '../stage';
 import { Bar3D, blinkLeds, bubbleSprite, emojiSprite, G, group, ledFrame, mesh, seeded, setDishArt, speechSprite, textSprite, toon, paintSeason } from '../toon';
+import { CALM_CARTS, calmIf } from '../calm';
 import { dishIconUrl } from '../itemicons';
 import { easeOutBack, wobble } from '../../ease';
 import { Particles } from '../fx';
@@ -344,7 +345,7 @@ export class RestaurantArea implements Area {
       // Nền vỉa hè + dãy nhà phố: cảnh tĩnh, gộp mesh (merge.ts)
       const ground = group(this.root);
       const oldWall = this.cart && countryOf(game.ctx) === 'vn';
-      buildStreetGround(ground, this.dims(), this.mats, oldWall, this.jpCart, this.krCart); // xe đẩy Việt: bức tường cũ thay dãy nhà phố
+      buildStreetGround(ground, this.dims(), this.mats, oldWall, this.jpCart, this.krCart, this.calmed()); // xe đẩy Việt: bức tường cũ thay dãy nhà phố
       mergeStatic(ground, false);
       if (oldWall) this.wallLamps = oldWallLamps(this.root, this.dims());
     const kind = curbCart(game.content, game.state);
@@ -1115,6 +1116,12 @@ export class RestaurantArea implements Area {
     return this.cart ? (this.game.content.lines.get(this.game.state.line).cart.kind ?? 'hutieu') : null;
   }
 
+  /** Xe đẩy đang thử bảng màu dịu (art bible §3.1, calm.ts). */
+  private calmed(): boolean {
+    const kind = this.cartKind();
+    return kind != null && CALM_CARTS.includes(kind);
+  }
+
   private buildPass(): void {
     const pass = this.room.pass;
     // Quầy line dài theo sức chứa của hạng bếp (6 đĩa = 1.7 m); dài thêm về phía trái, mép phải giữ nguyên
@@ -1136,7 +1143,7 @@ export class RestaurantArea implements Area {
       else g.position.x = this.wx(pass.x) - 0.85 + Math.max(1.1, w) / 2;
       if (this.jpCart) buildWoodTable(g, Math.max(1.1, w), 0.8, top, this.wood, 7);
       else if (this.krCart) buildInoxTable(g, Math.max(1.1, w), 0.8, top, 7);
-      else buildPlasticTable(g, Math.max(1.1, w), 0.8, top, { top: toon(0xd9342b), base: toon(0xa8261f) }, 7);
+      else buildPlasticTable(g, Math.max(1.1, w), 0.8, top, { top: toon(calmIf(this.calmed(), 0xd9342b, 'medium')), base: toon(calmIf(this.calmed(), 0xa8261f, 'medium')) }, 7);
       this.passBell = emojiSprite('🔔', 0.5);
       this.passBell.position.set(0, PASS_TOP + 1.35, 0);
       g.add(this.passBell);
@@ -2516,10 +2523,11 @@ export class RestaurantArea implements Area {
         mat.needsUpdate = true;
       }
     }
-    mats.top.color.setHex(furn.top);
-    mats.base.color.setHex(furn.base);
-    mats.seat.color.setHex(furn.seat);
-    mats.back.color.setHex(furn.back);
+    const calmed = this.calmed(); // bàn ghế là đồ vừa (art bible §3.1)
+    mats.top.color.setHex(calmIf(calmed, furn.top, 'medium'));
+    mats.base.color.setHex(calmIf(calmed, furn.base, 'medium'));
+    mats.seat.color.setHex(calmIf(calmed, furn.seat, 'medium'));
+    mats.back.color.setHex(calmIf(calmed, furn.back, 'medium'));
     tintWood(this.wood, this.jpCart ? { top: 0xc9a06a, base: 0x6e4a2c, seat: 0xb98a58 } : (furn as { top: number; base: number; seat: number })); // xe Nhật: gỗ mộc, không theo màu nhựa
     // Đổi kiểu bàn ghế (quán Việt: gỗ mộc / gỗ chân tiện / ghế bành mây): bỏ hết bàn đang dựng, dựng lại theo kiểu mới
     const style = this.woodTables || this.street || this.oakTables || this.grillTables ? (pick('furniture').style ?? '') : '';

@@ -14,16 +14,80 @@ const PREF_KEY = 'quan-nha-vuon/crayon';
 /** Độ đậm vân sáp khi bật; cỡ ô vân (m trên mỗi ô lặp). */
 const GRAIN = { strength: 0.42, tile: 0.7 };
 
+/**
+ * Phong cách vẽ cảnh: 'gouache' = tranh bột màu (MẶC ĐỊNH, chốt 09/12/2026 - art bible §1b): mặt đứng tối dần về chân,
+ * màu loang nhẹ, bóng ấm ngả tím, đổ bóng mềm (toon.ts), sương ấm (stage.ts), không lượt hậu kỳ;
+ * 'crayon' = vân sáp + viền lem (lượt hậu kỳ CrayonPass). Đổi trong Cài đặt → Màn hình (`setLook`, tải lại cảnh)
+ * hoặc `?look=gouache` / `?look=crayon` (nhớ theo máy).
+ */
+export type Look = 'crayon' | 'gouache';
+const LOOK_KEY = 'quan-nha-vuon/look';
+function readLook(): Look {
+  try {
+    const q = new URLSearchParams(location.search).get('look');
+    if (q === 'gouache' || q === 'crayon') {
+      localStorage.setItem(LOOK_KEY, q);
+      return q;
+    }
+    return localStorage.getItem(LOOK_KEY) === 'crayon' ? 'crayon' : 'gouache';
+  } catch {
+    return 'gouache';
+  }
+}
+export const look: Look = readLook();
+
+/** Ghi kiểu vẽ cho lần tải sau (vật liệu / ánh sáng dựng theo `look` lúc khởi động nên phải tải lại mới thấy). */
+export function setLook(l: Look): void {
+  try {
+    localStorage.setItem(LOOK_KEY, l);
+    if (l === 'crayon') localStorage.setItem(PREF_KEY, '1');
+  } catch {
+    /* bỏ qua */
+  }
+}
+
 let enabled = true;
 try {
   enabled = localStorage.getItem(PREF_KEY) !== '0';
 } catch {
   /* không có localStorage: giữ mặc định */
 }
+if (look === 'gouache') enabled = false; // gouache không dùng vân sáp / viền lem
 
 /** Uniform dùng chung cho mọi vật liệu (cùng một object nên đổi một chỗ là cả cảnh đổi theo). */
 const grainUniform: { value: THREE.Texture | null } = { value: null };
 const strengthUniform = { value: enabled ? GRAIN.strength : 0 };
+const gouacheUniform = { value: look === 'gouache' ? 1 : 0 };
+const noiseUniform: { value: THREE.Texture | null } = { value: null };
+
+/** Ô nhiễu mượt lặp được cho màu loang của gouache (tra texture rẻ hơn tính nhiễu trong shader trên điện thoại). */
+function gouacheNoise(): THREE.DataTexture {
+  const N = 128;
+  const G = 8; // lưới giá trị ngẫu nhiên G×G, nội suy mượt → mảng loang to
+  let s = 7654321;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const grid = Array.from({ length: G * G }, rnd);
+  const at = (x: number, y: number) => grid[(y % G) * G + (x % G)];
+  const sm = (t: number) => t * t * (3 - 2 * t);
+  const data = new Uint8Array(N * N);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const gx = (x / N) * G;
+      const gy = (y / N) * G;
+      const ix = Math.floor(gx);
+      const iy = Math.floor(gy);
+      const fx = sm(gx - ix);
+      const fy = sm(gy - iy);
+      const v = (at(ix, iy) * (1 - fx) + at(ix + 1, iy) * fx) * (1 - fy) + (at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx) * fy;
+      data[y * N + x] = Math.round(v * 255);
+    }
+  }
+  const tex = new THREE.DataTexture(data, N, N, THREE.RedFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = tex.minFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
 
 export function crayonEnabled(): boolean {
   return enabled;
@@ -100,6 +164,9 @@ export function crayonize<M extends THREE.Material>(mat: M, key = '', extra?: (s
     grainUniform.value ??= crayonGrain();
     shader.uniforms.crayonGrain = grainUniform;
     shader.uniforms.crayonK = strengthUniform;
+    shader.uniforms.gouacheK = gouacheUniform;
+    if (look === 'gouache') noiseUniform.value ??= gouacheNoise();
+    shader.uniforms.gouacheNoise = noiseUniform;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vCrWorld;\nvarying vec3 vCrNormal;')
       .replace(
@@ -117,10 +184,32 @@ export function crayonize<M extends THREE.Material>(mat: M, key = '', extra?: (s
         }`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D crayonGrain;\nuniform float crayonK;\nvarying vec3 vCrWorld;\nvarying vec3 vCrNormal;')
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform sampler2D crayonGrain;
+        uniform float crayonK;
+        uniform float gouacheK;
+        uniform sampler2D gouacheNoise;
+        varying vec3 vCrWorld;
+        varying vec3 vCrNormal;`,
+      )
       .replace(
         '#include <opaque_fragment>',
-        `if (crayonK > 0.0) {
+        `if (gouacheK > 0.0) {
+          // Tranh bột màu (art bible §1b). Mặt đứng tối dần về chân (như nét bột đọng), mặt ngửa (sàn, mặt bàn) giữ nguyên
+          float gUp = clamp(normalize(vCrNormal).y, 0.0, 1.0);
+          outgoingLight *= mix(mix(0.68, 1.06, smoothstep(0.0, 1.6, vCrWorld.y)), 1.06, gUp);
+          // Bột màu loang không đều: hai lớp nhiễu theo toạ độ thế giới - mảng to (±9%) + vệt cọ nhỏ (±5%)
+          float gN1 = texture2D(gouacheNoise, vCrWorld.xz * 0.09 + vec2(vCrWorld.y * 0.07)).r;
+          float gN2 = texture2D(gouacheNoise, vCrWorld.xz * 0.6 + vec2(0.31, vCrWorld.y * 0.5)).r;
+          outgoingLight *= 1.0 + (gN1 - 0.5) * 0.18 + (gN2 - 0.5) * 0.1;
+          // Bóng ấm ngả tím thay cho xám; pha chút kem cho màu đục như bột
+          float gLum = dot(outgoingLight, vec3(0.299, 0.587, 0.114));
+          outgoingLight = mix(outgoingLight * vec3(0.78, 0.7, 1.0), outgoingLight, smoothstep(0.08, 0.55, gLum));
+          outgoingLight = mix(outgoingLight, vec3(1.0, 0.96, 0.88) * (gLum + 0.1), 0.08);
+        }
+        if (crayonK > 0.0) {
           // Chiếu 3 mặt theo toạ độ thế giới: mặt nào quay về trục nào thì lấy vân theo mặt phẳng đó
           vec3 bw = pow(abs(normalize(vCrNormal)), vec3(4.0));
           bw /= (bw.x + bw.y + bw.z);
@@ -134,7 +223,7 @@ export function crayonize<M extends THREE.Material>(mat: M, key = '', extra?: (s
       );
     extra?.(shader);
   };
-  mat.customProgramCacheKey = () => `crayon${key}`;
+  mat.customProgramCacheKey = () => `crayon-g${key}`;
   return mat;
 }
 

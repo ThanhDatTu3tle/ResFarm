@@ -56,6 +56,7 @@ function mergeUnder(host: THREE.Object3D, foliage: boolean): number {
     const geos: THREE.BufferGeometry[] = [];
     // Chỉ giữ thuộc tính chung (vị trí, pháp tuyến, uv nếu tất cả đều có); không chỉ mục để gộp được mọi loại hình
     const withUv = list.every((m) => !!m.geometry.attributes.uv);
+    const withColor = list.every((m) => !!m.geometry.attributes.color);
     for (const m of list) {
       const g = new THREE.BufferGeometry();
       const src = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
@@ -65,6 +66,7 @@ function mergeUnder(host: THREE.Object3D, foliage: boolean): number {
         g.computeVertexNormals();
       }
       if (withUv) g.setAttribute('uv', src.attributes.uv.clone());
+      if (withColor) g.setAttribute('color', src.attributes.color.clone());
       g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
       geos.push(g);
     }
@@ -118,6 +120,7 @@ export function mergeParts(parts: THREE.Object3D[]): number {
     for (const list of groups.values()) {
       if (list.length < 2) continue;
       const withUv = list.every((m) => !!m.geometry.attributes.uv);
+      const withColor = list.every((m) => !!m.geometry.attributes.color);
       const geos: THREE.BufferGeometry[] = [];
       for (const m of list) {
         m.updateMatrix();
@@ -127,6 +130,7 @@ export function mergeParts(parts: THREE.Object3D[]): number {
         g.setAttribute('position', src.attributes.position.clone());
         g.setAttribute('normal', src.attributes.normal.clone());
         if (withUv) g.setAttribute('uv', src.attributes.uv.clone());
+        if (withColor) g.setAttribute('color', src.attributes.color.clone());
         g.applyMatrix4(m.matrix);
         geos.push(g);
       }

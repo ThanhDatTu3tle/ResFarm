@@ -20,9 +20,13 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xf3ead8);
 const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
-camera.position.set(0, 6.5, 17);
+// ?gan=3 kéo camera lại gần (chia khoảng cách), ?x=-2 dời tâm nhìn sang ngang - để chụp cận khi chỉnh hình người
+const params = new URLSearchParams(location.search);
+const near = Math.max(1, Number(params.get('gan')) || 1);
+const lookX = Number(params.get('x')) || 0;
+camera.position.set(lookX, 0.8 + 5.7 / near, 3 + 14 / near);
 const controls = new OrbitControls(camera, canvas);
-controls.target.set(0, 0.8, 0);
+controls.target.set(lookX, 0.8, 3 - 3 / near);
 controls.enableDamping = true;
 
 scene.add(new THREE.HemisphereLight(0xfff4e0, 0x9a8a70, 1.6));

@@ -7,6 +7,7 @@ import { makeCharcoalGrill, makeSnailTable } from './snailstall';
 import { plasticStool } from './streetcarts';
 import { buildPlasticChair, buildPlasticTable } from './furniture';
 import { G, group, mesh, toon } from './toon';
+import { CALM_CARTS, calmIf } from './calm';
 import { clam, halfShell, snailShell } from './ingredients';
 import { CURB_CART, type StreetCartKind } from '../../data';
 
@@ -174,7 +175,7 @@ export const SIDEWALK = 2.8;
 export const ROAD_MID = SIDEWALK + 3.6;
 
 /** Nền, bó vỉa, đường, dãy nhà phố phía sau. */
-export function buildStreetGround(r: THREE.Object3D, d: StreetDims, mats: StreetMats, oldWall = false, japan = false, korea = false): void {
+export function buildStreetGround(r: THREE.Object3D, d: StreetDims, mats: StreetMats, oldWall = false, japan = false, korea = false, calmed = false): void {
   const { halfW, backZ, frontZ } = d;
   const depth = frontZ - backZ + 0.6;
   const cz = (frontZ + backZ) / 2;
@@ -243,7 +244,7 @@ export function buildStreetGround(r: THREE.Object3D, d: StreetDims, mats: Street
   }
 
   if (oldWall) {
-    buildOldWall(r, d);
+    buildOldWall(r, d, calmed);
     return;
   }
   if (japan) {
@@ -435,11 +436,13 @@ export function buildPochaStool(chair: THREE.Object3D, seed = 1): void {
  * Bức tường cũ sau quán xe đẩy (hẻm Sài Gòn): tường vôi vàng loang ố, chân tường xám rêu, gờ chỉ trắng trên đỉnh, mảng vữa
  * bong lộ gạch, vệt nước chảy; sau tường là tán cây + giàn hoa giấy hồng trùm qua đỉnh tường, lưới B40 trên gờ.
  */
-function buildOldWall(r: THREE.Object3D, d: StreetDims): void {
+function buildOldWall(r: THREE.Object3D, d: StreetDims, calmed = false): void {
+  // calmed: thử bảng màu dịu (art bible §3.1, calm.ts) - tường là mặt lớn
+  const wc = (hex: number) => calmIf(calmed, hex, 'large');
   const z = d.backZ - 0.55;
   const W = d.halfW * 2 + 14;
   const H = 3.0;
-  const YEL = 0xf0c24f;
+  const YEL = wc(0xf0c24f);
   mesh(r, G.box(W, H, 0.3), YEL, { p: [0, H / 2, z] });
   mesh(r, G.box(W, 0.55, 0.34), 0xa9a28a, { p: [0, 0.275, z + 0.01] }); // chân tường xám
   mesh(r, G.box(W, 0.06, 0.36), 0x8f8a76, { p: [0, 0.56, z + 0.01], cast: false });
@@ -452,11 +455,11 @@ function buildOldWall(r: THREE.Object3D, d: StreetDims): void {
   for (let k = 0; k < 26; k++) {
     const w = 0.4 + rnd() * 1.6;
     const h = 0.3 + rnd() * 1.1;
-    mesh(r, G.box(w, h, 0.01), rnd() < 0.5 ? 0xe2ae3e : 0xf5cf6a, { p: [-W / 2 + rnd() * W, 0.8 + rnd() * (H - 1.2), f], cast: false });
+    mesh(r, G.box(w, h, 0.01), rnd() < 0.5 ? wc(0xe2ae3e) : wc(0xf5cf6a), { p: [-W / 2 + rnd() * W, 0.8 + rnd() * (H - 1.2), f], cast: false });
   }
   for (let k = 0; k < 18; k++) {
     const h = 0.5 + rnd() * 1.3;
-    mesh(r, G.box(0.06 + rnd() * 0.1, h, 0.012), 0xc99a3a, { p: [-W / 2 + rnd() * W, H - 0.1 - h / 2, f + 0.002], cast: false });
+    mesh(r, G.box(0.06 + rnd() * 0.1, h, 0.012), wc(0xc99a3a), { p: [-W / 2 + rnd() * W, H - 0.1 - h / 2, f + 0.002], cast: false });
   }
   // Vữa bong lộ gạch đỏ
   for (let k = 0; k < 7; k++) {
@@ -909,7 +912,7 @@ function makeBanhMiCart(): StreetCartModel {
   for (const x of [-0.06, 0.06]) mesh(cha, G.box(0.015, 0.125, 0.185), 0xd9c78a, { p: [x, 0, 0], cast: false });
 
   // Mái bạt cam cong như xe hủ tiếu (cao hơn chút cho khỏi chạm nóc tủ kính)
-  curvedAwning(g, L, 3.3, 2.7);
+  curvedAwning(g, L, 3.3, 2.7, CALM_CARTS.includes('banhmi'));
 
   // Xửng hấp bánh bao nhôm 2 tầng trên bếp ga mini, mặt xe bên phải
   const st = group(g, { p: [0.8, 1.02, -0.02] });
@@ -1830,7 +1833,7 @@ function makeTteokbokkiCart(): StreetCartModel {
  * Mái bạt cam trơn (xe hủ tiếu, xe bánh mì) trên 2 cột inox ở hai đầu xe dài L, lùi về sau che chỗ đầu bếp đứng, dốc nhẹ ra
  * trước; mép trước uốn cong xuống, diềm lượn sóng trước + hai bên, dây bóng đèn tròn dưới mép. Rộng RW, cao RH.
  */
-function curvedAwning(g: THREE.Group, L: number, RW: number, RH: number): void {
+function curvedAwning(g: THREE.Group, L: number, RW: number, RH: number, calmed = false): void {
   const RD = 1.2;
   const RZ = -0.8;
   for (const sx of [-1, 1]) {
@@ -1838,8 +1841,9 @@ function curvedAwning(g: THREE.Group, L: number, RW: number, RH: number): void {
     mesh(g, G.cyl(0.02, 0.02, 0.8, 6), 0xb9c2c8, { p: [sx * (L / 2 + 0.02), RH - 0.05, RZ], r: [Math.PI / 2, 0, 0] }); // thanh đỡ mái
   }
   const roof = group(g, { p: [0, RH, RZ], r: [0.1, 0, 0] });
-  const ORANGE = 0xf2862e;
-  const TRIM = 0xd9691c;
+  // calmed: thử bảng màu dịu (art bible §3.1) - mái bạt là đồ vừa
+  const ORANGE = calmIf(calmed, 0xf2862e, 'medium');
+  const TRIM = calmIf(calmed, 0xd9691c, 'medium');
   const canvas = toon(ORANGE, { side: THREE.DoubleSide });
   const CR = 0.3; // bán kính mép cong
   const flat = RD - CR;

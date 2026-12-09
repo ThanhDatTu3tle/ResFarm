@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { G, group, mesh, seeded, toon } from './toon';
+import { Parts, plate, rod, roundRect, shadedMesh, slab, xf } from './softshape';
 
 /**
  * BÀN GHẾ GỖ MỘC (quán Việt) - mẫu đầu tiên theo hướng "đồ làm tay":
@@ -259,105 +260,97 @@ export function buildCaddy(g: THREE.Object3D, top: number, seed = 1, at: { x?: n
 // ---------- Quán Ốc: bàn nhựa xanh, ghế nhựa đỏ có tựa, ống inox đũa ----------
 
 /** Chân nhựa vuông thuôn (trụ 4 cạnh xoay 45°), hơi choãi ra ngoài theo (sx, sz). */
-function plasticLeg(parent: THREE.Object3D, mat: THREE.Material, x: number, z: number, h: number, rt: number, rb: number, sx: number, sz: number, lean = 0.05): void {
-  const tilt = group(parent, { p: [x, h, z], r: [sz * lean, 0, -sx * lean] });
-  mesh(tilt, G.cyl(rt, rb, h, 4), mat, { p: [0, -h / 2, 0], r: [0, Math.PI / 4, 0] });
-}
-
-const archCache = new Map<string, THREE.ExtrudeGeometry>();
-
 /**
- * Tấm hông bàn nhựa đúc: dải diềm trên + hai chân bản rộng ở hai đầu, giữa là vòm cong (mặt cắt trong mặt x-y,
- * đáy ở y = 0, cao h, dài w, dày t). Ghép 4 tấm quanh mặt bàn thành 4 chân chữ L như bàn nhựa Song Long.
+ * Tấm hông bàn nhựa đúc (mặt x-y, đáy y = 0, cao h, dài w): diềm trên + hai chân bản rộng ở hai đầu, giữa là vòm cong.
+ * Ghép 4 tấm quanh mặt bàn thành 4 chân chữ L như bàn nhựa Song Long.
  */
-function archPanel(w: number, h: number, t: number): THREE.ExtrudeGeometry {
-  const key = `${w.toFixed(2)},${h.toFixed(2)},${t}`;
-  let geo = archCache.get(key);
-  if (geo) return geo;
-  const leg = Math.min(0.13, w * 0.16); // bề ngang chân ở chân đế
-  const apron = 0.1; // diềm trên
-  const r = Math.min(0.16, (w - leg * 2) / 2 - 0.01); // bán kính bo vòm ở hai góc
+function archShape(w: number, h: number): THREE.Shape {
+  const leg = Math.min(0.17, w * 0.19); // chân bản rộng, dày dặn để đọc rõ từ xa
+  const apron = 0.13; // diềm trên
+  const r = Math.min(0.2, (w - leg * 2) / 2 - 0.01); // vòm bo to, mềm
   const top = h - apron;
   const sh = new THREE.Shape();
   sh.moveTo(-w / 2, 0);
   sh.lineTo(-w / 2 + leg, 0);
-  // chân thuôn dần lên (mép trong hơi xiên) rồi bo cong thành vòm
-  sh.lineTo(-w / 2 + leg + 0.02, top - r);
-  sh.quadraticCurveTo(-w / 2 + leg + 0.02, top, -w / 2 + leg + 0.02 + r, top);
-  sh.lineTo(w / 2 - leg - 0.02 - r, top);
-  sh.quadraticCurveTo(w / 2 - leg - 0.02, top, w / 2 - leg - 0.02, top - r);
+  sh.lineTo(-w / 2 + leg + 0.025, top - r);
+  sh.quadraticCurveTo(-w / 2 + leg + 0.025, top, -w / 2 + leg + 0.025 + r, top);
+  sh.lineTo(w / 2 - leg - 0.025 - r, top);
+  sh.quadraticCurveTo(w / 2 - leg - 0.025, top, w / 2 - leg - 0.025, top - r);
   sh.lineTo(w / 2 - leg, 0);
   sh.lineTo(w / 2, 0);
   sh.lineTo(w / 2, h);
   sh.lineTo(-w / 2, h);
   sh.closePath();
-  geo = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false, curveSegments: 6 });
-  geo.translate(0, 0, -t / 2);
-  archCache.set(key, geo);
-  return geo;
+  return sh;
 }
 
+const plasticTableCache = new Map<string, { top: THREE.BufferGeometry; base: THREE.BufferGeometry }>();
+
 /**
- * Bàn nhựa chữ nhật kiểu quán ốc (như bàn nhựa đúc Song Long): mặt dày bo viền, có gân chìm chạy quanh mặt bàn,
- * bốn hông là tấm nhựa liền có vòm cong - chân là bản rộng hình chữ L ở bốn góc, hơi choãi ra; miếng đệm chân sẫm màu.
- * `mats.top` mặt bàn + hông, `mats.base` gân chìm, lòng bàn, đệm chân.
+ * Bàn nhựa đúc kiểu quán ốc - dựng theo phong cách "đồ chơi bo tròn" (art bible §3.6): mặt bàn dày bo góc to, mặt
+ * trong nổi lên một bậc (gân đúc - mép vát bắt sáng thành khung tự nhiên), bốn hông vòm chân bản rộng hơi choãi, mọi mép
+ * vát bo. Gộp sẵn: `mats.top` 1 mesh (mặt + hông), `mats.base` 1 mesh (lòng bàn + đệm chân).
  */
 export function buildPlasticTable(g: THREE.Object3D, w: number, d: number, top: number, mats: { top: THREE.Material; base: THREE.Material }, seed = 1): void {
   const rnd = seeded(seed * 3301 + 17);
-  const jit = (a: number) => (rnd() * 2 - 1) * a;
-  const t = group(g, { r: [0, jit(0.03), 0] });
-  const T = 0.04; // dày mặt bàn
-  // Mặt bàn + gờ viền bo tròn quanh mép
-  mesh(t, G.box(w - 0.04, T, d - 0.04), mats.top, { p: [0, top - T / 2, 0] });
-  for (const sz of [-1, 1]) mesh(t, G.cyl(0.025, 0.025, w - 0.04, 6), mats.top, { p: [0, top - 0.022, sz * (d / 2 - 0.022)], r: [0, 0, Math.PI / 2] });
-  for (const sx of [-1, 1]) mesh(t, G.cyl(0.025, 0.025, d - 0.04, 6), mats.top, { p: [sx * (w / 2 - 0.022), top - 0.022, 0], r: [Math.PI / 2, 0, 0] });
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) mesh(t, G.sphere(0.025, 6, 4), mats.top, { p: [sx * (w / 2 - 0.022), top - 0.022, sz * (d / 2 - 0.022)], cast: false });
-  // Gân chìm chạy quanh mặt bàn (khung chữ nhật mảnh sẫm hơn) + logo tròn ở cạnh trước
-  const iw = w - 0.2;
-  const id = d - 0.2;
-  for (const sz of [-1, 1]) mesh(t, G.box(iw, 0.004, 0.012), mats.base, { p: [0, top + 0.001, sz * (id / 2)], cast: false, receive: false });
-  for (const sx of [-1, 1]) mesh(t, G.box(0.012, 0.004, id), mats.base, { p: [sx * (iw / 2), top + 0.001, 0], cast: false, receive: false });
-  mesh(t, G.box(0.11, 0.02, 0.004), 0xf2b33a, { p: [0, top - 0.06, d / 2 - 0.035], cast: false, receive: false });
-  // Bốn hông vòm: tấm trước / sau dài theo w, hai tấm bên dài theo d; hơi choãi (nghiêng ra ngoài) quanh mép trên
-  const h = top - T;
-  const lean = 0.06 + jit(0.01);
-  const inset = 0.035;
-  for (const sz of [-1, 1]) {
-    const hinge = group(t, { p: [0, h, sz * (d / 2 - inset)], r: [-sz * lean, 0, 0] });
-    mesh(hinge, archPanel(w - inset * 2, h, 0.025), mats.top, { p: [0, -h, 0] });
+  const t = group(g, { r: [0, (rnd() * 2 - 1) * 0.03, 0] });
+  const key = `${w.toFixed(3)},${d.toFixed(3)},${top.toFixed(3)}`;
+  let geo = plasticTableCache.get(key);
+  if (!geo) {
+    const T = 0.06; // mặt bàn dày
+    const h = top - T + 0.01; // hông cao tới dưới mặt bàn
+    const lean = 0.06;
+    const inset = 0.05;
+    const P = new Parts();
+    P.add(slab(w, d, T, 0.11, 0.022), xf([0, top - T, 0]));
+    P.tone(1.12).add(slab(w - 0.22, d - 0.22, 0.02, 0.07, 0.008), xf([0, top - 0.012, 0])).tone(1); // mặt trong nổi một bậc, sáng hơn
+    for (const sz of [-1, 1]) P.add(plate(archShape(w - inset * 2, h), 0.04, 0.012), xf([0, -h, 0]), xf([0, h, sz * (d / 2 - inset)], [-sz * lean, 0, 0]));
+    for (const sx of [-1, 1]) P.add(plate(archShape(d - inset * 2, h), 0.04, 0.012), xf([0, -h, 0], [0, Math.PI / 2, 0]), xf([sx * (w / 2 - inset), h, 0], [0, 0, sx * lean]));
+    const B = new Parts();
+    B.add(slab(w - 0.16, d - 0.16, 0.02, 0.08, 0.006), xf([0, top - T - 0.015, 0])); // lòng dưới mặt bàn sẫm hơn
+    const spread = Math.sin(lean) * h;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1])
+      B.add(slab(0.13, 0.13, 0.03, 0.04, 0.01), xf([sx * (w / 2 - inset - 0.05 + spread), 0, sz * (d / 2 - inset - 0.05 + spread)]));
+    geo = { top: P.build({ top }), base: B.build({ top, floor: 0.85 }) };
+    plasticTableCache.set(key, geo);
   }
-  for (const sx of [-1, 1]) {
-    const hinge = group(t, { p: [sx * (w / 2 - inset), h, 0], r: [0, 0, sx * lean] });
-    mesh(hinge, archPanel(d - inset * 2, h, 0.025), mats.top, { p: [0, -h, 0], r: [0, Math.PI / 2, 0] });
-  }
-  // Lòng dưới mặt bàn sẫm hơn + đệm chân ở bốn góc (chân choãi nên đệm lệch ra ngoài chút)
-  mesh(t, G.box(w - 0.14, 0.015, d - 0.14), mats.base, { p: [0, h - 0.01, 0], cast: false });
-  const spread = Math.sin(lean) * h;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) mesh(t, G.box(0.1, 0.02, 0.1), mats.base, { p: [sx * (w / 2 - inset - 0.04 + spread), 0.01, sz * (d / 2 - inset - 0.04 + spread)], cast: false });
+  shadedMesh(t, geo.top, mats.top);
+  shadedMesh(t, geo.base, mats.base, { cast: false });
+}
+
+let plasticChairGeo: THREE.BufferGeometry | null = null;
+
+/** Hình ghế nhựa có tựa (gộp sẵn một khối), gốc ở tâm đất, khách nhìn về +z. */
+function plasticChairGeometry(): THREE.BufferGeometry {
+  if (plasticChairGeo) return plasticChairGeo;
+  const H = 0.44; // mặt ghế
+  const P = new Parts();
+  // Mặt ghế dày bo góc + mép trước cuộn tròn xuống (chỗ đặt khoeo chân)
+  P.add(slab(0.47, 0.45, 0.06, 0.08, 0.022), xf([0, H - 0.06, 0]));
+  P.tone(1.1).add(new THREE.CapsuleGeometry(0.03, 0.38, 3, 10), xf([0, 0, 0], [0, 0, Math.PI / 2]), xf([0, H - 0.035, 0.215])).tone(1);
+  // Bốn chân thuôn tròn, choãi ra ngoài
+  const legH = H - 0.04;
+  const lean = 0.08;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1])
+    P.add(rod(0.038, 0.027, legH), xf([0, 0, 0], [-sz * lean, 0, sx * lean]), xf([sx * 0.175, H - 0.04, sz * 0.165]));
+  // Lưng tựa đúc liền: tấm bo góc to, khoét quai xách ngang trên + 2 khe dọc - ba lỗ to thay cho 4 nan mảnh
+  const back = roundRect(0.46, 0.42, 0.09, 0, 0.21) as THREE.Shape;
+  back.holes.push(roundRect(0.18, 0.05, 0.025, 0, 0.335, new THREE.Path()));
+  for (const sx of [-1, 1]) back.holes.push(roundRect(0.11, 0.15, 0.045, sx * 0.085, 0.16, new THREE.Path()));
+  P.add(plate(back, 0.04, 0.014), xf([0, H - 0.03, -0.2], [-0.2, 0, 0]));
+  plasticChairGeo = P.build({ top: H });
+  return plasticChairGeo;
 }
 
 /**
- * Ghế nhựa đỏ có tựa lưng (kiểu ghế quán nhậu): mặt ghế có mép cong xuống phía trước, chân vuông thuôn,
- * chân sau vươn lên thành trụ tựa, lưng tựa ngả ra sau có các khe dọc. Gốc ở tâm đất, khách nhìn về +z.
+ * Ghế nhựa có tựa lưng (kiểu ghế quán nhậu) - phong cách "đồ chơi bo tròn": mặt ghế dày, mép trước cuộn tròn, chân
+ * tròn thuôn choãi, lưng tựa đúc liền khoét 3 lỗ to. Một mesh duy nhất; mỗi ghế lệch nhẹ vị trí / góc cho tự nhiên.
  */
 export function buildPlasticChair(chair: THREE.Object3D, mat: THREE.Material, seed = 1): void {
   const rnd = seeded(seed * 7121 + 3);
   const jit = (a: number) => (rnd() * 2 - 1) * a;
   const c = group(chair, { p: [jit(0.03), 0, jit(0.03)], r: [0, jit(0.12), 0] });
-  const H = 0.42;
-  mesh(c, G.box(0.42, 0.035, 0.4), mat, { p: [0, H, 0] });
-  mesh(c, G.box(0.42, 0.06, 0.025), mat, { p: [0, H - 0.03, 0.2] }); // mép trước cong xuống
-  for (const sx of [-1, 1]) mesh(c, G.box(0.025, 0.05, 0.4), mat, { p: [sx * 0.21, H - 0.03, 0] }); // mép hai bên
-  for (const sx of [-1, 1]) {
-    plasticLeg(c, mat, sx * 0.18, 0.16, H - 0.02, 0.026, 0.02, sx, 1, 0.07);
-    plasticLeg(c, mat, sx * 0.18, -0.17, H - 0.02, 0.026, 0.02, sx, -1, 0.07);
-  }
-  // Lưng tựa: ngả ra sau, 2 trụ + thanh trên to + 4 thanh dọc + thanh dưới
-  const back = group(c, { p: [0, H, -0.19], r: [-0.18, 0, 0] });
-  for (const sx of [-1, 1]) mesh(back, G.box(0.035, 0.42, 0.03), mat, { p: [sx * 0.19, 0.21, 0] });
-  mesh(back, G.box(0.42, 0.11, 0.03), mat, { p: [0, 0.37, 0] });
-  for (let i = 0; i < 4; i++) mesh(back, G.box(0.045, 0.2, 0.022), mat, { p: [-0.12 + i * 0.08, 0.2, 0] });
-  mesh(back, G.box(0.42, 0.035, 0.03), mat, { p: [0, 0.08, 0] });
+  shadedMesh(c, plasticChairGeometry(), mat);
 }
 
 let clearMat: THREE.MeshToonMaterial | null = null;

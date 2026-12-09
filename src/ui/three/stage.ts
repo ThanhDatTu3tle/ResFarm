@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CrayonPass } from './crayon';
+import { CrayonPass, look } from './crayon';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Game } from '../../sim/game';
 import { G, mesh, seeded, toon, type V3 } from './toon';
@@ -127,6 +127,8 @@ const SEASON_SUN: [THREE.Color, number][] = [
   [new THREE.Color(0xe4f0ff), 0.5],
 ];
 const GROUND_WARM = new THREE.Color(0xd9c9a0);
+/** Màu sương ấm của phong cách gouache (giấy kem). */
+const HAZE = new THREE.Color(0xf3e3c8);
 const GROUND_SNOW = new THREE.Color(0xe8eef4);
 const BASE_ASPECT = 1.6;
 /** Thời gian bấm giữ để lau vết bẩn (mili-giây). */
@@ -187,6 +189,8 @@ export class Stage {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.background = this.sky;
+    // Phong cách gouache (thử, art bible §1b): sương ấm làm cảnh xa nhạt dần như tranh, màu sương theo trời (updateSky)
+    if (look === 'gouache') this.scene.fog = new THREE.Fog(0xf3e3c8, 30, 90);
 
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -623,6 +627,14 @@ export class Stage {
     const [skyTint, skyK] = SEASON_SKY[env.season];
     if (skyK) this.sky.lerp(skyTint, skyK);
     this.sky.copy(SKY_NIGHT.clone().lerp(this.sky, env.day)).lerp(SKY_DUSK, dusk * 0.55);
+    const fog = this.scene.fog as THREE.Fog | null;
+    if (fog) {
+      // Sương ấm pha màu trời; bắt đầu sau tâm nhìn, đặc dần ra xa (theo khoảng cách camera nên zoom vẫn giữ cảm giác)
+      fog.color.copy(this.sky).lerp(HAZE, 0.55 * env.day);
+      const d = this.camera.position.distanceTo(this.controls.target);
+      fog.near = d * 1.25;
+      fog.far = d * 4;
+    }
 
     // Sáng sớm / chiều: nắng dịu; trưa: nắng gắt, cảnh sáng hơn hẳn
     this.hemi.intensity = 0.6 + (0.9 + 0.8 * env.noon) * env.day * (1 - 0.35 * env.dim);

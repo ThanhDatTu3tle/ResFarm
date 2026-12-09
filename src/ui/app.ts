@@ -44,7 +44,7 @@ import { StallArea } from './three/areas/stall';
 import { Stage, type Area, type Pick } from './three/stage';
 import { portraitHtml } from './three/portraits';
 import { tableById } from '../sim/layout';
-import { crayonEnabled, setCrayon } from './three/crayon';
+import { look, setLook } from './three/crayon';
 import { hoodsEnabled, setHoods } from './three/hoods';
 import { decorModel } from './three/showcase';
 import { makeProp } from './three/props';
@@ -1175,7 +1175,15 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     else if (action === 'noop') return;
     else if (action === 'music') sound.setMusic(!sound.prefs.music);
     else if (action === 'sfx') sound.setSfx(!sound.prefs.sfx);
-    else if (action === 'crayon') setCrayon(!crayonEnabled());
+    else if (action === 'look') {
+      // Đổi kiểu vẽ (bột màu ↔ màu sáp): lưu ván rồi tải lại, bỏ ?look= trên đường dẫn để lựa chọn mới có hiệu lực
+      setLook(look === 'crayon' ? 'gouache' : 'crayon');
+      save();
+      const url = new URL(location.href);
+      url.searchParams.delete('look');
+      location.replace(url.toString());
+      return;
+    }
     else if (action === 'hoods') setHoods(!hoodsEnabled());
     else if (action === 'view3d') {
       // Siêu thị · "Xem chi tiết": popup xem model 3D của món (nội thất, đồ trang trí, bàn lẻ)

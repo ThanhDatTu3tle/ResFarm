@@ -1,15 +1,17 @@
 import * as THREE from 'three';
 import { drawIcon, fillTextIcons, iconMissed, resetIconMissed, whenIconsReady } from '../icons';
-import { crayonize } from './crayon';
+import { crayonize, look } from './crayon';
 
 /**
  * Bộ đồ nghề dựng hình phong cách hoạt hình (toon), cùng kiểu với dự án co-thu-3d:
  * mọi model ghép từ khối cơ bản bằng code, không có file model/texture ngoài.
  */
 
-// Bảng sáng 4 nấc tạo nét tô bệt kiểu hoạt hình
-const gradientMap = new THREE.DataTexture(new Uint8Array([120, 185, 235, 255]), 4, 1, THREE.RedFormat);
-gradientMap.minFilter = gradientMap.magFilter = THREE.NearestFilter;
+// Bảng sáng 4 nấc tạo nét tô bệt kiểu hoạt hình. Phong cách gouache (crayon.ts `look`): nấc sáng hơn và lọc tuyến tính
+// → chuyển sáng tối mềm như bột màu, bóng không đen gắt
+const GOUACHE = look === 'gouache';
+const gradientMap = new THREE.DataTexture(new Uint8Array(GOUACHE ? [150, 200, 238, 255] : [120, 185, 235, 255]), 4, 1, THREE.RedFormat);
+gradientMap.minFilter = gradientMap.magFilter = GOUACHE ? THREE.LinearFilter : THREE.NearestFilter;
 gradientMap.needsUpdate = true;
 
 const matCache = new Map<number, THREE.MeshToonMaterial>();
@@ -22,16 +24,18 @@ export function toon(color: number, opts?: THREE.MeshToonMaterialParameters): TH
   return m;
 }
 
-const rimCache = new Map<number, THREE.MeshToonMaterial>();
+const rimCache = new Map<string, THREE.MeshToonMaterial>();
 
 /**
  * Vật liệu toon có VIỀN SÁNG MỀM (rim light): phần mép vật thể (nơi bề mặt quay ngang so với camera) hắt sáng ấm nhẹ,
  * giúp nhân vật tách khỏi nền mà không cần nét viền cứng. Dùng cho người (xem `rimify` trong person.ts). Có cache theo màu.
+ * `shaded`: bật vertexColors cho hình có sáng tối vẽ sẵn (softshape `Parts.build(shade)`).
  */
-export function toonRim(color: number): THREE.MeshToonMaterial {
-  let m = rimCache.get(color);
+export function toonRim(color: number, shaded = false): THREE.MeshToonMaterial {
+  const key = `${color}${shaded ? 'v' : ''}`;
+  let m = rimCache.get(key);
   if (m) return m;
-  m = new THREE.MeshToonMaterial({ color, gradientMap });
+  m = new THREE.MeshToonMaterial({ color, gradientMap, vertexColors: shaded });
   m.userData.rim = true;
   crayonize(m, '-rim', (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -43,7 +47,7 @@ export function toonRim(color: number): THREE.MeshToonMaterial {
       #include <opaque_fragment>`,
     );
   });
-  rimCache.set(color, m);
+  rimCache.set(key, m);
   return m;
 }
 
