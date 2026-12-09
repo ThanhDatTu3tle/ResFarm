@@ -20,6 +20,8 @@ Viết 17/11/2026, cập nhật 18/11/2026 sau phiên làm Giai đoạn 1 (xem `
 | `06-KINH-NGHIEM-THIET-KE.md` | Nguyên tắc thiết kế cozy game, roadmap xếp theo giai đoạn (mã F*), cách dùng các skill Three.js | Khi chọn tính năng hoặc làm đồ hoạ |
 | `07-NHAT-KY.md` | Nhật ký từng phiên làm việc: đã làm gì, quyết định gì, còn dở gì | Đầu mỗi phiên, để nối tiếp |
 | `08-ONLINE-SUPABASE.md` | Bạn bè online: cài máy chủ Supabase, biến môi trường, cơ chế kết bạn / thăm quán, quyền riêng tư | Khi đụng tới tính năng Bạn bè |
+| `09-UI-SO-MENU.md` | Theme "Sổ menu" của dialog Thực đơn - mẫu chuẩn cho các dialog khác | Khi làm / sửa dialog |
+| `10-ART-BIBLE.md` | Luật thẩm mỹ chung cho cảnh 3D + UI: ý tưởng gốc, bảng màu, độ bão hoà, họ vật liệu UI, icon, chuyển động, thứ tự sửa | **Trước mọi việc đồ hoạ / UI** |
 
 ## Tình trạng hiện tại (18/11/2026)
 

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { HairStyle, PersonBuild } from '../../data';
 import { G, group, mesh, toonRim } from './toon';
 import { mergeParts } from './merge';
+import { Parts, lathe, slab, xf } from './softshape';
+import { wobble } from '../ease';
 
 /**
  * NGƯỜI kiểu chibi: đầu to, mắt to có đốm sáng, má hồng, tay chân tách rời quay quanh khớp.
@@ -69,6 +71,33 @@ export interface Rig {
   stepRate: number;
 }
 
+/**
+ * Hình bộ phận theo phong cách "đồ chơi đúc" (art bible §3.6): khối tiện có eo, vai, gấu áo loe, ống quần thuôn,
+ * giày đế dày; sáng tối vẽ sẵn (tối dần xuống dưới). Dựng một lần, mọi người dùng chung.
+ */
+function shadedPart(profile: [number, number][], top: number, floor: number, shift: number, seg = 16): THREE.BufferGeometry {
+  const geo = new Parts().add(lathe(profile, seg)).build({ top, floor, under: 0.72, up: 1.04 });
+  geo.translate(0, shift, 0);
+  return geo;
+}
+let partGeos: { torso: THREE.BufferGeometry; leg: THREE.BufferGeometry; arm: THREE.BufferGeometry; shoe: THREE.BufferGeometry } | null = null;
+function bodyParts() {
+  return (partGeos ??= {
+    // Thân áo: gấu áo hơi loe, eo thon nhẹ, ngực đầy, vai tròn (cao 0.635, đáy ở −0.07 so với hông như viên thuốc cũ)
+    torso: shadedPart([[0, 0], [0.15, 0.004], [0.2, 0.028], [0.218, 0.07], [0.206, 0.14], [0.196, 0.27], [0.202, 0.4], [0.19, 0.5], [0.15, 0.58], [0.08, 0.624], [0, 0.635]], 0.635, 0.8, -0.07, 18),
+    // Ống quần: to ở đùi, thuôn về cổ chân
+    leg: shadedPart([[0, 0], [0.068, 0.002], [0.074, 0.03], [0.082, 0.15], [0.094, 0.25], [0.086, 0.29], [0, 0.3]], 0.3, 0.74, -0.28),
+    // Tay áo: vai tròn to, thuôn về cổ tay
+    arm: shadedPart([[0, 0], [0.05, 0.004], [0.057, 0.04], [0.064, 0.16], [0.071, 0.21], [0.07, 0.245], [0.056, 0.27], [0.03, 0.283], [0, 0.287]], 0.287, 0.84, -0.256, 12),
+    // Giày đế dày bo tròn, mũi giày nhô ra trước
+    shoe: (() => {
+      const g = new Parts().add(slab(0.15, 0.25, 0.085, 0.07, 0.028)).build({ top: 0.085, floor: 0.6, under: 0.6 });
+      g.translate(0, 0, 0.035);
+      return g;
+    })(),
+  });
+}
+
 const HIP_Y = 0.3;
 const SHOULDER_Y = 0.72;
 const NECK_Y = 0.8;
@@ -87,22 +116,23 @@ export function makePerson(look: Look, hat: 'none' | 'chef' | 'straw' = 'none', 
   const legs: THREE.Group[] = [];
   const arms: THREE.Group[] = [];
   const legW = 0.88 + 0.12 * w;
+  const parts = bodyParts();
   for (const side of [-1, 1]) {
     const leg = group(root, { p: [side * 0.1 * (0.8 + 0.2 * w), hipY, 0], s: [1, build.leg, 1] });
-    mesh(leg, G.capsule(0.075, 0.14), pants, { p: [0, -0.15, 0], s: [legW, 1, legW] });
-    mesh(leg, G.sphere(0.085, 10, 8), 0x5a3b2a, { p: [0, -0.27, 0.035], s: [1, 0.6 / build.leg, 1.35] }); // giày
+    mesh(leg, parts.leg, pants, { s: [legW, 1, legW] }); // children[0] = ống quần (people.ts tô lại màu)
+    mesh(leg, parts.shoe, 0x5a3b2a, { p: [0, -0.3, 0], s: [1, 1 / build.leg, 1] }); // giày, đáy chạm đất
     legs.push(leg);
   }
   const body = group(root, { p: [0, hipY, 0] });
   const t = build.torso;
-  mesh(body, G.capsule(0.2, 0.24), look.shirt, { p: [0, 0.25 * t, 0], s: [w, t, w * 0.94] });
+  mesh(body, parts.torso, look.shirt, { s: [w, t, w * 0.94] });
   if (w > 1.12) mesh(body, G.sphere(0.17, 14, 10), look.shirt, { p: [0, 0.17 * t, 0.1 * w], s: [w * 0.95, 0.9, 0.8] }); // bụng
   if (hat === 'chef') mesh(body, G.cone(0.1, 0.12, 3), 0xe2574c, { p: [0, 0.45 * t, 0.17 * w], r: [Math.PI / 2 + 0.3, 0, Math.PI] }); // khăn quàng đỏ
   const shoulder = (SHOULDER_Y - HIP_Y) * t;
   for (const side of [-1, 1]) {
-    const arm = group(body, { p: [side * (0.24 + (w - 1) * 0.22), shoulder, 0], r: [0, 0, side * 0.18] });
-    mesh(arm, G.capsule(0.06, 0.18), look.shirt, { p: [0, -0.13, 0], s: [legW, 1, legW] });
-    mesh(arm, G.sphere(0.065, 10, 8), look.skin, { p: [0, -0.27, 0] }); // bàn tay
+    const arm = group(body, { p: [side * (0.226 + (w - 1) * 0.22), shoulder - 0.01, 0], r: [0, 0, side * 0.18] });
+    mesh(arm, parts.arm, look.shirt, { s: [legW, 1, legW] });
+    mesh(arm, G.sphere(0.072, 12, 10), look.skin, { p: [0, -0.275, 0.005], s: [1, 1.05, 0.88] }); // bàn tay tròn kiểu găng
     arms.push(arm);
   }
 
@@ -111,11 +141,15 @@ export function makePerson(look: Look, hat: 'none' | 'chef' | 'straw' = 'none', 
   mesh(head, G.sphere(0.23), look.skin, { p: [0, 0.2, 0] });
   const eyes: THREE.Object3D[] = [];
   for (const side of [-1, 1]) {
-    const eye = group(head, { p: [side * 0.085, 0.18, 0.2] });
-    mesh(eye, G.sphere(0.038, 10, 8), 0x2a1f1a, { s: [0.9, 1.25, 0.6], cast: false });
-    mesh(eye, G.sphere(0.013, 6, 5), 0xffffff, { p: [side * -0.01, 0.017, 0.022], cast: false }); // đốm sáng trong mắt
+    // Mắt hạt đậu to, hai đốm sáng (to trên, nhỏ dưới) cho ánh mắt long lanh
+    const eye = group(head, { p: [side * 0.088, 0.178, 0.198] });
+    mesh(eye, G.sphere(0.043, 12, 10), 0x2a1f1a, { s: [0.85, 1.25, 0.55], cast: false });
+    mesh(eye, G.sphere(0.016, 8, 6), 0xffffff, { p: [side * -0.011, 0.02, 0.021], cast: false });
+    mesh(eye, G.sphere(0.0075, 6, 5), 0xffffff, { p: [side * 0.012, -0.022, 0.021], cast: false });
     eyes.push(eye);
-    mesh(head, G.sphere(0.042, 8, 6), 0xff9d9d, { p: [side * 0.14, 0.105, 0.17], s: [1.2, 0.75, 0.5], cast: false }); // má hồng
+    // Lông mày: nét ngắn bo tròn, cùng màu tóc sẫm hơn, đuôi hơi rủ xuống cho mặt hiền
+    mesh(head, G.capsule(0.01, 0.04), browColor(look.hair), { p: [side * 0.09, 0.249, 0.207], r: [-0.25, 0, Math.PI / 2 + side * 0.12], cast: false });
+    mesh(head, G.sphere(0.046, 10, 8), 0xff9d9d, { p: [side * 0.142, 0.103, 0.168], s: [1.25, 0.7, 0.45], cast: false }); // má hồng
   }
   mesh(head, G.torus(0.028, 0.008, 4, 10, Math.PI), 0x8a3a2a, { p: [0, 0.1, 0.215], r: [0, 0, Math.PI], cast: false }); // miệng cười
 
@@ -159,6 +193,15 @@ export function makePerson(look: Look, hat: 'none' | 'chef' | 'straw' = 'none', 
   return g;
 }
 
+/** Màu lông mày: tóc đen / nâu thì sẫm hơn chút, tóc bạc thì xám vừa (không trắng loá trên mặt). */
+function browColor(hair: number): number {
+  const c = new THREE.Color(hair);
+  const hsl = { h: 0, s: 0, l: 0 };
+  c.getHSL(hsl);
+  c.setHSL(hsl.h, hsl.s, Math.min(hsl.l * 0.8, 0.55));
+  return c.getHex();
+}
+
 const SCARVES = [0xd9473f, 0x3f7fd9, 0xe8a33a, 0x4fa86a, 0x9a5fc4, 0xe8739a];
 
 // ---------- Bóng dưới chân + viền sáng ----------
@@ -193,117 +236,180 @@ export function rimify(obj: THREE.Object3D): void {
     const m = o as THREE.Mesh;
     if (!m.isMesh || !m.castShadow) return;
     const mat = m.material as THREE.MeshToonMaterial;
-    if (!mat?.isMeshToonMaterial || mat.transparent || mat.userData.rim) return;
-    m.material = toonRim(mat.color.getHex());
+    if (!mat?.isMeshToonMaterial || mat.transparent) return;
+    const shaded = !!m.geometry.attributes.color;
+    if (mat.userData.rim && mat.vertexColors === shaded) return;
+    m.material = toonRim(mat.color.getHex(), shaded);
   });
 }
 
 // ---------- Tóc ----------
 
-/** Phần tóc ôm gáy, dùng chung cho mọi kiểu (để tóc không trông như cái mũ chụp). */
-function hairBack(head: THREE.Group, c: number): void {
-  mesh(head, G.sphere(0.22, 14, 10), c, { p: [0, 0.15, -0.09], s: [1.06, 0.9, 0.85] });
+type V3 = [number, number, number];
+
+/**
+ * Bộ dựng tóc kiểu "đồ chơi đúc" (art bible §3.6): mọi mảng tóc của một kiểu gộp thành MỘT khối, sáng tối vẽ sẵn
+ * (chỏm sáng, gáy / đuôi tóc tối dần), mái chia thành vài lọn to thay cho một mảng dẹt. Toạ độ trong đầu
+ * (đầu bán kính 0.23, tâm y 0.2). Dựng một lần mỗi kiểu, mọi người dùng chung; màu lấy từ vật liệu.
+ */
+class HairKit {
+  readonly P = new Parts();
+  sph(r: number, p: V3, s: number | V3 = 1, rot: V3 = [0, 0, 0]): this {
+    this.P.add(new THREE.SphereGeometry(r, 16, 12), xf(p, rot, s));
+    return this;
+  }
+  cap(r: number, len: number, p: V3, rot: V3 = [0, 0, 0], s: number | V3 = 1): this {
+    this.P.add(new THREE.CapsuleGeometry(r, len, 4, 10), xf(p, rot, s));
+    return this;
+  }
+  cone(r: number, h: number, p: V3, rot: V3 = [0, 0, 0]): this {
+    this.P.add(new THREE.ConeGeometry(r, h, 8), xf(p, rot));
+    return this;
+  }
+  /** Gáy ôm sau đầu (để tóc không trông như cái mũ chụp). */
+  back(): this {
+    return this.sph(0.22, [0, 0.15, -0.09], [1.06, 0.9, 0.85]);
+  }
+  /** Chỏm tóc + gáy + tóc mai hai bên. */
+  capTop(puff = 1): this {
+    this.sph(0.245, [0, 0.26, -0.04], [1.02 * puff, 0.86 * puff, 1.02 * puff]).back();
+    for (const side of [-1, 1]) this.cap(0.03, 0.07, [side * 0.212, 0.17, 0.07], [0, 0, side * -0.08]); // tóc mai
+    return this;
+  }
+  /**
+   * Mái: `n` lọn tròn to rủ xuống trán, chừa trán (mắt + lông mày không bị che). `shift` lệch cả mái sang một bên,
+   * `sweep` nghiêng các lọn như vuốt sang một phía.
+   */
+  bangs(n: number, spread: number, y = 0.37, shift = 0, sweep = 0, size = 1): this {
+    for (let i = 0; i < n; i++) {
+      const x = (i - (n - 1) / 2) * spread + shift;
+      // Lọn dài, dẹt, nghiêng ôm theo trán; các lọn chồng lên nhau nên đọc ra một mái có rãnh chứ không thành cuộn tròn
+      this.sph(0.072 * size, [x, y - Math.abs(x) * 0.14, 0.17 - x * x * 1.2], [1.05, 1.5, 0.58], [0.3, 0, -x * 1.6 - sweep]);
+    }
+    return this;
+  }
+  build(): THREE.BufferGeometry {
+    return this.P.build({ top: 0.48, floor: 0.62, under: 0.7, up: 1.08 });
+  }
 }
 
-/** Chỏm tóc trên đầu + gáy + tóc mai hai bên. */
-function hairCap(head: THREE.Group, c: number, puff = 1): void {
-  mesh(head, G.sphere(0.245), c, { p: [0, 0.26, -0.04], s: [1.02 * puff, 0.86 * puff, 1.02 * puff] });
-  hairBack(head, c);
-  for (const side of [-1, 1]) mesh(head, G.box(0.05, 0.12, 0.08), c, { p: [side * 0.215, 0.17, 0.06], r: [0, 0, side * -0.08] }); // tóc mai
-}
+const hairGeos = new Map<string, THREE.BufferGeometry>();
 
-/** Dựng kiểu tóc lên đầu (đầu bán kính 0.23, tâm y 0.2). */
-export function addHair(head: THREE.Group, style: HairStyle, c: number, accent: number): void {
+function hairShape(style: HairStyle | 'back'): THREE.BufferGeometry {
+  let geo = hairGeos.get(style);
+  if (geo) return geo;
+  const h = new HairKit();
   switch (style) {
+    case 'back':
+      h.back();
+      break;
     case 'bald':
       // Hói: chỉ còn viền tóc hai bên và sau gáy
-      for (const side of [-1, 1]) mesh(head, G.sphere(0.09, 10, 8), c, { p: [side * 0.2, 0.2, -0.06], s: [0.6, 1, 1.2] });
-      mesh(head, G.sphere(0.12, 10, 8), c, { p: [0, 0.18, -0.17], s: [1.5, 0.8, 0.6] });
+      for (const side of [-1, 1]) h.sph(0.09, [side * 0.2, 0.2, -0.06], [0.6, 1, 1.2]);
+      h.sph(0.12, [0, 0.18, -0.17], [1.5, 0.8, 0.6]);
       break;
     case 'spiky':
-      hairCap(head, c, 0.98);
+      h.capTop(0.98);
       for (let i = 0; i < 7; i++) {
         const a = (i / 7) * Math.PI * 2;
-        mesh(head, G.cone(0.07, 0.17, 6), c, { p: [Math.cos(a) * 0.13, 0.43, Math.sin(a) * 0.13 - 0.03], r: [Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5] });
+        h.cone(0.075, 0.18, [Math.cos(a) * 0.13, 0.43, Math.sin(a) * 0.13 - 0.03], [Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5]);
       }
-      mesh(head, G.cone(0.08, 0.14, 6), c, { p: [0.04, 0.36, 0.17], r: [1.1, 0, -0.3] }); // chỏm trước dựng lên
+      h.cone(0.085, 0.15, [0.04, 0.36, 0.17], [1.1, 0, -0.3]); // chỏm trước dựng lên
       break;
     case 'long':
-      hairCap(head, c, 1.02);
-      mesh(head, G.capsule(0.17, 0.2), c, { p: [0, 0.02, -0.13], s: [1.25, 1, 0.6] }); // tóc dài sau lưng
-      for (const side of [-1, 1]) mesh(head, G.capsule(0.055, 0.2), c, { p: [side * 0.2, 0.08, 0.06], r: [0, 0, side * 0.08] }); // lọn ôm mặt
-      mesh(head, G.sphere(0.11, 10, 8), c, { p: [-0.06, 0.35, 0.15], s: [1.6, 0.55, 0.8] }); // mái
+      h.capTop(1.02);
+      h.cap(0.17, 0.2, [0, 0.02, -0.13], [0, 0, 0], [1.25, 1, 0.6]); // tóc dài sau lưng
+      for (const side of [-1, 1]) h.cap(0.058, 0.2, [side * 0.2, 0.08, 0.06], [0, 0, side * 0.08]); // lọn ôm mặt
+      h.bangs(4, 0.085, 0.355, -0.02, 0.15);
       break;
     case 'bob':
-      hairCap(head, c, 1.04);
-      for (const side of [-1, 1]) mesh(head, G.sphere(0.13, 12, 10), c, { p: [side * 0.17, 0.13, -0.02], s: [0.75, 1.05, 1.1] }); // hai bên tới cằm
-      mesh(head, G.box(0.34, 0.08, 0.08), c, { p: [0, 0.33, 0.16], r: [-0.35, 0, 0] }); // mái bằng
+      h.capTop(1.04);
+      for (const side of [-1, 1]) h.sph(0.13, [side * 0.17, 0.13, -0.02], [0.75, 1.05, 1.1]); // hai bên tới cằm
+      h.bangs(5, 0.062, 0.365, 0, 0, 0.92); // mái bằng chia lọn đều
       break;
     case 'curly':
-      hairCap(head, c, 1.0);
+      h.capTop(1.0);
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2;
         const ring = i % 2 ? 0.17 : 0.12;
-        mesh(head, G.sphere(0.075, 10, 8), c, { p: [Math.cos(a) * ring, 0.4 + (i % 3) * 0.02, Math.sin(a) * ring - 0.03] });
+        h.sph(0.078, [Math.cos(a) * ring, 0.4 + (i % 3) * 0.02, Math.sin(a) * ring - 0.03]);
       }
-      mesh(head, G.sphere(0.09, 10, 8), c, { p: [0, 0.47, -0.02] });
+      h.sph(0.09, [0, 0.47, -0.02]);
+      for (let i = 0; i < 4; i++) h.sph(0.06, [-0.12 + i * 0.08, 0.34, 0.16 - Math.abs(i - 1.5) * 0.02]); // lọn xoăn trước trán
       break;
     case 'side':
-      hairCap(head, c, 1.0);
-      mesh(head, G.sphere(0.13, 12, 10), c, { p: [0.08, 0.36, 0.13], s: [1.6, 0.6, 0.9], r: [0, 0, -0.25] }); // mái rẽ ngôi một bên
-      mesh(head, G.sphere(0.08, 10, 8), c, { p: [0.19, 0.28, 0.12], s: [0.8, 1.1, 0.8] });
+      h.capTop(1.0);
+      h.bangs(3, 0.08, 0.37, 0.06, 0.45, 1.05); // mái rẽ ngôi vuốt sang một bên
+      h.sph(0.08, [0.19, 0.28, 0.12], [0.8, 1.1, 0.8]);
       break;
     case 'pony':
-      hairCap(head, c, 1.0);
-      mesh(head, G.sphere(0.1, 10, 8), c, { p: [0.05, 0.36, 0.15], s: [1.5, 0.55, 0.8] });
-      mesh(head, G.sphere(0.06, 8, 6), accent, { p: [0, 0.3, -0.26] }); // dây buộc
-      mesh(head, G.capsule(0.07, 0.22), c, { p: [0, 0.14, -0.31], r: [0.35, 0, 0] });
+      h.capTop(1.0);
+      h.bangs(3, 0.085, 0.36, 0.02, 0.1);
+      h.cap(0.072, 0.22, [0, 0.14, -0.31], [0.35, 0, 0]); // đuôi ngựa
       break;
     case 'twin':
-      hairCap(head, c, 1.0);
-      mesh(head, G.sphere(0.1, 10, 8), c, { p: [0, 0.36, 0.15], s: [1.6, 0.55, 0.8] });
-      for (const side of [-1, 1]) {
-        mesh(head, G.sphere(0.05, 8, 6), accent, { p: [side * 0.22, 0.28, -0.05] });
-        mesh(head, G.capsule(0.06, 0.16), c, { p: [side * 0.27, 0.15, -0.06], r: [0, 0, side * 0.35] });
-      }
+      h.capTop(1.0);
+      h.bangs(3, 0.085, 0.36);
+      for (const side of [-1, 1]) h.cap(0.062, 0.16, [side * 0.27, 0.15, -0.06], [0, 0, side * 0.35]);
       break;
     case 'bun':
-      hairCap(head, c, 1.0);
-      mesh(head, G.sphere(0.1, 10, 8), c, { p: [-0.05, 0.36, 0.15], s: [1.5, 0.55, 0.8] });
-      mesh(head, G.sphere(0.11, 12, 10), c, { p: [0, 0.48, -0.1] });
+      h.capTop(1.0);
+      h.bangs(2, 0.1, 0.37, -0.05, -0.2);
+      h.sph(0.115, [0, 0.48, -0.1]); // búi
       break;
     case 'buzz':
       // Đầu đinh: tóc ôm sát, không mái
-      mesh(head, G.sphere(0.243), c, { p: [0, 0.24, -0.04], s: [1.0, 0.82, 1.0] });
-      hairBack(head, c);
+      h.sph(0.243, [0, 0.24, -0.04], [1.0, 0.82, 1.0]).back();
       break;
     case 'undercut':
       // Hai bên cạo ngắn, trên đỉnh dày vuốt ngược ra sau
-      mesh(head, G.sphere(0.24), c, { p: [0, 0.23, -0.05], s: [0.98, 0.78, 0.98] });
-      hairBack(head, c);
-      mesh(head, G.sphere(0.17, 12, 10), c, { p: [0, 0.4, 0.0], s: [1.0, 0.62, 1.35], r: [-0.25, 0, 0] });
-      mesh(head, G.sphere(0.1, 10, 8), c, { p: [0, 0.39, 0.15], s: [1.4, 0.7, 0.9], r: [0.5, 0, 0] }); // chỏm mái vuốt lên
+      h.sph(0.24, [0, 0.23, -0.05], [0.98, 0.78, 0.98]).back();
+      h.sph(0.17, [0, 0.4, 0.0], [1.0, 0.62, 1.35], [-0.25, 0, 0]);
+      h.sph(0.1, [0, 0.39, 0.15], [1.4, 0.7, 0.9], [0.5, 0, 0]); // chỏm mái vuốt lên
       break;
     case 'braid':
       // Tóc dài tết lệch một bên, vắt qua vai trước
-      hairCap(head, c, 1.02);
-      mesh(head, G.sphere(0.11, 10, 8), c, { p: [-0.05, 0.35, 0.15], s: [1.6, 0.55, 0.8] });
-      for (let i = 0; i < 5; i++) mesh(head, G.sphere(0.062 - i * 0.004, 8, 6), c, { p: [0.19 + i * 0.006, 0.08 - i * 0.085, 0.04 + i * 0.03] });
-      mesh(head, G.sphere(0.035, 8, 6), accent, { p: [0.22, -0.34, 0.18] }); // dây buộc đuôi tết
+      h.capTop(1.02);
+      h.bangs(3, 0.085, 0.36, -0.03, 0.15);
+      for (let i = 0; i < 5; i++) h.sph(0.064 - i * 0.004, [0.19 + i * 0.006, 0.08 - i * 0.085, 0.04 + i * 0.03]);
       break;
     case 'wavy':
       // Tóc dài uốn sóng: nhiều lọn tròn rủ xuống vai
-      hairCap(head, c, 1.04);
-      mesh(head, G.sphere(0.11, 10, 8), c, { p: [0.06, 0.35, 0.15], s: [1.6, 0.55, 0.8], r: [0, 0, -0.15] });
+      h.capTop(1.04);
+      h.bangs(3, 0.09, 0.36, 0.04, 0.3);
       for (let i = 0; i < 7; i++) {
         const a = -1.2 + (i / 6) * 2.4;
-        mesh(head, G.sphere(0.085, 10, 8), c, { p: [Math.sin(a) * 0.2, 0.0 - Math.abs(Math.sin(a * 2)) * 0.05 - (i % 2) * 0.05, -0.12 + Math.cos(a) * -0.06] });
+        h.sph(0.088, [Math.sin(a) * 0.2, 0.0 - Math.abs(Math.sin(a * 2)) * 0.05 - (i % 2) * 0.05, -0.12 + Math.cos(a) * -0.06]);
       }
-      for (const side of [-1, 1]) mesh(head, G.capsule(0.06, 0.16), c, { p: [side * 0.21, 0.07, 0.05], r: [0, 0, side * 0.1] });
+      for (const side of [-1, 1]) h.cap(0.062, 0.16, [side * 0.21, 0.07, 0.05], [0, 0, side * 0.1]);
       break;
     default: // short
-      hairCap(head, c, 1.0);
-      mesh(head, G.sphere(0.1, 10, 8), c, { p: [0.07, 0.36, 0.15], s: [1.4, 0.6, 0.8] }); // mái tóc
+      h.capTop(1.0);
+      h.bangs(3, 0.09, 0.36, 0.03, 0.2);
+  }
+  geo = h.build();
+  hairGeos.set(style, geo);
+  return geo;
+}
+
+/** Tóc gáy lộ dưới mũ (mũ đầu bếp). */
+function hairBack(head: THREE.Group, c: number): void {
+  mesh(head, hairShape('back'), c);
+}
+
+/** Dựng kiểu tóc lên đầu (đầu bán kính 0.23, tâm y 0.2): một khối tóc + dây buộc / nơ màu `accent`. */
+export function addHair(head: THREE.Group, style: HairStyle, c: number, accent: number): void {
+  mesh(head, hairShape(style), c);
+  switch (style) {
+    case 'pony':
+      mesh(head, G.sphere(0.06, 10, 8), accent, { p: [0, 0.3, -0.26] }); // dây buộc
+      break;
+    case 'twin':
+      for (const side of [-1, 1]) mesh(head, G.sphere(0.052, 10, 8), accent, { p: [side * 0.22, 0.28, -0.05] });
+      break;
+    case 'braid':
+      mesh(head, G.sphere(0.036, 8, 6), accent, { p: [0.22, -0.34, 0.18] }); // dây buộc đuôi tết
+      break;
   }
 }
 
@@ -428,6 +534,80 @@ function smoothPose(g: THREE.Object3D, t: number, pose: Pose): Record<PoseKey, n
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
+/** Tốc độ đi chuẩn (m/giây thực) ứng với nhịp bước `Rig.stepRate` - khách đi bộ trong quán (WALK_SPEED ở restaurant.ts). */
+const REF_SPEED = 4.2;
+/** Tốc độ quay người (1/giây, quay theo hàm mũ): 16 ≈ quay xong ~0.2 giây, góc lớn vẫn gọn gàng. */
+const TURN_RATE = 16;
+
+/** Góc chênh ngắn nhất a − b, trong (−π, π]. */
+function angleDiff(a: number, b: number): number {
+  let d = (a - b) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d <= -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+/**
+ * Trạng thái chuyển động riêng từng người (giữ trong userData, chỉ là hình): hướng mặt đang hiện, vận tốc đo được,
+ * pha bước cộng dồn, mốc bắt đầu / dừng đi và ngồi xuống / đứng dậy để nảy.
+ */
+interface Motion {
+  t: number;
+  yaw: number;
+  x: number;
+  z: number;
+  speed: number;
+  phase: number;
+  walking: boolean;
+  sitting: boolean;
+  walkAt: number;
+  stopAt: number;
+  sitAt: number;
+}
+
+/**
+ * Chuyển động "đồ chơi" (art bible §5): quay người mượt + nghiêng vào khúc cua, nhịp bước theo vận tốc thật (đi chậm
+ * bước chậm, hết trượt chân), ngả người lấy đà khi bắt đầu đi, nảy nhẹ khi dừng / ngồi xuống / đứng dậy.
+ * Các khu vẫn đặt thẳng `g.rotation.y` theo hướng đi; ở đây gốc bên trong xoay bù để phần hình quay đuổi theo từ từ.
+ */
+function motionOf(g: THREE.Object3D, t: number, pose: Pose): { m: Motion; dt: number; yawOffset: number; turnRate: number; rate: number } {
+  const target = g.rotation.y;
+  let m = g.userData.motion as Motion | undefined;
+  const walkNow = (pose.walk ?? 0) > 0.5;
+  const sitNow = !!pose.sit;
+  if (!m) {
+    m = { t, yaw: target, x: g.position.x, z: g.position.z, speed: 0, phase: 0, walking: walkNow, sitting: sitNow, walkAt: -9, stopAt: -9, sitAt: -9 };
+    g.userData.motion = m;
+  }
+  const dt = Math.min(0.25, Math.max(0, t - m.t));
+  m.t = t;
+  // Vận tốc đo từ vị trí (làm mượt); nhảy chỗ đột ngột (dịch chuyển, xếp ghế) thì bỏ qua
+  const moved = Math.hypot(g.position.x - m.x, g.position.z - m.z);
+  m.x = g.position.x;
+  m.z = g.position.z;
+  if (dt > 0) {
+    const v = moved / dt;
+    if (v < 25) m.speed += (v - m.speed) * Math.min(1, dt * 8);
+  }
+  // Quay mượt theo hướng mặt các khu đặt
+  const prevYaw = m.yaw;
+  m.yaw += angleDiff(target, m.yaw) * (1 - Math.exp(-dt * TURN_RATE));
+  const turnRate = dt > 0 ? angleDiff(m.yaw, prevYaw) / dt : 0;
+  // Mốc chuyển trạng thái để nảy
+  if (walkNow !== m.walking) {
+    m.walking = walkNow;
+    if (walkNow) m.walkAt = t;
+    else m.stopAt = t;
+  }
+  if (sitNow !== m.sitting) {
+    m.sitting = sitNow;
+    m.sitAt = t;
+  }
+  // Nhịp bước theo vận tốc thật; đứng một chỗ mà vẫn "đi" (trang dàn nhân vật, người đi tại chỗ) thì giữ nhịp chuẩn
+  const rate = m.speed > 0.2 ? Math.min(1.8, Math.max(0.45, m.speed / REF_SPEED)) : 1;
+  return { m, dt, yawOffset: angleDiff(m.yaw, target), turnRate, rate };
+}
+
 /** Cử động người theo thời gian t (giây thực): thở, chớp mắt, nhìn quanh, dồn trọng tâm + tư thế. */
 export function animatePerson(g: THREE.Object3D, t: number, pose: Pose = {}): void {
   const rig = g.userData.rig as Rig | undefined;
@@ -443,22 +623,34 @@ export function animatePerson(g: THREE.Object3D, t: number, pose: Pose = {}): vo
   const holding = !!umbrella && wardrobe.rain;
   if (umbrella) umbrella.visible = holding;
   const p = smoothPose(g, t, pose);
+  const mo = motionOf(g, t, pose);
   const k = t + rig.seed;
   const { walk, cook, wave, dig, pour, reach, mop, sit, eat, carry, ride, chop: chopping } = p;
   const chop = Math.sin(t * 9); // nhịp bổ cuốc
-  const phase = t * rig.stepRate + rig.seed;
+  // Pha bước cộng dồn theo nhịp hiện tại (đổi tốc độ không làm chân giật)
+  mo.m.phase += mo.dt * rig.stepRate * mo.rate;
+  const phase = mo.m.phase + rig.seed;
+  const stride = 0.75 + 0.25 * Math.min(1.4, mo.rate); // đi nhanh bước dài hơn, đi dạo bước ngắn
+
+  // Nảy kiểu đồ chơi: bắt đầu đi / dừng lại / ngồi xuống / đứng dậy (co giãn thân tắt dần)
+  const bounce = wobble(t - mo.m.stopAt, 0.45, 18) * 0.07 + wobble(t - mo.m.walkAt, 0.3, 20) * 0.04 + wobble(t - mo.m.sitAt, 0.5, 20) * 0.1;
+  // Ngả người lấy đà: đầu bước tới trước, rồi về dần khi đã đi đều
+  const launch = Math.max(0, 1 - (t - mo.m.walkAt) / 0.35) * (pose.walk ?? 0);
 
   // Thở + chớp mắt (mỗi ~3.7 giây, vài người thỉnh thoảng chớp đôi)
-  rig.body.scale.set(1, 1 + Math.sin(k * 2.3) * 0.025, 1);
+  const breath = 1 + Math.sin(k * 2.3) * 0.025;
+  rig.body.scale.set(1 + bounce * 0.5, breath - bounce, 1 + bounce * 0.5);
   const cycle = (k * 1.3) % 4.8;
   const blink = cycle < 0.13 || (rig.seed > 5 && cycle > 0.25 && cycle < 0.36);
   for (const eye of rig.eyes) eye.scale.y = blink ? 0.12 : 1;
 
   // Gốc: nhún theo bước chân, lắc hông nhẹ; đứng yên thì dồn trọng tâm qua lại thật chậm; ngồi thì nâng hông lên mặt ghế
   const still = (1 - walk) * (1 - sit);
-  rig.root.position.y = Math.abs(Math.sin(phase)) * 0.045 * walk + rig.sitLift * sit;
-  rig.root.rotation.z = Math.sin(phase) * 0.05 * walk + Math.sin(k * 0.5) * 0.025 * still;
-  rig.root.rotation.y = Math.sin(phase) * 0.06 * walk;
+  rig.root.position.y = Math.abs(Math.sin(phase)) * 0.045 * walk * stride + rig.sitLift * sit;
+  // Nghiêng vào khúc cua khi đang đi (quay trái = nghiêng sang trái)
+  const bank = Math.max(-0.16, Math.min(0.16, -mo.turnRate * 0.03)) * walk;
+  rig.root.rotation.z = Math.sin(phase) * 0.05 * walk + Math.sin(k * 0.5) * 0.025 * still + bank;
+  rig.root.rotation.y = Math.sin(phase) * 0.06 * walk + mo.yawOffset;
   rig.shadow.visible = sit < 0.5;
 
   // Đầu: nhìn quanh chậm rãi (thỉnh thoảng ngoái hẳn sang một bên); khi làm việc thì cúi xuống
@@ -469,7 +661,7 @@ export function animatePerson(g: THREE.Object3D, t: number, pose: Pose = {}): vo
   rig.head.rotation.z = Math.sin(k * 0.33) * 0.06 - rig.root.rotation.z * 0.6;
 
   // Chân: đi thì bước luân phiên, ngồi thì duỗi ra trước (đung đưa nhẹ chân như trẻ con ngồi ghế cao)
-  const step = Math.sin(phase) * 0.65 * walk;
+  const step = Math.sin(phase) * 0.65 * walk * stride;
   const dangle = Math.sin(k * 2.1) * 0.08 * sit;
   rig.legL.rotation.x = -1.45 * sit + step + dangle;
   rig.legR.rotation.x = -1.45 * sit - step - dangle;
@@ -533,6 +725,6 @@ export function animatePerson(g: THREE.Object3D, t: number, pose: Pose = {}): vo
   rig.armL.rotation.z = leftZ;
   rig.armR.rotation.z = rightZ;
   // Nghiêng người tới trước: đi, nấu, bổ cuốc theo nhịp, cúi xuống đất; người già hơi khom
-  rig.body.rotation.x = walk * 0.08 + cook * 0.12 + dig * (0.18 + Math.max(0, -chop) * 0.22) + pour * 0.1 + reach * 0.55 + mop * 0.22 + ride * 0.14 + chopping * 0.15 + ((g.userData.hunch as number | undefined) ?? 0);
+  rig.body.rotation.x = walk * 0.08 + launch * 0.2 + cook * 0.12 + dig * (0.18 + Math.max(0, -chop) * 0.22) + pour * 0.1 + reach * 0.55 + mop * 0.22 + ride * 0.14 + chopping * 0.15 + ((g.userData.hunch as number | undefined) ?? 0);
   rig.body.rotation.y = -rig.root.rotation.y * 1.4; // vai xoay ngược hông khi bước
 }

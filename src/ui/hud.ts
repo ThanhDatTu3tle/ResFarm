@@ -21,7 +21,7 @@ import { panels, type UiState } from './panels';
 import { festivalOf, isSeasonEnd, isYearEnd, nextFestival, seasonPriceFactor } from '../sim/calendar';
 import { OWNER_NAME_MAX, type DayStats } from '../sim/state';
 import { onlineEnabled } from './online';
-import { crayonEnabled } from './three/crayon';
+import { look } from './three/crayon';
 import { hoodsEnabled } from './three/hoods';
 
 /**
@@ -382,7 +382,7 @@ export function settingsHtml(ui: UiState, prefs: { music: boolean; sfx: boolean 
       </section>
       <section>
         <h3>Màn hình</h3>
-        <div class="settings-row">${toggle('crayon', crayonEnabled(), '🖍️', 'Nét vẽ tay (màu sáp)')}${cuisine === 'kr' ? toggle('hoods', hoodsEnabled(), '🔥', 'Ống hút khói trên bàn nướng') : ''}<button${uiAttr('fullscreen')}>⛶ Toàn màn hình</button></div>
+        <div class="settings-row">${toggle('look', look === 'crayon', '🖍️', 'Nét màu sáp (tải lại cảnh)')}${cuisine === 'kr' ? toggle('hoods', hoodsEnabled(), '🔥', 'Ống hút khói trên bàn nướng') : ''}<button${uiAttr('fullscreen')}>⛶ Toàn màn hình</button></div>
       </section>
       </div>
 
