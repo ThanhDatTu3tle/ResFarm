@@ -31,7 +31,7 @@ const SEAFOOD: Kind[] = [
 /** Đống hải sản trong lòng một rổ (w × d), mặt trên ở y = 0. */
 function pile(parent: THREE.Object3D, w: number, d: number, kind: Kind, seed: number): void {
   const rnd = seeded(seed * 613 + 7);
-  mesh(parent, G.sphere(0.5, 10, 6), kind.base, { p: [0, -0.02, 0], s: [w * 0.95, 0.11, d * 0.95], cast: false });
+  mesh(parent, G.ico(0.5, 0), kind.base, { p: [0, -0.02, 0], s: [w * 0.95, 0.11, d * 0.95], cast: false });
   const n = kind.shape === 'long' || kind.shape === 'shrimp' ? 6 : 10;
   for (let i = 0; i < n; i++) {
     const x = (rnd() - 0.5) * w * 0.75;
@@ -40,8 +40,8 @@ function pile(parent: THREE.Object3D, w: number, d: number, kind: Kind, seed: nu
     const y = 0.02 + rnd() * 0.015;
     const ry = rnd() * Math.PI;
     if (kind.shape === 'cone') mesh(parent, G.cone(0.03, 0.07, 6), c, { p: [x, y + 0.02, z], r: [1.2, ry, 0], cast: false });
-    else if (kind.shape === 'ball') mesh(parent, G.sphere(0.032, 6, 5), c, { p: [x, y, z], s: [1, 0.85, 1.1], cast: false });
-    else if (kind.shape === 'flat') mesh(parent, G.sphere(0.045, 7, 5), c, { p: [x, y, z], r: [0, ry, 0], s: [1, 0.4, 0.8], cast: false });
+    else if (kind.shape === 'ball') mesh(parent, G.ico(0.032, 0), c, { p: [x, y, z], s: [1, 0.85, 1.1], cast: false });
+    else if (kind.shape === 'flat') mesh(parent, G.ico(0.045, 0), c, { p: [x, y, z], r: [0, ry, 0], s: [1, 0.4, 0.8], cast: false });
     else if (kind.shape === 'long') mesh(parent, G.box(0.16, 0.025, 0.035), c, { p: [x * 0.6, y, z], r: [0, (rnd() - 0.5) * 0.5, 0], cast: false });
     else mesh(parent, G.torus(0.04, 0.016, 4, 8, Math.PI * 1.3), c, { p: [x, y + 0.01, z], r: [Math.PI / 2, 0, ry], cast: false });
   }
@@ -71,20 +71,20 @@ function wokStove(parent: THREE.Object3D, x: number, z: number): THREE.Mesh[] {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) mesh(g, G.box(0.04, 0.82, 0.04), 0x3b3f46, { p: [sx * 0.27, 0.41, sz * 0.24] });
   mesh(g, G.box(0.6, 0.04, 0.54), 0x4a4f58, { p: [0, 0.82, 0] });
   mesh(g, G.box(0.56, 0.03, 0.5), 0x3b3f46, { p: [0, 0.18, 0] });
-  mesh(g, G.cyl(0.12, 0.12, 0.42, 12), 0xd9433a, { p: [0, 0.4, -0.04] }); // bình ga đỏ
+  mesh(g, G.cyl(0.12, 0.12, 0.42, 8), 0xd9433a, { p: [0, 0.4, -0.04] }); // bình ga đỏ
   mesh(g, G.cyl(0.05, 0.07, 0.06, 8), 0x8f9aa4, { p: [0, 0.64, -0.04] });
   // Bếp ga: thân vuông, núm vặn, kiềng 3 chân
   mesh(g, G.box(0.42, 0.1, 0.4), 0x2f333a, { p: [0, 0.89, 0] });
   mesh(g, G.cyl(0.03, 0.03, 0.03, 8), 0xe2382e, { p: [0.12, 0.89, 0.21], r: [Math.PI / 2, 0, 0], cast: false });
-  mesh(g, G.torus(0.1, 0.014, 4, 14), 0x1f2226, { p: [0, 0.95, 0], r: [Math.PI / 2, 0, 0], cast: false });
+  mesh(g, G.torus(0.1, 0.014, 4, 8), 0x1f2226, { p: [0, 0.95, 0], r: [Math.PI / 2, 0, 0], cast: false });
   const flameMat = new THREE.MeshBasicMaterial({ color: 0x4da3ff, transparent: true, opacity: 0.85 });
   const coreMat = new THREE.MeshBasicMaterial({ color: 0xbfe2ff, transparent: true, opacity: 0.9 });
   const flames = [mesh(g, G.cone(0.11, 0.1, 10), flameMat, { p: [0, 0.99, 0], cast: false }), mesh(g, G.cone(0.06, 0.07, 8), coreMat, { p: [0, 0.98, 0], cast: false })];
   // Chảo gang sâu lòng, tay cầm gỗ, xẻng xào, ít ốc đang xào bơ tỏi
   const wok = group(g, { p: [0, 1.06, 0], r: [0.08, 0, 0] });
-  mesh(wok, G.sphere(0.2, 14, 8), 0x23262b, { s: [1, 0.45, 1] });
-  mesh(wok, G.torus(0.19, 0.012, 4, 18), 0x3a3e45, { p: [0, 0.04, 0], r: [Math.PI / 2, 0, 0], cast: false });
-  mesh(wok, G.cyl(0.18, 0.18, 0.01, 14), 0xc98a3a, { p: [0, 0.045, 0], cast: false }); // nước sốt bơ tỏi
+  mesh(wok, G.ico(0.2, 0), 0x23262b, { s: [1, 0.45, 1] });
+  mesh(wok, G.torus(0.19, 0.012, 4, 8), 0x3a3e45, { p: [0, 0.04, 0], r: [Math.PI / 2, 0, 0], cast: false });
+  mesh(wok, G.cyl(0.18, 0.18, 0.01, 8), 0xc98a3a, { p: [0, 0.045, 0], cast: false }); // nước sốt bơ tỏi
   for (let i = 0; i < 6; i++) mesh(wok, G.cone(0.025, 0.06, 6), i % 2 ? 0xe9d4ad : 0x6b4a32, { p: [Math.cos(i) * 0.09, 0.06, Math.sin(i * 1.7) * 0.08], r: [1.2, i, 0], cast: false });
   mesh(wok, G.box(0.24, 0.025, 0.035), 0x6b4428, { p: [0.31, 0.05, 0], r: [0, 0, 0.18] });
   const spat = group(g, { p: [-0.08, 1.12, 0.05], r: [0, 0.4, 0.9] });
@@ -110,16 +110,17 @@ export function makeSnailTable(tier = 1, ext = 1.6): SnailTable {
   const cx = (left + right) / 2;
   const D = 0.95;
   // Khung: mặt inox, diềm xanh lá sơn (như xe ốc vỉa hè), chân sắt + bánh xe nhỏ, kệ dưới
-  mesh(g, G.box(len, 0.04, D), STEEL, { p: [cx, TOP - 0.02, 0] });
-  mesh(g, G.box(len + 0.04, 0.05, D + 0.04), 0xe4e9ec, { p: [cx, TOP - 0.06, 0], cast: false });
+  mesh(g, G.box(len + 0.1, 0.06, D + 0.1), 0xc77d36, { p: [cx, TOP - 0.03, 0] }); // mặt bàn gỗ dày nhô ra (gu-tham-my)
+  for (const sz of [-1, 1]) mesh(g, G.box(len + 0.1, 0.035, 0.04), 0xa8652a, { p: [cx, TOP + 0.015, sz * (D / 2 + 0.03)], cast: false });
+  for (const sx of [-1, 1]) mesh(g, G.box(0.04, 0.035, D + 0.1), 0xa8652a, { p: [cx + sx * (len / 2 + 0.03), TOP + 0.015, 0], cast: false });
   mesh(g, G.box(len, 0.32, 0.03), 0x2f8a5a, { p: [cx, TOP - 0.24, D / 2 - 0.02] }); // diềm trước
   mesh(g, G.box(len, 0.03, 0.02), 0x23704a, { p: [cx, TOP - 0.4, D / 2 - 0.01], cast: false });
   for (const sx of [left + 0.06, right - 0.06]) mesh(g, G.box(0.03, 0.32, D), 0x2f8a5a, { p: [sx, TOP - 0.24, 0] });
   const legsX = [left + 0.06, right - 0.06];
   if (tier >= 2) legsX.push(-1.2);
   for (const lx of legsX) for (const sz of [-1, 1]) {
-    mesh(g, G.box(0.05, TOP - 0.12, 0.05), STEEL_DK, { p: [lx, (TOP - 0.12) / 2 + 0.08, sz * (D / 2 - 0.06)] });
-    mesh(g, G.cyl(0.05, 0.05, 0.04, 10), 0x2a2d35, { p: [lx, 0.05, sz * (D / 2 - 0.06)], r: [Math.PI / 2, 0, 0], cast: false });
+    mesh(g, G.box(0.07, TOP - 0.12, 0.07), 0xc77d36, { p: [lx, (TOP - 0.12) / 2 + 0.08, sz * (D / 2 - 0.06)] });
+    mesh(g, G.cyl(0.05, 0.05, 0.04, 6), 0x3a2a20, { p: [lx, 0.05, sz * (D / 2 - 0.06)], r: [Math.PI / 2, 0, 0], cast: false });
   }
   mesh(g, G.box(len - 0.1, 0.03, D - 0.12), STEEL_DK, { p: [cx, 0.22, 0], cast: false }); // kệ dưới
   // Bảng đỏ trên diềm trước
@@ -127,7 +128,10 @@ export function makeSnailTable(tier = 1, ext = 1.6): SnailTable {
   mesh(board, G.box(1.5, 0.26, 0.015), 0xd9433a);
   const word = signText('ỐC · SÒ · HÀU', '#ffe7a3', 1.4, 0.22);
   word.position.z = 0.012;
+  word.rotation.z = -0.012; // chữ viết tay hơi nghiêng
   board.add(word);
+  for (const sy of [-1, 1]) mesh(board, G.box(1.58, 0.03, 0.03), 0xc77d36, { p: [0, sy * 0.145, 0.012], cast: false }); // khung gỗ
+  for (const sx of [-1, 1]) mesh(board, G.box(0.03, 0.29, 0.03), 0xc77d36, { p: [sx * 0.775, 0, 0.012], cast: false });
 
   // Rổ / khay hải sản: hàng sau cao hơn chút (kê trên bậc inox) cho khách nhìn thấy cả hai hàng
   const step = group(g, { p: [cx, 0, -D / 2 + 0.24] });
@@ -143,16 +147,16 @@ export function makeSnailTable(tier = 1, ext = 1.6): SnailTable {
     container(back, x, -D / 2 + 0.24, 0.4, 0.38, (i % 3 === 2 ? 2 : i % 2 ? 1 : 0) as 0 | 1 | 2, kb, seed++);
   }
   // Chỗ thái bên phải: thớt gỗ, dao, chén nước chấm, hũ ớt, rổ rau răm
-  mesh(g, G.cyl(0.18, 0.18, 0.05, 14), 0xb98a55, { p: [right - 0.3, TOP + 0.025, 0.18] });
+  mesh(g, G.cyl(0.18, 0.18, 0.05, 8), 0xb98a55, { p: [right - 0.3, TOP + 0.025, 0.18] });
   mesh(g, G.box(0.2, 0.008, 0.05), 0xdfe5ea, { p: [right - 0.32, TOP + 0.055, 0.2], r: [0, 0.5, 0], cast: false });
-  for (let k = 0; k < 3; k++) mesh(g, G.cyl(0.05, 0.035, 0.04, 10), 0xffffff, { p: [right - 0.45 + k * 0.12, TOP + 0.02, -0.38], cast: false });
-  mesh(g, G.cyl(0.05, 0.05, 0.1, 10), 0xe2382e, { p: [right - 0.07, TOP + 0.05, -0.02] }); // hũ ớt
-  mesh(g, G.sphere(0.09, 8, 6), 0x5aa848, { p: [right - 0.65, TOP + 0.05, -0.3], s: [1, 0.5, 1], cast: false }); // rổ rau răm
+  for (let k = 0; k < 3; k++) mesh(g, G.cyl(0.05, 0.035, 0.04, 6), 0xffffff, { p: [right - 0.45 + k * 0.12, TOP + 0.02, -0.38], cast: false });
+  mesh(g, G.cyl(0.05, 0.05, 0.1, 6), 0xe2382e, { p: [right - 0.07, TOP + 0.05, -0.02] }); // hũ ớt
+  mesh(g, G.ico(0.09, 0), 0x5aa848, { p: [right - 0.65, TOP + 0.05, -0.3], s: [1, 0.5, 1], cast: false }); // rổ rau răm
   // Dưới gầm: xô đỏ, thùng xốp trắng, chồng chén
-  mesh(g, G.cyl(0.2, 0.16, 0.34, 14), 0xd93a32, { p: [left + 0.35, 0.41, 0.05] });
+  mesh(g, G.cyl(0.2, 0.16, 0.34, 8), 0xd93a32, { p: [left + 0.35, 0.41, 0.05] });
   mesh(g, G.box(0.55, 0.3, 0.38), 0xf5f5f0, { p: [cx + 0.2, 0.39, -0.05] });
-  for (let k = 0; k < 4; k++) mesh(g, G.cyl(0.08, 0.06, 0.04, 10), 0xf3efe6, { p: [right - 0.3, 0.26 + k * 0.035, 0.1], cast: false });
-  if (tier >= 2) mesh(g, G.cyl(0.2, 0.16, 0.3, 14), 0x3f7fd9, { p: [-1.6, 0.39, 0.05] }); // thau xanh dưới phần bàn nối
+  for (let k = 0; k < 4; k++) mesh(g, G.cyl(0.08, 0.06, 0.04, 6), 0xf3efe6, { p: [right - 0.3, 0.26 + k * 0.035, 0.1], cast: false });
+  if (tier >= 2) mesh(g, G.cyl(0.2, 0.16, 0.3, 8), 0x3f7fd9, { p: [-1.6, 0.39, 0.05] }); // thau xanh dưới phần bàn nối
 
   // Bếp ga + chảo xào sát đầu phải bàn
   const flames = wokStove(g, right + 0.38, -0.05);

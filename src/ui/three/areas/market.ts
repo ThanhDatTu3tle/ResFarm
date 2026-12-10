@@ -10,6 +10,7 @@ import { stallSignName } from '../stallnames';
 import { countryOf } from '../../../sim/helpers';
 import { FestiveSet } from '../festive';
 import { OwnerWalker, randIn, type Spot } from '../owner';
+import { idleShake } from '../pickup';
 import { CAR_COLORS, CAR_KINDS, makeCar, makeScooter, setVehicleLights } from '../farmkit';
 import { Chatter } from '../chatter';
 import { makePlasticSet, makeTeaKiosk } from '../kiosk';
@@ -547,6 +548,7 @@ export class MarketArea implements Area {
     for (const v of this.vehicles) {
       for (const w of v.wheels) w.rotation.y += v.speed * dt * 3;
       v.g.position.y = Math.abs(Math.sin(env.t * 14 + v.speed)) * 0.015;
+      idleShake(v.g, env.t);
       if (v.rider) animatePerson(v.rider, env.t, { sit: true, ride: true });
     }
     setVehicleLights(env.night);
