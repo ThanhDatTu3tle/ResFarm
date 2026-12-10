@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { idleShake } from './pickup';
 import { CAR_COLORS, CAR_KINDS, CHROME, GLASS, TRIM, carTrim, makeCar, makeScooter, setVehicleLights, side, sideGlass, slopeGlass, wheel } from './farmkit';
 import { adultShape, animatePerson, LOOKS, makePerson } from './models';
 import { signText } from './cuisine';
@@ -614,6 +615,7 @@ export class Curbside {
       if (v.g.position.x < -ROAD_HALF) v.g.position.x = ROAD_HALF;
       for (const w of v.wheels) w.rotation.y += THROUGH * dt * 3;
       v.g.position.y = Math.abs(Math.sin(t * 14 + v.g.position.x)) * 0.012;
+      idleShake(v.g, t); // bán tải đang chạy thì rung máy (xe đậu bãi không rung)
       if (v.rider) animatePerson(v.rider, t, { sit: true, ride: true });
     }
     setVehicleLights(night);

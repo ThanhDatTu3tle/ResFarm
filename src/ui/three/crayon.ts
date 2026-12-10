@@ -148,6 +148,9 @@ function crayonGrain(): THREE.Texture {
   return tex;
 }
 
+/** Độ tươi màu của kiểu gouache: 1 = như cũ, lớn hơn = rực hơn. Thử nhanh bằng ?tuoi=1.5 (mặc định 1.35). */
+const GOUACHE_SAT = typeof location === 'undefined' ? 1.35 : Math.min(2.5, Math.max(0.5, Number(new URLSearchParams(location.search).get('tuoi')) || 1.35));
+
 /**
  * Thêm vân sáp vào một vật liệu toon. `extra`: chỉnh shader thêm (vd viền sáng của toonRim), `key`: phân biệt chương
  * trình shader của các biến thể. Vật liệu trong suốt (kính, màng nhà kính) thì bỏ qua.
@@ -207,7 +210,10 @@ export function crayonize<M extends THREE.Material>(mat: M, key = '', extra?: (s
           // Bóng ấm ngả tím thay cho xám; pha chút kem cho màu đục như bột
           float gLum = dot(outgoingLight, vec3(0.299, 0.587, 0.114));
           outgoingLight = mix(outgoingLight * vec3(0.78, 0.7, 1.0), outgoingLight, smoothstep(0.08, 0.55, gLum));
-          outgoingLight = mix(outgoingLight, vec3(1.0, 0.96, 0.88) * (gLum + 0.1), 0.08);
+          outgoingLight = mix(outgoingLight, vec3(1.0, 0.96, 0.88) * (gLum + 0.1), 0.04);
+          // Tươi màu: đẩy khỏi độ xám (giữ nguyên độ sáng) - chống bột quá đục
+          float gLum2 = dot(outgoingLight, vec3(0.299, 0.587, 0.114));
+          outgoingLight = max(vec3(0.0), mix(vec3(gLum2), outgoingLight, ${GOUACHE_SAT.toFixed(2)}));
         }
         if (crayonK > 0.0) {
           // Chiếu 3 mặt theo toạ độ thế giới: mặt nào quay về trục nào thì lấy vân theo mặt phẳng đó

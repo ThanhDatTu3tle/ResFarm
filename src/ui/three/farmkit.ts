@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { crayonize } from './crayon';
+import { makePickup } from './pickup';
+import { makeMini, makeSedan, makeSuv } from './cars';
 import { G, group, mesh, seeded, toon, type V3 } from './toon';
 
 /**
@@ -365,8 +367,8 @@ export function makeGreenhouse(length: number, width: number, rib: number, insid
 // ---------- Xe cộ (khu chợ) ----------
 
 /** Đèn pha / đèn hậu dùng chung: sáng lên khi trời tối (khu gọi setVehicleLights). */
-const headMat = crayonize(new THREE.MeshToonMaterial({ color: 0xfff6d0, emissive: 0xffe8a0, emissiveIntensity: 0 }));
-const tailMat = crayonize(new THREE.MeshToonMaterial({ color: 0xd9433a, emissive: 0xff3020, emissiveIntensity: 0 }));
+export const headMat = crayonize(new THREE.MeshToonMaterial({ color: 0xfff6d0, emissive: 0xffe8a0, emissiveIntensity: 0 }));
+export const tailMat = crayonize(new THREE.MeshToonMaterial({ color: 0xd9433a, emissive: 0xff3020, emissiveIntensity: 0 }));
 export function setVehicleLights(night: number): void {
   headMat.emissiveIntensity = night * 1.8;
   tailMat.emissiveIntensity = night * 1.2;
@@ -434,13 +436,8 @@ export function carTrim(g: THREE.Object3D, o: { front: number; back: number; w: 
   }
 }
 
-/** Tay nắm cửa nhỏ ở hai hông tại các x. */
-function handles(g: THREE.Object3D, xs: number[], y: number, w: number): void {
-  for (const x of xs) for (const s of [-1, 1]) mesh(g, G.box(0.1, 0.025, 0.02), CHROME, { p: [x, y, s * (w / 2 + 0.005)], cast: false });
-}
-
 /** Thùng gỗ đựng rau củ (chở trên bán tải / xe tải mini). */
-function crate(g: THREE.Object3D, p: V3, produce: number, ry = 0): void {
+export function crate(g: THREE.Object3D, p: V3, produce: number, ry = 0): void {
   const c = group(g, { p, r: [0, ry, 0] });
   mesh(c, G.box(0.42, 0.24, 0.32), 0xc9965a, { p: [0, 0.12, 0] });
   for (const y of [0.07, 0.17]) mesh(c, G.box(0.43, 0.025, 0.33), 0xa8763f, { p: [0, y, 0], cast: false });
@@ -452,88 +449,10 @@ function crate(g: THREE.Object3D, p: V3, produce: number, ry = 0): void {
  * bán tải (cabin kép + thùng chở thùng rau), xe tải mini (đầu bằng, thùng lửng chở hàng). Dài ≤ 2.6 m để vừa ô đậu xe.
  */
 export function makeCar(color: number, kind: CarKind = 'sedan'): THREE.Group {
-  const g = group(null);
-  if (kind === 'sedan') {
-    const w = 1.12;
-    mesh(g, side([[-1.24, 0.3], [1.24, 0.3], [1.26, 0.58], [1.16, 0.7], [0.42, 0.78], [-0.78, 0.8], [-1.2, 0.75], [-1.26, 0.58]], w), color);
-    mesh(g, side([[0.44, 0.78], [0.02, 1.16], [-0.52, 1.16], [-0.8, 0.8]], w - 0.12), color); // cabin
-    sideGlass(g, [[0.32, 0.82], [0.0, 1.1], [-0.18, 1.1], [-0.18, 0.82]], w - 0.1);
-    sideGlass(g, [[-0.26, 0.82], [-0.26, 1.1], [-0.5, 1.1], [-0.7, 0.82]], w - 0.1);
-    slopeGlass(g, [0.44, 0.78], [0.02, 1.16], w - 0.22);
-    slopeGlass(g, [-0.8, 0.8], [-0.52, 1.16], w - 0.22, false);
-    mesh(g, G.box(2.0, 0.08, w + 0.01), TRIM, { p: [0, 0.34, 0], cast: false }); // ốp sườn
-    handles(g, [0.12, -0.36], 0.72, w);
-    carTrim(g, { front: 1.26, back: -1.26, w, lightY: 0.6, bumperY: 0.38, mirror: [0.38, 0.86, w / 2 - 0.02] });
-    for (const x of [-0.78, 0.8]) for (const z of [-0.5, 0.5]) wheel(g, x, z, 0.27);
-  } else if (kind === 'suv') {
-    const w = 1.22;
-    mesh(g, side([[-1.22, 0.38], [1.22, 0.38], [1.25, 0.76], [1.16, 0.9], [0.58, 0.96], [-1.22, 0.98]], w), color);
-    mesh(g, side([[0.6, 0.96], [0.26, 1.46], [-1.16, 1.46], [-1.22, 0.98]], w - 0.1), color); // cabin
-    sideGlass(g, [[0.48, 1.0], [0.22, 1.38], [0.02, 1.38], [0.02, 1.0]], w - 0.08);
-    sideGlass(g, [[-0.08, 1.0], [-0.08, 1.38], [-0.58, 1.38], [-0.58, 1.0]], w - 0.08);
-    sideGlass(g, [[-0.68, 1.0], [-0.68, 1.38], [-1.06, 1.38], [-1.1, 1.0]], w - 0.08);
-    slopeGlass(g, [0.6, 0.96], [0.26, 1.46], w - 0.2);
-    mesh(g, G.box(0.02, 0.36, w - 0.3), GLASS, { p: [-1.235, 1.2, 0], cast: false }); // kính sau
-    mesh(g, G.box(2.3, 0.16, w + 0.02), TRIM, { p: [0, 0.44, 0], cast: false }); // ốp nhựa đen quanh gầm
-    for (const s of [-1, 1]) mesh(g, G.box(1.3, 0.04, 0.04), TRIM, { p: [-0.42, 1.52, s * (w / 2 - 0.12)] }); // giá nóc
-    for (const x of [-0.85, 0.05]) mesh(g, G.box(0.05, 0.035, w - 0.2), TRIM, { p: [x, 1.55, 0] });
-    const spare = mesh(g, G.cyl(0.27, 0.27, 0.16, 12), 0x2a2d35, { p: [-1.32, 0.78, 0], r: [0, 0, Math.PI / 2] }); // lốp dự phòng (không quay)
-    mesh(spare, G.cyl(0.16, 0.16, 0.17, 8), color);
-    handles(g, [-0.05, -0.62], 0.9, w);
-    carTrim(g, { front: 1.25, back: -1.22, w, lightY: 0.78, bumperY: 0.46, mirror: [0.52, 1.04, w / 2 - 0.02], grille: 0.16 });
-    for (const x of [-0.78, 0.78]) for (const z of [-0.55, 0.55]) wheel(g, x, z, 0.33, 0.2);
-  } else if (kind === 'pickup') {
-    const w = 1.2;
-    mesh(g, side([[-1.3, 0.38], [1.3, 0.38], [1.32, 0.76], [1.2, 0.88], [0.72, 0.94], [-0.2, 0.96], [-0.2, 0.62], [-1.3, 0.62]], w), color);
-    mesh(g, side([[0.74, 0.94], [0.42, 1.42], [-0.14, 1.42], [-0.2, 0.96]], w - 0.1), color); // cabin
-    sideGlass(g, [[0.62, 0.98], [0.38, 1.34], [0.2, 1.34], [0.2, 0.98]], w - 0.08);
-    sideGlass(g, [[0.12, 0.98], [0.12, 1.34], [-0.1, 1.34], [-0.12, 0.98]], w - 0.08);
-    slopeGlass(g, [0.74, 0.94], [0.42, 1.42], w - 0.2);
-    // Thùng sau: sàn đen, hai thành + bửng sau màu xe
-    mesh(g, G.box(1.06, 0.02, w - 0.14), 0x2a2d35, { p: [-0.76, 0.63, 0], cast: false });
-    for (const s of [-1, 1]) mesh(g, G.box(1.1, 0.36, 0.07), color, { p: [-0.75, 0.8, s * (w / 2 - 0.035)] });
-    mesh(g, G.box(0.07, 0.36, w), color, { p: [-1.27, 0.8, 0] });
-    for (const s of [-1, 1]) mesh(g, G.box(1.12, 0.03, 0.09), TRIM, { p: [-0.75, 0.995, s * (w / 2 - 0.035)], cast: false });
-    crate(g, [-0.5, 0.64, -0.2], 0xf28c28, 0.1);
-    crate(g, [-0.96, 0.64, 0.22], 0x5fae57, -0.15);
-    crate(g, [-0.62, 0.89, 0.04], 0xd9433a, 0.25); // thùng chồng lên cho lộ hàng trên thành thùng
-    mesh(g, G.box(2.4, 0.15, w + 0.02), TRIM, { p: [0, 0.44, 0], cast: false });
-    handles(g, [0.36, -0.02], 0.88, w);
-    carTrim(g, { front: 1.32, back: -1.3, w, lightY: 0.74, bumperY: 0.46, mirror: [0.66, 1.0, w / 2 - 0.02], grille: 0.18 });
-    for (const x of [-0.85, 0.82]) for (const z of [-0.55, 0.55]) wheel(g, x, z, 0.32, 0.2);
-  } else {
-    // Xe tải mini đầu bằng: cabin vuông phía trước, thùng lửng phía sau
-    const w = 1.1;
-    const bed = 0xd9dde0;
-    mesh(g, side([[0.48, 0.34], [1.18, 0.34], [1.2, 0.86], [1.12, 1.48], [1.02, 1.56], [0.48, 1.56]], w), color); // cabin
-    sideGlass(g, [[1.06, 0.98], [1.02, 1.44], [0.62, 1.44], [0.62, 0.98]], w + 0.02);
-    slopeGlass(g, [1.2, 0.9], [1.12, 1.46], w - 0.14);
-    mesh(g, G.box(0.03, 0.02, 0.5), TRIM, { p: [1.21, 0.92, 0.1], r: [0, 0, 0.3], cast: false }); // cần gạt nước
-    mesh(g, G.box(2.0, 0.12, w - 0.1), TRIM, { p: [-0.2, 0.36, 0] }); // khung gầm
-    mesh(g, G.box(1.66, 0.06, w), bed, { p: [-0.42, 0.6, 0] }); // sàn thùng
-    for (const s of [-1, 1]) mesh(g, G.box(1.66, 0.28, 0.04), bed, { p: [-0.42, 0.76, s * (w / 2 - 0.02)] });
-    mesh(g, G.box(0.04, 0.28, w), bed, { p: [-1.23, 0.76, 0] });
-    // Khung che sau cabin (dàn ống)
-    for (const s of [-1, 1]) mesh(g, G.box(0.04, 0.6, 0.04), TRIM, { p: [0.4, 0.92, s * (w / 2 - 0.05)] });
-    for (const y of [1.0, 1.2]) mesh(g, G.box(0.04, 0.035, w - 0.1), TRIM, { p: [0.4, y, 0] });
-    crate(g, [-0.05, 0.63, -0.22], 0xd9433a);
-    crate(g, [-0.05, 0.63, 0.22], 0x5fae57, 0.08);
-    crate(g, [-0.55, 0.63, 0.0], 0xf2c43e, -0.1);
-    crate(g, [-0.08, 0.88, 0.0], 0xf28c28, 0.12);
-    crate(g, [-0.98, 0.63, 0.18], 0x9fcf6a, 0.05);
-    handles(g, [0.7], 0.92, w);
-    for (const s of [-1, 1]) {
-      mesh(g, G.box(0.05, 0.12, 0.18), headMat, { p: [1.2, 0.66, s * (w / 2 - 0.16)], cast: false });
-      mesh(g, G.box(0.04, 0.1, 0.1), tailMat, { p: [-1.26, 0.48, s * (w / 2 - 0.1)], cast: false });
-      mesh(g, G.box(0.12, 0.1, 0.05), TRIM, { p: [1.12, 1.2, s * (w / 2 + 0.04)] }); // gương
-    }
-    mesh(g, G.box(0.04, 0.06, w * 0.45), TRIM, { p: [1.2, 0.66, 0], cast: false });
-    mesh(g, G.box(0.1, 0.13, w + 0.02), TRIM, { p: [1.21, 0.42, 0] }); // cản trước
-    mesh(g, G.box(0.02, 0.09, 0.26), 0xf3efe6, { p: [1.265, 0.42, 0], cast: false });
-    mesh(g, G.box(0.02, 0.09, 0.26), 0xf3efe6, { p: [-1.26, 0.62, 0], cast: false });
-    for (const x of [-0.8, 0.86]) for (const z of [-0.5, 0.5]) wheel(g, x, z, 0.24, 0.16);
-  }
-  return g;
+  if (kind === 'pickup') return makePickup(color);
+  if (kind === 'suv') return makeSuv(color);
+  if (kind === 'mini') return makeMini(color);
+  return makeSedan(color);
 }
 
 const HELMETS = [0xf2b23e, 0xe2574c, 0xf3f3f3, 0x4a9bd8, 0x2a2d35, 0xf08fb0];
