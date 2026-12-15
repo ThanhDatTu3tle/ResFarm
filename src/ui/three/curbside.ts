@@ -92,6 +92,8 @@ export class Curbside {
   private guardTalk: Chatter | null = null;
   private lanes: [number, number];
   private motoSlots: P[] = [];
+  /** Hộp (toạ độ cảnh) đang có ghế đá chờ: chỗ đậu xe nằm trong hộp thì khách không đậu vào. */
+  blocked: { x1: number; z1: number; x2: number; z2: number } | null = null;
   private carSlots: P[] = [];
   private sidewalkZ: number;
   /** Minibus du lịch (sự kiện xe du lịch): đỗ sát vỉa hè trước cửa tới khi cả đoàn ra về. */
@@ -529,7 +531,8 @@ export class Curbside {
       if (mode === 'walk') continue;
       const slots = mode === 'moto' ? this.motoSlots : this.carSlots;
       const used = new Set([...this.rides.values()].filter((r) => r.mode === mode).map((r) => r.slot));
-      const slot = slots.findIndex((_, i) => !used.has(i));
+      const b = this.blocked;
+      const slot = slots.findIndex(([qx, qz], i) => !used.has(i) && !(b && qx > b.x1 - 1.3 && qx < b.x2 + 1.3 && qz > b.z1 - 0.7 && qz < b.z2 + 0.7));
       if (slot < 0) continue; // bãi đầy: nhóm này đi bộ (gửi xe chỗ khác)
       const [sx, sz] = slots[slot];
       const color = COLORS[(id * 5) % COLORS.length];

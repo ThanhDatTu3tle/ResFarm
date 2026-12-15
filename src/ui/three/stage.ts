@@ -39,6 +39,8 @@ export type Pick =
   | { type: 'helper'; id: string }
   /** Chỗ cất dù che mưa (quán lề đường): bấm để đem dù ra bàn / mua dù / thu dù. */
   | { type: 'umbrella'; id: string }
+  | { type: 'clutter'; id: string }
+  | { type: 'bench'; id: string }
   | { type: 'lamp'; id: string };
 
 /** Môi trường chung cho mọi khu, tính lại mỗi khung hình từ state (giờ + thời tiết). Mọi giá trị 0..1 trừ `t`. */
@@ -58,8 +60,10 @@ export interface Env {
   /** Tuyết rơi 0..1 (mùa đông lúc nào cũng lất phất, trời "Tuyết rơi" thì dày). */
   snow: number;
   selectedSlot: string | null;
-  /** Đang ở chế độ sắp xếp bàn ghế. */
+  /** Đang ở chế độ sắp xếp bàn ghế (không tính lúc bấm Xem trước). */
   editLayout: boolean;
+  /** Đang ở chế độ sắp xếp (kể cả lúc Xem trước): ẩn bồi bàn / nhân vật người chơi / khách / nhân viên. */
+  editHide: boolean;
   /** Món (id đơn) người chơi vừa chọn ở quầy ra món, đang chờ chọn bàn để giao. */
   serving: number | null;
   /** Bàn / đồ trang trí đang chọn ở chế độ sắp xếp (id bàn hoặc uid đồ trang trí). */
@@ -147,7 +151,7 @@ export class Stage {
   dragFilter: (pick: Pick) => boolean = () => false;
   /** Gọi liên tục khi đang kéo, với toạ độ mặt đất (x, z) dưới con trỏ; end = true ở lần cuối khi thả. */
   onDrag: (pick: Pick, x: number, z: number, end: boolean) => void = () => {};
-  readonly env: Env = { t: 0, day: 1, night: 0, rain: 0, clouds: 0, wind: 0, dim: 0, noon: 0, season: 0, snow: 0, selectedSlot: null, editLayout: false, serving: null, editSelected: null };
+  readonly env: Env = { t: 0, day: 1, night: 0, rain: 0, clouds: 0, wind: 0, dim: 0, noon: 0, season: 0, snow: 0, selectedSlot: null, editLayout: false, editHide: false, serving: null, editSelected: null };
 
   private renderer: THREE.WebGLRenderer;
   /** Vẽ cảnh qua lượt viền lem kiểu bút sáp (crayon.ts; tắt trong Cài đặt thì vẽ thẳng). */

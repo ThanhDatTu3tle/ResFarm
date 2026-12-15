@@ -43,7 +43,7 @@ import { RestaurantArea, setCartPreviewStyle } from './three/areas/restaurant';
 import { StallArea } from './three/areas/stall';
 import { Stage, type Area, type Pick } from './three/stage';
 import { portraitHtml } from './three/portraits';
-import { tableById } from '../sim/layout';
+import { benchRectOf, cartPlaceOf, clutterRectOf, tableById } from '../sim/layout';
 import { look, setLook } from './three/crayon';
 import { hoodsEnabled, setHoods } from './three/hoods';
 import { decorModel } from './three/showcase';
@@ -230,6 +230,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     selectedSlot: import.meta.env.DEV ? params.get('slot') : null,
     selectedStall: null,
     editLayout: import.meta.env.DEV && params.has('edit'),
+    editPreview: false,
     settings: import.meta.env.DEV && params.has('settings'), // ?settings: mở sẵn bảng Cài đặt (chỉ bản dev)
     // Chỉ bản dev: ?focus=pen mở bảng Nông trại chỉ với một loại ô / cối (để xem giao diện)
     farmFocus: import.meta.env.DEV ? params.get('focus') : null,
@@ -846,10 +847,28 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
   const editBarInner = (): string => {
     const { state, ctx } = game;
     const sel = ui.editSelected;
+    if (sel === 'bench' && benchRectOf(ctx)) {
+      return `<b data-key="edit">🪑 Ghế đá chờ</b><span>Kéo để dời ghế khách ngồi đợi bàn (4 chỗ). Khách thừa đứng ngay phía trước ghế.</span>
+        <div class="btns"><button class="mini"${uiAttr('editSel:')}>Bỏ chọn</button><button class="mini on"${uiAttr('edit')}>✔ Xong</button></div>`;
+    }
+    if (sel === 'clutter' && clutterRectOf(ctx)) {
+      return `<b data-key="edit">📦 Góc chất đồ</b><span>Kéo để dời chồng bàn ghế, chén dĩa và chỗ cất dù. Bồi bàn lấy dù ở ngay phía trước chỗ này.</span>
+        <div class="btns"><button class="mini"${uiAttr('editSel:')}>Bỏ chọn</button><button class="mini on"${uiAttr('edit')}>✔ Xong</button></div>`;
+    }
+    const cartAt = sel === 'cart' ? cartPlaceOf(ctx) : null;
+    if (cartAt) {
+      const turn = (d: number) => cmd({ type: 'cart/place', x: cartAt.x, y: cartAt.y, rot: cartAt.rot + d });
+      return `<b data-key="edit">🛒 Xe + quầy bếp</b><span>Kéo để dời (chỉ ở rìa quán), xoay từng 45°. Đầu bếp, quầy line và chỗ khách mua mang về đi theo xe.</span>
+        <div class="btns"><button class="mini"${turn(-1)}>⟲ Xoay 45°</button><button class="mini"${turn(1)}>⟳ Xoay 45°</button><button class="mini"${uiAttr('editSel:')}>Bỏ chọn</button><button class="mini on"${uiAttr('edit')}>✔ Xong</button></div>`;
+    }
     const table = sel ? tableById(ctx, sel) : null;
     const prop = sel ? state.restaurant.props.find((p) => p.uid === sel && !p.stored) : null;
     if (sel && !table && !prop) ui.editSelected = null;
-    const done = `<button class="mini on"${uiAttr('edit')}>✔ Xong</button>`;
+    // Xem trước: ẩn lưới và nét chọn để thấy quán như lúc chơi
+    if (ui.editPreview) return `<b data-key="edit">👀 Đang xem trước</b><span>Lưới đã ẩn - xoay / phóng camera để xem quán có ưng chưa.</span>
+      <div class="btns"><button class="mini"${uiAttr('editPreview:0')}>✏️ Sắp xếp tiếp</button><button class="mini on"${uiAttr('edit')}>✔ Xong</button></div>`;
+    const preview = `<button class="mini"${uiAttr('editPreview:1')}>👀 Xem trước</button>`;
+    const done = `${preview}<button class="mini on"${uiAttr('edit')}>✔ Xong</button>`;
     if (table && !table.fixed) {
       const sell = table.kind ? `<button class="mini"${cmd({ type: 'table/sell', tableId: table.id })}>💰 Bán lại ${coins(resale(ctx, content.tableKinds.get(table.kind).cost))}</button>` : '';
       return `<b data-key="edit">🪑 ${esc(table.name)}</b><span>Kéo để dời, hoặc xoay 90°.</span>
@@ -908,6 +927,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
   /** Góc camera cố định khi xem bãi đất hoang: chéo từ phía trước bên phải, cách tâm lô ~14 m (gần, góc thấp để thấy rõ rác và rào). */
   const LOT_VIEW: [number, number, number] = [6, 4.6, 12];
   const onPick = (pick: Pick, _held: number) => {
+    if (ui.editLayout && ui.editPreview) return; // đang xem trước: không bấm chọn gì
     if (pick.type === 'slot') {
       // Bác đang ở chợ / kiệt sức: nhắc (vẫn mở bảng để xem)
       const blocked = farmerBlocked(game.ctx);
@@ -996,7 +1016,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       const c = restaurant.focusNextLot();
       if (c) stage.focusAt(c.x, c.z, LOT_VIEW);
       ui.drawer = 'lot';
-    } else if (pick.type === 'cart') {
+    } else if (pick.type === 'cart' && !ui.editLayout) {
       // Bấm xe đẩy: camera lướt lại gần, mở bảng tuỳ chỉnh màu bên phải (xem thử rồi mới mua)
       const c = restaurant.cartCenter();
       if (c) focusCart(c);
@@ -1005,6 +1025,11 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     } else if (pick.type === 'lamp') {
       // Bấm bóng đèn: mở bảng mua thêm bóng đèn (chiều tối khách ghé nhiều hơn)
       ui.drawer = ui.drawer === 'lamp' ? null : 'lamp';
+    } else if (pick.type === 'bench' && ui.editLayout) {
+      if (benchRectOf(game.ctx)) ui.editSelected = ui.editSelected === 'bench' ? null : 'bench';
+    } else if ((pick.type === 'clutter' || pick.type === 'umbrella') && ui.editLayout) {
+      // Chế độ sắp xếp: bấm góc chất đồ / chỗ cất dù = chọn cả khối (không mở bảng Dù che mưa)
+      if (clutterRectOf(game.ctx)) ui.editSelected = ui.editSelected === 'clutter' ? null : 'clutter';
     } else if (pick.type === 'umbrella') {
       // Bấm chỗ cất dù: mở bảng nhỏ bên phải (mua dù / chọn bàn đẩy dù ra / thu dù)
       ui.drawer = ui.drawer === 'umbrella' ? null : 'umbrella';
@@ -1015,6 +1040,9 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       if (carryingTakeout) {
         if (run({ type: 'service/handoff' })) sound.play('pop');
       } else ui.drawer = 'contracts';
+    } else if ((pick.type === 'cart' || pick.type === 'pass') && ui.editLayout) {
+      // Chế độ sắp xếp: bấm xe / quầy line = chọn cả khối xe (xe + đầu bếp + quầy line + chỗ khách mua mang về)
+      if (cartPlaceOf(game.ctx)) ui.editSelected = ui.editSelected === 'cart' ? null : 'cart';
     } else if (pick.type === 'pass') {
       // Bấm quầy line: bồi bàn ra lấy món nấu xong sớm nhất (tối đa 2 món)
       if (run({ type: 'service/pickup' })) sound.play('pop');
@@ -1060,7 +1088,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
 
   // Kéo bàn khi đang ở chế độ sắp xếp
   // Kéo bàn / đồ trang trí khi đang ở chế độ sắp xếp; thả ra thì chọn luôn món đó (hiện nút xoay / cất / bán)
-  stage.dragFilter = (pick) => ui.editLayout && ((pick.type === 'helper' && !visit) || ((pick.type === 'table' && !tableById(game.ctx, pick.id)?.fixed && !furnitureLocked(game.ctx)) || pick.type === 'prop'));
+  stage.dragFilter = (pick) => ui.editLayout && !ui.editPreview && ((pick.type === 'helper' && !visit) || ((pick.type === 'table' && !tableById(game.ctx, pick.id)?.fixed && !furnitureLocked(game.ctx)) || pick.type === 'prop' || (pick.type === 'bench' && !!benchRectOf(game.ctx) && !furnitureLocked(game.ctx)) || (((pick.type === 'clutter' || pick.type === 'umbrella') && !!clutterRectOf(game.ctx) && !furnitureLocked(game.ctx))) || ((pick.type === 'cart' || pick.type === 'pass') && !!cartPlaceOf(game.ctx) && !furnitureLocked(game.ctx))));
   stage.onDrag = (pick, x, z, end) => {
     // Kéo nhân viên thuê: đặt khu phục vụ (vòng 2,5 m), thả ở khu quá 6 bàn thì báo lỗi, giữ khu cũ
     if (pick.type === 'helper') {
@@ -1070,11 +1098,15 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       renderDom();
       return;
     }
-    if (!end) return restaurant.dragItem(pick.type === 'prop' ? 'prop' : 'table', pick.id, x, z);
+    const itemKind = pick.type === 'prop' ? 'prop' : pick.type === 'cart' || pick.type === 'pass' ? 'cart' : pick.type === 'clutter' || pick.type === 'umbrella' ? 'clutter' : pick.type === 'bench' ? 'bench' : 'table';
+    if (!end) return restaurant.dragItem(itemKind, itemKind === 'cart' || itemKind === 'clutter' || itemKind === 'bench' ? itemKind : pick.id, x, z);
     const drop = restaurant.endDrag();
     if (!drop) return;
     ui.editSelected = drop.id;
     if (drop.kind === 'table') run({ type: 'layout/moveTable', tableId: drop.id, x: drop.x, y: drop.y });
+    else if (drop.kind === 'bench') run({ type: 'bench/place', x: drop.x, y: drop.y });
+    else if (drop.kind === 'clutter') run({ type: 'clutter/place', x: drop.x, y: drop.y });
+    else if (drop.kind === 'cart') run({ type: 'cart/place', x: drop.x, y: drop.y, rot: cartPlaceOf(game.ctx)?.rot ?? 0 });
     else run({ type: 'prop/move', uid: drop.id, x: drop.x, y: drop.y });
     renderDom();
   };
@@ -1208,6 +1240,10 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       takePhoto();
       return;
     } else if (action === 'editSel') ui.editSelected = arg || null;
+    else if (action === 'editPreview') {
+      ui.editPreview = arg === '1';
+      ui.editSelected = null;
+    }
     else if (action === 'quest') ui.questOpen = arg !== 'close';
     else if (action === 'coach') {
       // Nút trên thẻ hướng dẫn: sang khu cần tới / vào thẳng sạp chợ
@@ -1287,6 +1323,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       const on = !ui.editLayout;
       setArea('restaurant');
       ui.editLayout = on;
+      ui.editPreview = false;
       ui.editSelected = null;
       if (on) ui.drawer = null;
     } else if (action === 'fullscreen') {
@@ -1592,7 +1629,8 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     if (!ui.decorPreview) ui.decorView = false;
     restaurant.previewDecor = ui.decorPreview ?? null;
     stage.env.selectedSlot = ui.selectedSlot;
-    stage.env.editLayout = ui.editLayout;
+    stage.env.editLayout = ui.editLayout && !ui.editPreview && ui.area === 'restaurant';
+    stage.env.editHide = ui.editLayout && ui.area === 'restaurant';
     stage.env.editSelected = ui.editSelected;
     // Dialog lớn che gần hết màn hình: cảnh 3D phía sau chỉ vẽ ~15 khung/giây (đỡ giật khi cuộn / bấm trong dialog)
     const covered = (!!panels.find((p) => p.id === ui.drawer)?.modal && !ui.decorView) || ui.settings || ui.calendar != null || friends.open || ui.questOpen;

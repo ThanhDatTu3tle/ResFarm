@@ -3,7 +3,7 @@ import type { StaffDishDef } from '../../data';
 import { farmUnlocked, spend } from '../helpers';
 import { isManager } from './helpers';
 import { curbCart } from '../../data';
-import { roomOf } from '../layout';
+import { homeSpot, roomOf } from '../layout';
 import { hasShipper } from './market';
 import type { BreakKind, MealLine, PendingMeal, Vitals, WaiterState } from '../state';
 
@@ -330,8 +330,8 @@ function comeBack(ctx: SimContext, group: CrewGroup): void {
     state.crew.restaurantAway = null;
     // Quán lề đường: giữa quán là xe + rổ bánh mì / khối bếp nên về thẳng chỗ chờ ở trước quầy line, không hiện giữa xe
     const room = roomOf(ctx);
-    const door = curbCart(ctx.content, state) ? room.waiterHome : { x: room.width / 2, y: room.dining.y2 };
-    for (const w of [state.restaurant.waiter, ...state.restaurant.helpers]) Object.assign(w, door);
+    // Xe đẩy: cả đội về hàng chờ ngang ở vỉa hè trước quán (homeSpot)
+    [state.restaurant.waiter, ...state.restaurant.helpers].forEach((w, i) => Object.assign(w, curbCart(ctx.content, state) ? homeSpot(ctx, i) : { x: room.width / 2, y: room.dining.y2 }));
   } else {
     state.crew.farmerAway = null;
     state.crew.farmerWaiting = false;
@@ -416,8 +416,7 @@ export const crewSystem: System = {
       const ratio = state.crew.hungry.includes(m.who) ? ctx.content.balance.crew.hungryWakeRatio : 1;
       Object.assign(m.vitals, { energy: Math.round(maxEnergyOf(ctx, m.who) * ratio), fainted: false });
     }
-    Object.assign(state.restaurant.waiter, roomOf(ctx).waiterHome);
-    for (const h of state.restaurant.helpers) Object.assign(h, roomOf(ctx).waiterHome);
+    [state.restaurant.waiter, ...state.restaurant.helpers].forEach((w, i) => Object.assign(w, homeSpot(ctx, i)));
   },
   commands: {
     'crew/order'(ctx, cmd) {

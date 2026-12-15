@@ -1,7 +1,7 @@
 import { decorAllowed, siteCuisine, stateCountry, type DecorDef, type UpgradeDef } from '../../data';
 import type { GameState } from '../state';
 import { spend } from '../helpers';
-import { canPlaceTable, LAYOUT_GRID } from '../layout';
+import { canPlaceTable, benchBlocker, cartBlocker, cartSnap, clutterBlocker, clutterSnap, benchSnap, tableSnap } from '../layout';
 import { resolveOverlaps } from './home';
 import { furnitureLocked } from './customers';
 import { fail, ok, type System } from '../types';
@@ -53,12 +53,39 @@ export const decorSystem: System = {
     'layout/moveTable'(ctx, cmd) {
       const locked = furnitureLocked(ctx);
       if (locked) return fail(locked);
-      const x = Math.round(cmd.x / LAYOUT_GRID) * LAYOUT_GRID;
-      const y = Math.round(cmd.y / LAYOUT_GRID) * LAYOUT_GRID;
+      const { x, y } = tableSnap(ctx, cmd.tableId, cmd.x, cmd.y);
       const problem = canPlaceTable(ctx, cmd.tableId, x, y);
       if (problem) return fail(problem);
       const rot = ctx.state.restaurant.layout[cmd.tableId]?.rot;
       ctx.state.restaurant.layout[cmd.tableId] = rot != null ? { x, y, rot } : { x, y };
+      return ok();
+    },
+    'cart/place'(ctx, cmd) {
+      const locked = furnitureLocked(ctx);
+      if (locked) return fail(locked);
+      const rot = ((Math.round(cmd.rot) % 8) + 8) % 8;
+      const place = { ...cartSnap(ctx, cmd.x, cmd.y, rot), rot };
+      const problem = cartBlocker(ctx, place);
+      if (problem) return fail(problem);
+      ctx.state.restaurant.cartPlace = place;
+      return ok();
+    },
+    'clutter/place'(ctx, cmd) {
+      const locked = furnitureLocked(ctx);
+      if (locked) return fail(locked);
+      const { x, y } = clutterSnap(ctx, cmd.x, cmd.y);
+      const problem = clutterBlocker(ctx, x, y);
+      if (problem) return fail(problem);
+      ctx.state.restaurant.clutterPlace = { x, y };
+      return ok();
+    },
+    'bench/place'(ctx, cmd) {
+      const locked = furnitureLocked(ctx);
+      if (locked) return fail(locked);
+      const { x, y } = benchSnap(ctx, cmd.x, cmd.y);
+      const problem = benchBlocker(ctx, x, y);
+      if (problem) return fail(problem);
+      ctx.state.restaurant.benchPlace = { x, y };
       return ok();
     },
     'layout/reset'(ctx) {
@@ -66,6 +93,9 @@ export const decorSystem: System = {
       // Bàn gốc về chỗ + bỏ xoay; bàn mua thêm giữ vị trí (bị bàn gốc đè thì dời sang chỗ trống)
       const r = ctx.state.restaurant;
       for (const t of ctx.content.tables.all()) delete r.layout[t.id];
+      delete r.cartPlace;
+      delete r.clutterPlace;
+      delete r.benchPlace;
       resolveOverlaps(ctx);
       return ok();
     },

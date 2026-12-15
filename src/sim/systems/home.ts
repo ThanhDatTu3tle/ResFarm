@@ -1,7 +1,7 @@
 import { lampsOf, spend } from '../helpers';
 import { cartSlotsOf, cartSwatchesOf, cartCost, cartMarkOwned, type CartSlot } from '../../data/cartstyle';
 import { decorFor, defaultDecor, lineRecipes, siteCuisine, stateCountry } from '../../data';
-import { activeTables, canPlaceProp, canPlaceTable, findFreeSpot, footprint, freeArtSlot, hasWalls, LAYOUT_GRID, occupiedSeats, propRect, roomOf, tableById, withRotation } from '../layout';
+import { activeTables, canPlaceProp, canPlaceTable, findFreeSpot, footprint, freeArtSlot, hasWalls, homeSpot, propSnap, occupiedSeats, propRect, roomOf, tableById, withRotation } from '../layout';
 import { TABLE_CAPS, TABLE_EXTRA_BY_TIER } from './helpers';
 import { OWNER_NAME_MAX, type GameState, type PropState } from '../state';
 import { fail, ok, type SimContext, type System } from '../types';
@@ -129,8 +129,7 @@ export const homeSystem: System = {
       const prop = findProp(ctx, cmd.uid);
       if (!prop || prop.stored) return fail('Món này đang cất trong kho.');
       if (ctx.content.props.get(prop.def).wall) return fail('Tranh treo trên tường - bấm "Đổi chỗ" để chuyển sang khung khác.');
-      const x = snap(cmd.x);
-      const y = snap(cmd.y);
+      const { x, y } = propSnap(ctx, prop.def, prop.rot, cmd.x, cmd.y);
       const problem = canPlaceProp(ctx, prop.uid, x, y, prop.rot);
       if (problem) return fail(problem);
       Object.assign(prop, { x, y });
@@ -299,8 +298,7 @@ export const homeSystem: System = {
       r.dirty = {};
       r.stains = [];
       resolveOverlaps(ctx);
-      const home = roomOf(ctx).waiterHome;
-      for (const w of [r.waiter, ...r.helpers]) Object.assign(w, home, { tasks: [], carrying: [] });
+      [r.waiter, ...r.helpers].forEach((w, i) => Object.assign(w, homeSpot(ctx, i), { tasks: [], carrying: [] }));
       // Lên quán bán được cả thực đơn của quán: mở sẵn các món khởi đầu
       for (const rec of lineRecipes(content, state)) {
         if (rec.unlock.level > 1 || rec.unlock.cost > 0 || state.menu.unlocked.includes(rec.id)) continue;
@@ -395,7 +393,6 @@ export function fullKitPlan(ctx: SimContext): FullKitPlan | null {
   return { tier: next.id, upgradeCost: next.cost, tables, full, price: Math.round(full * (1 - FULL_KIT_DISCOUNT)) };
 }
 
-const snap = (v: number) => Math.round(v / LAYOUT_GRID) * LAYOUT_GRID;
 
 function findProp(ctx: SimContext, uid: string): PropState | undefined {
   return ctx.state.restaurant.props.find((p) => p.uid === uid);

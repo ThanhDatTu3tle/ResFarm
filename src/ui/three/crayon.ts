@@ -148,6 +148,18 @@ function crayonGrain(): THREE.Texture {
   return tex;
 }
 
+/**
+ * Kiểu "bản vẽ nháp" của chế độ sắp xếp quán: mọi vật nhạt đi, ngả xanh bản vẽ; riêng trong hộp `protoBox` (vật đang chọn / đang kéo)
+ * giữ nguyên màu. protoK: 0 = tắt, 1 = nhạt hết cỡ. protoBox: (tâm x, tâm z, nửa rộng x, nửa rộng z) toạ độ thế giới, nửa rộng âm = không có vùng nào.
+ */
+const protoUniform = { value: 0 };
+const protoBoxUniform = { value: new THREE.Vector4(0, 0, -1, -1) };
+export function setProto(k: number, box: [number, number, number, number] | null): void {
+  protoUniform.value = k;
+  if (box) protoBoxUniform.value.set(box[0], box[1], box[2], box[3]);
+  else protoBoxUniform.value.set(0, 0, -1, -1);
+}
+
 /** Độ tươi màu của kiểu gouache: 1 = như cũ, lớn hơn = rực hơn. Thử nhanh bằng ?tuoi=1.5 (mặc định 1.35). */
 const GOUACHE_SAT = typeof location === 'undefined' ? 1.35 : Math.min(2.5, Math.max(0.5, Number(new URLSearchParams(location.search).get('tuoi')) || 1.35));
 
@@ -170,6 +182,8 @@ export function crayonize<M extends THREE.Material>(mat: M, key = '', extra?: (s
     shader.uniforms.gouacheK = gouacheUniform;
     if (look === 'gouache') noiseUniform.value ??= gouacheNoise();
     shader.uniforms.gouacheNoise = noiseUniform;
+    shader.uniforms.protoK = protoUniform;
+    shader.uniforms.protoBox = protoBoxUniform;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vCrWorld;\nvarying vec3 vCrNormal;')
       .replace(
@@ -193,6 +207,8 @@ export function crayonize<M extends THREE.Material>(mat: M, key = '', extra?: (s
         uniform sampler2D crayonGrain;
         uniform float crayonK;
         uniform float gouacheK;
+        uniform float protoK;
+        uniform vec4 protoBox;
         uniform sampler2D gouacheNoise;
         varying vec3 vCrWorld;
         varying vec3 vCrNormal;`,
@@ -224,6 +240,14 @@ export function crayonize<M extends THREE.Material>(mat: M, key = '', extra?: (s
           float k = (g - 0.5) * crayonK * 2.0;
           // Sáng hơn: pha về màu giấy kem; tối hơn: sáp đè dày, đậm màu
           outgoingLight = k > 0.0 ? mix(outgoingLight, vec3(1.0, 0.97, 0.9), k) : outgoingLight * (1.0 + k * 0.45);
+        }
+        if (protoK > 0.0) {
+          // Bản vẽ nháp: nhạt + ngả xanh nhạt, trừ vùng vật đang chọn
+          vec2 pd = abs(vCrWorld.xz - protoBox.xy) - protoBox.zw;
+          float pIn = 1.0 - smoothstep(0.0, 0.2, max(pd.x, pd.y));
+          float pLum = dot(outgoingLight, vec3(0.299, 0.587, 0.114));
+          vec3 pWash = mix(vec3(pLum), vec3(0.84, 0.9, 0.96), 0.62);
+          outgoingLight = mix(outgoingLight, pWash, protoK * 0.82 * (1.0 - pIn));
         }
         #include <opaque_fragment>`,
       );

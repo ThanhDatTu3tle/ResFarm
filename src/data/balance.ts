@@ -112,7 +112,7 @@ export const balance: Balance = {
   takeaway: { chance: 0.3, pack: T(1) },
   umbrella: { price: 50 },
   lamps: { base: 0, max: 5, prices: [150, 250, 400], eveningFrom: 18 * 60, bonus: 0.08, repBonus: 0.1 },
-  helpers: { hireCost: 300, names: ['Bé Mận', 'Anh Bin', 'Chị Hoa', 'Cu Tèo'], speedMul: 0.4, sickChance: 0.2 },
+  helpers: { hireCost: 300, names: ['Bé Mận', 'Anh Bin', 'Chị Hoa', 'Cu Tèo'], speedMul: 0.1, sickChance: 0.2 },
   // Người làm vườn: chậm hơn bác nông dân một chút; nghỉ cùng giờ với bác
   farmUnlock: { level: 20, tier: 3 },
   gardeners: { hireCost: 350, levels: [2, 4, 6], names: ['Cô Lài', 'Chú Tư', 'Anh Sáu'], speed: V(3.0), workTime: T(1.4), homes: [{ x: 0.2, z: 5.4 }, { x: 2.3, z: 5.4 }, { x: 1.25, z: 6.4 }] },

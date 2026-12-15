@@ -26,8 +26,11 @@ export interface Rect {
   y2: number;
 }
 
-/** Bước lưới khi dời bàn / đồ trang trí. */
-export const LAYOUT_GRID = 5;
+/**
+ * Bước lưới khi dời bàn / đồ trang trí = 1 ô sắp xếp = 0,5 m (55 đơn vị / mét). Chế độ sắp xếp vẽ lưới ô này trên sàn
+ * (RestaurantArea.updateGrid), vật kéo thả hít vào giao điểm lưới.
+ */
+export const LAYOUT_GRID = 27.5;
 // Ghế chiếm chỗ quanh điểm ngồi (giai đoạn 15: 15 → 12 cho khớp ghế thật trong cảnh, đỡ bị "vướng" khi còn khe trống)
 const SEAT_RADIUS = 12;
 
@@ -68,34 +71,339 @@ export function roomOf(ctx: SimContext): RoomDef {
  * lấy món phía trong quầy; dãy bàn lùi vào hàng sau. Xe + đầu bếp + quầy là khối cố định (walls): khách, bồi bàn đi vòng.
  * Xe ốc dạo dùng sạp ốc nên giữ mặt bằng quán ốc.
  */
-function cartRoom(ctx: SimContext, room: RoomDef): RoomDef {
-  const kind = curbCart(ctx.content, ctx.state);
-  if (!kind) return room;
+/** Vị trí + góc xoay xe đẩy (toạ độ 2D, góc = số bước 45°; 0 = mặt bán quay ra vỉa hè). */
+export interface CartPlace {
+  x: number;
+  y: number;
+  rot: number;
+}
+
+/** Tâm xe mặc định (đáy mép trước khu quán) - xe mặc định không xoay. */
+function cartDefaultCenter(room: RoomDef, kind: StreetCartKind): Point {
   const U = CURB_CART.unit;
-  const cx = room.width / 2 + CURB_CART.x[kind]! * U;
-  const cartY = room.height + 0.4 * U - CURB_CART.back * U;
-  const passY = cartY - (CURB_CART.chef + CURB_CART.pass) * U;
+  return { x: room.width / 2 + CURB_CART.x[kind]! * U, y: room.height + 0.4 * U - CURB_CART.back * U };
+}
+
+const round2 = (v: number) => Math.round(v * 100) / 100;
+
+/** Phép đổi điểm "toạ độ xe mặc định" → toạ độ thật theo chỗ người chơi đặt xe (dời + xoay quanh tâm xe). */
+export function cartTransform(def: Point, pl: CartPlace): (p: Point) => Point {
+  const a = (pl.rot * Math.PI) / 4;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  return (p) => ({ x: round2(pl.x + c * (p.x - def.x) - s * (p.y - def.y)), y: round2(pl.y + s * (p.x - def.x) + c * (p.y - def.y)) });
+}
+
+/** Hình chữ nhật bao (AABB) của một khối xe sau khi dời + xoay (xoay 45° thì bao rộng hơn khối thật). */
+function transformRect(f: (p: Point) => Point, r: Rect): Rect {
+  const pts = [f({ x: r.x1, y: r.y1 }), f({ x: r.x2, y: r.y1 }), f({ x: r.x1, y: r.y2 }), f({ x: r.x2, y: r.y2 })];
+  return { x1: Math.min(...pts.map((p) => p.x)), y1: Math.min(...pts.map((p) => p.y)), x2: Math.max(...pts.map((p) => p.x)), y2: Math.max(...pts.map((p) => p.y)) };
+}
+
+/** Xe chỉ được đứng ở rìa quán: ít nhất một cạnh của khối xe cách mép quán không quá chừng này (mét × 55). */
+const CART_RIM = 2.4 * 55;
+
+/**
+ * Kiểm tra có đặt xe đẩy ở `place` được không: nằm trong quán (kể cả vỉa hè sát cửa), ở rìa quán (không giữa khu ăn),
+ * không đè bàn / đồ trang trí, chỗ bồi bàn đứng lấy món và chỗ khách mua mang về không bị bàn / xe chặn. Trả lý do hoặc null.
+ */
+/**
+ * Cột cố định của bối cảnh (cột đèn đường, cột điện) - không dời được; xe / ghế đá không được đè lên.
+ * Vị trí khớp `buildStreetKitchen` (street.ts): xe bánh mì / Nhật / Hàn: cột đèn ngay sau bảng tên ở góc trái-trước quán;
+ * xe hủ tiếu: cột điện bê tông + cột đèn sát trái xe mặc định.
+ */
+export function fixedPoles(ctx: SimContext): Rect[] {
+  const kind = curbCart(ctx.content, ctx.state);
+  if (!kind) return [];
+  const room = roomFor(ctx.content, siteCuisine(ctx.state));
+  const U = CURB_CART.unit;
+  const box = (x: number, y: number, r: number): Rect => ({ x1: x - r, y1: y - r, x2: x + r, y2: y + r });
+  if (kind === 'hutieu') {
+    const d = cartDefaultCenter(room, kind);
+    return [box(d.x - 1.95 * U, d.y - 0.15 * U, 13), box(d.x - 2.65 * U, d.y - 0.05 * U, 9)];
+  }
+  return [box(0.2 * U, room.height - 0.1 * U, 10)];
+}
+
+export function cartBlocker(ctx: SimContext, place: CartPlace): string | null {
+  if (!curbCart(ctx.content, ctx.state)) return 'Quán này không có xe đẩy để dời.';
+  const room = roomFor(ctx.content, siteCuisine(ctx.state));
+  const U = CURB_CART.unit;
+  const polys = cartPolys(ctx, place);
+  const hits = (r: Rect) => polys.some((p) => polyHitsRect(p, r));
+  const corners = polys.flat();
+  const bound = { x1: 0, y1: 0, x2: room.width, y2: room.height + 1.2 * U };
+  const all = { x1: Math.min(...corners.map((p) => p.x)), y1: Math.min(...corners.map((p) => p.y)), x2: Math.max(...corners.map((p) => p.x)), y2: Math.max(...corners.map((p) => p.y)) };
+  if (all.x1 < bound.x1 || all.y1 < bound.y1 || all.x2 > bound.x2 || all.y2 > bound.y2) return 'Xe nằm ngoài khu quán.';
+  if (all.x1 > CART_RIM && all.y1 > CART_RIM && all.x2 < room.width - CART_RIM && all.y2 < room.height - CART_RIM) return 'Xe chỉ đặt được ở rìa quán, không đặt giữa khu ăn uống.';
+  const f = cartFrame(ctx, place)!;
+  const local = cartBlocksLocal(room, curbCart(ctx.content, ctx.state)!);
+  const stand = f.map(local.passStand);
+  const spots = [stand];
+  const clearOf = (pt: Point, r: number): string | null => {
+    const box = { x1: pt.x - r, y1: pt.y - r, x2: pt.x + r, y2: pt.y + r };
+    if (pt.x < 0 || pt.x > room.width || pt.y < 0 || pt.y > room.height + 1.4 * U) return 'Chỗ bồi bàn đứng lấy món nằm ngoài quán.';
+    for (const t of activeTables(ctx)) if (overlaps(box, footprint(t, tablePos(ctx, t)))) return 'Chỗ bồi bàn đứng lấy món bị bàn chặn.';
+    return null;
+  };
+  for (const s of spots) {
+    const why = clearOf(s, 14);
+    if (why) return why;
+  }
+  for (const t of activeTables(ctx)) if (hits(footprint(t, tablePos(ctx, t)))) return `Xe vướng ${t.name}.`;
+  for (const p of placedProps(ctx)) {
+    const def = ctx.content.props.get(p.def);
+    if (hits(propRect(def, p.x, p.y, p.rot))) return `Xe vướng ${def.name}.`;
+  }
+  const clutter = clutterRectOf(ctx);
+  if (clutter && hits(clutter)) return 'Xe vướng chồng bàn ghế cũ phía sau.';
+  const bench = benchRectOf(ctx);
+  if (bench && hits(bench)) return 'Xe vướng ghế đá chờ.';
+  // Chỗ mặc định (do thiết kế) được miễn; dời đi chỗ khác thì không được đè cột đèn / cột điện (kể cả chỗ vỉ nướng sẽ mua)
+  const def = cartDefaultCenter(room, curbCart(ctx.content, ctx.state)!);
+  if (!(place.rot === 0 && place.x === def.x && place.y === def.y) && fixedPoles(ctx).some(hits)) return 'Xe vướng cột đèn / cột điện (kể cả chỗ vỉ nướng sau này).';
+  return null;
+}
+
+/** Ghế đá chờ bàn dài 2,2 m x sâu 0,7 m (quán lề đường). */
+export const BENCH_SIZE = { w: 121, h: 38 };
+
+/** Tâm mặc định của ghế đá: bãi cỏ sát mép trái quán (ngoài khu ăn uống). */
+export function benchDefaultCenter(ctx: SimContext): Point {
+  const room = roomFor(ctx.content, siteCuisine(ctx.state));
+  return { x: -63.25, y: room.height - 49.5 };
+}
+
+/** Khối ghế đá theo chỗ hiện tại; null nếu quán không có (chỉ quán lề đường). */
+export function benchRectOf(ctx: SimContext, at?: Point): Rect | null {
+  if (siteCuisine(ctx.state) !== 'oc') return null;
+  const c = at ?? ctx.state.restaurant.benchPlace ?? benchDefaultCenter(ctx);
+  return { x1: c.x - BENCH_SIZE.w / 2, y1: c.y - BENCH_SIZE.h / 2, x2: c.x + BENCH_SIZE.w / 2, y2: c.y + BENCH_SIZE.h / 2 };
+}
+
+/** Mép trái sân cỏ bên trái quán (toạ độ 2D): 0,4 m + MOTO_X1 5,8 m + MOTO_W 4,7 m tính từ mép quán - khớp `buildGrassLot` ở curbside.ts. */
+export const GRASS_LEFT = -10.9 * 55;
+
+/** Đặt ghế đá tâm (x, y) được không: chỗ mặc định luôn được; còn lại phải trong quán hoặc trên sân cỏ, không đè bàn / đồ / xe / góc chất đồ / lối vào. Null = được. */
+export function benchBlocker(ctx: SimContext, x: number, y: number): string | null {
+  const r = benchRectOf(ctx, { x, y });
+  if (!r) return 'Quán này không có ghế đá chờ.';
+  const d = benchDefaultCenter(ctx);
+  if (x === d.x && y === d.y) return null;
+  const room = roomFor(ctx.content, siteCuisine(ctx.state));
+  // Được ở trong quán hoặc trên sân cỏ bên trái; không được ra vỉa hè (từ mép trước quán trở ra) hay lòng đường
+  if (r.x1 < GRASS_LEFT || r.y1 < 0 || r.x2 > room.width || r.y2 > room.height + 0.4 * CURB_CART.unit) return 'Ghế đá chỉ đặt được trong quán hoặc trên sân cỏ, không đặt ra vỉa hè / lòng đường.';
+  if (overlaps(r, entranceOf(ctx))) return 'Ghế đá vướng lối ra vào.';
+  for (const t of activeTables(ctx)) if (overlaps(r, footprint(t, tablePos(ctx, t)))) return `Ghế đá vướng ${t.name}.`;
+  for (const p of placedProps(ctx)) {
+    const def = ctx.content.props.get(p.def);
+    if (overlaps(r, propRect(def, p.x, p.y, p.rot))) return `Ghế đá vướng ${def.name}.`;
+  }
+  const cl = clutterRectOf(ctx);
+  if (cl && overlaps(r, cl)) return 'Ghế đá vướng góc chất đồ.';
+  const cp = cartPlaceOf(ctx);
+  if (cp && cartPolys(ctx, cp).some((q) => polyHitsRect(q, r))) return 'Ghế đá vướng xe.';
+  if (room.walls?.some((w) => overlaps(r, w))) return 'Ghế đá vướng quầy bếp.';
+  if (fixedPoles(ctx).some((p) => overlaps(r, p))) return 'Ghế đá vướng cột đèn.';
+  return null;
+}
+
+/** Khối góc chất đồ sau xe (chồng bàn ghế, chén dĩa, chỗ cất dù) theo chỗ hiện tại; null nếu quán không có. */
+export function clutterRectOf(ctx: SimContext, at?: Point): Rect | null {
+  const kind = curbCart(ctx.content, ctx.state);
+  const d = kind && CURB_CART.clutter[kind];
+  if (!d) return null;
+  const c = at ?? ctx.state.restaurant.clutterPlace ?? { x: (d.x1 + d.x2) / 2, y: (d.y1 + d.y2) / 2 };
+  const w = (d.x2 - d.x1) / 2;
+  const h = (d.y2 - d.y1) / 2;
+  return { x1: c.x - w, y1: c.y - h, x2: c.x + w, y2: c.y + h };
+}
+
+/** Tâm mặc định của góc chất đồ (để cảnh 3D tính độ dời). */
+export function clutterDefaultCenter(ctx: SimContext): Point | null {
+  const kind = curbCart(ctx.content, ctx.state);
+  const d = kind && CURB_CART.clutter[kind];
+  return d ? { x: (d.x1 + d.x2) / 2, y: (d.y1 + d.y2) / 2 } : null;
+}
+
+/** Đặt góc chất đồ tâm (x, y) được không: trong quán, không đè bàn / đồ / xe, chỗ cất dù (bồi bàn đứng lấy) không bị bàn chặn. Null = được. */
+export function clutterBlocker(ctx: SimContext, x: number, y: number): string | null {
+  const r = clutterRectOf(ctx, { x, y });
+  if (!r) return 'Quán này không có góc chất đồ để dời.';
+  const room = roomFor(ctx.content, siteCuisine(ctx.state));
+  const U = CURB_CART.unit;
+  if (r.x1 < 0 || r.y1 < 0 || r.x2 > room.width || r.y2 > room.height) return 'Góc chất đồ nằm ngoài khu quán.';
+  const stash = { x1: (r.x1 + r.x2) / 2 - 14, y1: r.y2 + 8, x2: (r.x1 + r.x2) / 2 + 14, y2: r.y2 + 36 };
+  if (stash.y2 > room.height + 1.4 * U) return 'Chỗ cất dù nằm ngoài quán.';
+  for (const t of activeTables(ctx)) {
+    const f = footprint(t, tablePos(ctx, t));
+    if (overlaps(r, f)) return `Góc chất đồ vướng ${t.name}.`;
+    if (overlaps(stash, f)) return 'Chỗ cất dù (bồi bàn đứng lấy) bị bàn chặn.';
+  }
+  for (const p of placedProps(ctx)) {
+    const def = ctx.content.props.get(p.def);
+    if (overlaps(r, propRect(def, p.x, p.y, p.rot))) return `Góc chất đồ vướng ${def.name}.`;
+  }
+  const polys = cartPolys(ctx, cartPlaceOf(ctx)!);
+  if (polys.some((q) => polyHitsRect(q, r))) return 'Góc chất đồ vướng xe.';
+  const bench = benchRectOf(ctx);
+  if (bench && overlaps(r, bench)) return 'Góc chất đồ vướng ghế đá chờ.';
+  return null;
+}
+
+/** Chỗ xe đang đứng (mặc định hoặc người chơi đã đặt); null nếu quán không phải xe đẩy sát vỉa hè. */
+export function cartPlaceOf(ctx: SimContext): CartPlace | null {
+  const kind = curbCart(ctx.content, ctx.state);
+  if (!kind) return null;
+  const d = cartDefaultCenter(roomFor(ctx.content, siteCuisine(ctx.state)), kind);
+  return ctx.state.restaurant.cartPlace ?? { x: d.x, y: d.y, rot: 0 };
+}
+
+/** Tâm xe mặc định + phép đổi toạ độ theo chỗ `place` (mặc định: chỗ hiện tại). Null nếu không có xe. */
+export function cartFrame(ctx: SimContext, place?: CartPlace): { def: Point; map: (p: Point) => Point } | null {
+  const kind = curbCart(ctx.content, ctx.state);
+  const pl = place ?? cartPlaceOf(ctx);
+  if (!kind || !pl) return null;
+  const def = cartDefaultCenter(roomFor(ctx.content, siteCuisine(ctx.state)), kind);
+  return { def, map: cartTransform(def, pl) };
+}
+
+/** Các khối cố định của xe đẩy (xe + chỗ đầu bếp, quầy line) theo toạ độ xe mặc định - chưa dời / xoay. Không gồm góc chất đồ. */
+function cartBlocksLocal(room: RoomDef, kind: StreetCartKind): { blocks: Rect[]; pass: Point; passStand: Point } {
+  const U = CURB_CART.unit;
+  const { x: cx, y: cartY } = cartDefaultCenter(room, kind);
   const [l, r] = CURB_CART.span[kind]!;
   const side = CURB_CART.side[kind];
   if (side) {
-    // Quầy line dọc cạnh phải xe (0.8 m x 1.2 m): khối xe + chỗ đầu bếp, khối quầy riêng (bồi bàn đứng bên phải quầy)
     const p = { x: cx + side[0] * U, y: cartY - side[1] * U };
     const chefY = cartY - CURB_CART.chef * U;
-    const clutter = CURB_CART.clutter[kind];
-    const walls = [
-      ...(clutter ? [clutter] : []),
-      { x1: cx - l * U, y1: chefY - 24, x2: p.x - 0.4 * U, y2: cartY + 0.5 * U },
-      { x1: p.x - 0.4 * U, y1: p.y - 0.6 * U - 6, x2: p.x + 0.4 * U + 4, y2: cartY + 0.5 * U },
-    ];
+    // Xe bánh mì: chừa sẵn chỗ hai vỉ nướng (bánh mì nướng + thịt nướng, hiện khi học món) bên trái xe - xe không đặt chỗ vướng vật cố định dù chưa mua
+    const grills = kind === 'banhmi' ? [{ x1: cx - 2.45 * U, y1: cartY - 0.7 * U, x2: cx - l * U, y2: cartY + 0.72 * U }] : [];
     return {
-      ...room,
+      blocks: [
+        { x1: cx - l * U, y1: chefY - 24, x2: p.x - 0.4 * U, y2: cartY + 0.5 * U },
+        { x1: p.x - 0.4 * U, y1: p.y - 0.6 * U - 6, x2: p.x + 0.4 * U + 4, y2: cartY + 0.5 * U },
+        ...grills,
+      ],
       pass: p,
       passStand: { x: p.x + 0.4 * U + 40, y: p.y },
-      // Đứng chờ phía trước quầy line (phía vỉa hè), xa hai chỗ đứng của khách mua mang về bên trái xe
-      waiterHome: { x: p.x, y: cartY + 0.5 * U + 40 },
-      walls: [...(room.walls ?? []), ...walls],
     };
   }
+  const passY = cartY - (CURB_CART.chef + CURB_CART.pass) * U;
+  return { blocks: [{ x1: cx - l * U, y1: passY - 24, x2: cx + r * U, y2: cartY + 0.5 * U }], pass: { x: cx, y: passY }, passStand: { x: cx, y: passY - 46 } };
+}
+
+/** Khối xe dạng đa giác 4 đỉnh (đã dời + xoay thật, không bao AABB) - kiểm tra chỗ đặt chính xác khi xoay chéo 45°. */
+function cartPolys(ctx: SimContext, place: CartPlace): Point[][] {
+  const kind = curbCart(ctx.content, ctx.state);
+  const f = cartFrame(ctx, place);
+  if (!kind || !f) return [];
+  return cartBlocksLocal(roomFor(ctx.content, siteCuisine(ctx.state)), kind).blocks.map((b) => [f.map({ x: b.x1, y: b.y1 }), f.map({ x: b.x2, y: b.y1 }), f.map({ x: b.x2, y: b.y2 }), f.map({ x: b.x1, y: b.y2 })]);
+}
+
+/** Đa giác lồi (4 đỉnh, bất kể chiều quay) có đè hình chữ nhật không (tách trục SAT). */
+function polyHitsRect(poly: Point[], r: Rect): boolean {
+  const rect: Point[] = [{ x: r.x1, y: r.y1 }, { x: r.x2, y: r.y1 }, { x: r.x2, y: r.y2 }, { x: r.x1, y: r.y2 }];
+  const axes: Point[] = [{ x: 1, y: 0 }, { x: 0, y: 1 }];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    axes.push({ x: -(b.y - a.y), y: b.x - a.x });
+  }
+  const span = (pts: Point[], ax: Point): [number, number] => {
+    const d = pts.map((p) => p.x * ax.x + p.y * ax.y);
+    return [Math.min(...d), Math.max(...d)];
+  };
+  return axes.every((ax) => {
+    const [a1, a2] = span(poly, ax);
+    const [b1, b2] = span(rect, ax);
+    return a1 < b2 - 0.01 && a2 > b1 + 0.01;
+  });
+}
+
+/** Hình học xe theo toạ độ xe MẶC ĐỊNH (chưa dời / xoay) - cảnh 3D dựng xe ở đây rồi dời / xoay cả khối. Null nếu không có xe sát vỉa hè. */
+export function cartLocalGeom(ctx: SimContext): { blocks: Rect[]; pass: Point; passStand: Point; def: Point } | null {
+  const kind = curbCart(ctx.content, ctx.state);
+  if (!kind) return null;
+  const room = roomFor(ctx.content, siteCuisine(ctx.state));
+  return { ...cartBlocksLocal(room, kind), def: cartDefaultCenter(room, kind) };
+}
+
+/** Khối xe thật (đã dời + xoay) - dùng chung cho mặt bằng và kiểm tra chỗ đặt. */
+export function cartBlocks(ctx: SimContext, place?: CartPlace): Rect[] {
+  const kind = curbCart(ctx.content, ctx.state);
+  const f = cartFrame(ctx, place);
+  if (!kind || !f) return [];
+  return cartBlocksLocal(roomFor(ctx.content, siteCuisine(ctx.state)), kind).blocks.map((b) => transformRect(f.map, b));
+}
+
+/**
+ * Hít tâm xe vào lưới sao cho GÓC TRÊN-TRÁI của hình bao xe nằm đúng giao điểm lưới (không phải tâm xe) -
+ * nền chọn vẽ theo ô lưới sẽ khớp mép xe. Hình bao tính ở (0, 0) vì độ lệch giữa tâm xe và góc chỉ phụ thuộc góc xoay.
+ */
+export function cartSnap(ctx: SimContext, x: number, y: number, rot: number): Point {
+  const bs = cartBlocks(ctx, { x: 0, y: 0, rot });
+  if (!bs.length) return { x, y };
+  const ox = Math.min(...bs.map((b) => b.x1));
+  const oy = Math.min(...bs.map((b) => b.y1));
+  return { x: Math.round((x + ox) / LAYOUT_GRID) * LAYOUT_GRID - ox, y: Math.round((y + oy) / LAYOUT_GRID) * LAYOUT_GRID - oy };
+}
+
+/** Hít tâm vật vào lưới sao cho GÓC TRÊN-TRÁI của hình `r0` (hình của vật khi tâm ở (0, 0)) nằm đúng giao điểm lưới. */
+export function snapCorner(r0: Rect, x: number, y: number): Point {
+  return { x: Math.round((x + r0.x1) / LAYOUT_GRID) * LAYOUT_GRID - r0.x1, y: Math.round((y + r0.y1) / LAYOUT_GRID) * LAYOUT_GRID - r0.y1 };
+}
+
+/** Làm tròn hình chữ nhật ra ngoài cho khớp các ô lưới (nền chọn vẽ theo ô). */
+export function gridRect(r: Rect): Rect {
+  const G = LAYOUT_GRID;
+  return { x1: Math.floor(r.x1 / G + 1e-6) * G, y1: Math.floor(r.y1 / G + 1e-6) * G, x2: Math.ceil(r.x2 / G - 1e-6) * G, y2: Math.ceil(r.y2 / G - 1e-6) * G };
+}
+
+/** Hít bàn vào lưới theo góc MẶT BÀN (không phải tâm), dùng kích thước bàn đang xoay. */
+export function tableSnap(ctx: SimContext, tableId: string, x: number, y: number): Point {
+  const t = tableById(ctx, tableId);
+  if (!t) return { x, y };
+  return snapCorner({ x1: -t.w / 2, y1: -t.h / 2, x2: t.w / 2, y2: t.h / 2 }, x, y);
+}
+
+/** Hít đồ trang trí vào lưới theo góc trên-trái của khối chiếm chỗ. */
+export function propSnap(ctx: SimContext, defId: string, rot: number, x: number, y: number): Point {
+  return snapCorner(propRect(ctx.content.props.get(defId), 0, 0, rot), x, y);
+}
+
+export function clutterSnap(ctx: SimContext, x: number, y: number): Point {
+  const r = clutterRectOf(ctx, { x: 0, y: 0 });
+  return r ? snapCorner(r, x, y) : { x, y };
+}
+
+export function benchSnap(ctx: SimContext, x: number, y: number): Point {
+  const r = benchRectOf(ctx, { x: 0, y: 0 });
+  return r ? snapCorner(r, x, y) : { x, y };
+}
+
+function cartRoom(ctx: SimContext, room: RoomDef): RoomDef {
+  const bench = benchRectOf(ctx);
+  const kind = curbCart(ctx.content, ctx.state);
+  if (!kind) return bench ? { ...room, walls: [...(room.walls ?? []), bench] } : room;
+  const U = CURB_CART.unit;
+  const f = cartFrame(ctx)!;
+  const local = cartBlocksLocal(room, kind);
+  const { x: cx, y: cartY } = f.def;
+  const passY = cartY - (CURB_CART.chef + CURB_CART.pass) * U;
+  const side = CURB_CART.side[kind];
+  if (side) {
+    const clutter = clutterRectOf(ctx);
+    return {
+      ...room,
+      pass: f.map(local.pass),
+      passStand: f.map(local.passStand),
+      // Bồi bàn / nhân viên mặc định đứng ở vỉa hè trước quán (hàng ngang - homeSpot), không dính theo xe
+      waiterHome: { x: room.width / 2 + 0.6 * U, y: room.height + 0.5 * U + 40 },
+      walls: [...(room.walls ?? []), ...(clutter ? [clutter] : []), ...(bench ? [bench] : []), ...cartBlocks(ctx)],
+    };
+  }
+  const [l, r] = CURB_CART.span[kind]!;
   const block = { x1: cx - l * U, y1: passY - 24, x2: cx + r * U, y2: cartY + 0.5 * U };
   return {
     ...room,
@@ -103,7 +411,7 @@ function cartRoom(ctx: SimContext, room: RoomDef): RoomDef {
     pass: { x: cx, y: passY },
     passStand: { x: cx, y: passY - 46 },
     waiterHome: { x: cx + 70, y: passY - 50 },
-    walls: [...(room.walls ?? []), block],
+    walls: [...(room.walls ?? []), block, ...(bench ? [bench] : [])],
   };
 }
 
@@ -209,17 +517,28 @@ export function takeawayStands(ctx: SimContext): TableDef[] {
   const U = CURB_CART.unit;
   let at: Point[];
   if (kind) {
-    // Trước mặt xe, ngoài khối xe (walls): hàng đứng trên vỉa hè
+    // Trước mặt xe, ngoài khối xe (walls): hàng đứng trên vỉa hè - dính xe, dời / xoay cùng xe
     const cartY = room.height + 0.4 * U - CURB_CART.back * U;
     const y = cartY + 0.5 * U + 26;
     const cx = room.width / 2 + CURB_CART.x[kind]! * U;
     // Xe hủ tiếu: cột điện cách tâm xe -1.95 m; xe bánh mì: cột đèn sát mép trái khu quán (cách mép trái 8)
-    at = kind === 'hutieu' ? [{ x: cx - 2.5 * U, y }, { x: cx - 1.3 * U, y }] : [{ x: 24, y }, { x: 90, y }]; // cách nhau ≥ 1,2 m để hai khách không đứng chồng lên nhau
+    const local = kind === 'hutieu' ? [{ x: cx - 2.5 * U, y }, { x: cx - 1.3 * U, y }] : [{ x: 24, y }, { x: 90, y }]; // cách nhau ≥ 1,2 m để hai khách không đứng chồng lên nhau
+    const f = cartFrame(ctx)!;
+    at = local.map((p) => f.map(p));
   } else {
     // Quán Ốc: bảng tên ở (W/2 - 4.75 m, kitchenDepth - 0.35 m): khách đứng phía dưới bảng, sát bãi cỏ bên trái
     at = [{ x: 10, y: room.kitchenDepth + 28 }, { x: 80, y: room.kitchenDepth + 28 }];
   }
   return TAKEAWAY_IDS.map((id, i) => ({ id, name: 'Khách mua mang về', seats: 1, takeaway: true, fixed: true, x: at[i].x, y: at[i].y, w: 20, h: 20 }));
+}
+
+/**
+ * Chỗ đứng chờ ban đầu của người phục vụ `index` (0 = bồi bàn / nhân vật người chơi, 1.. = nhân viên thuê): quán xe đẩy xếp hàng ngang
+ * ở vỉa hè trước quán, các quán khác cùng một chỗ.
+ */
+export function homeSpot(ctx: SimContext, index: number): Point {
+  const h = roomOf(ctx).waiterHome;
+  return curbCart(ctx.content, ctx.state) ? { x: h.x + index * 36, y: h.y } : h;
 }
 
 /** Bàn sát tường phải: dời theo tường khi quán nới về phía Đông, giữ ở giữa tường bên khi quán sâu thêm. */
@@ -380,7 +699,7 @@ export function blockerOf(ctx: SimContext, rect: Rect, skip: string): string | n
  * Chỗ đặt được gần (x, y) nhất trong bán kính `radius` (dò theo lưới LAYOUT_GRID, gần trước xa sau) - dùng khi kéo thả:
  * thả hơi lệch vào khe vẫn tự hít vào chỗ trống. `check` trả lý do vướng hoặc null. Không có chỗ nào thì null.
  */
-export function nearestPlaceable(check: (x: number, y: number) => string | null, x: number, y: number, radius = 45): Point | null {
+export function nearestPlaceable(check: (x: number, y: number) => string | null, x: number, y: number, radius = LAYOUT_GRID * 2): Point | null {
   if (!check(x, y)) return { x, y };
   const r = Math.floor(radius / LAYOUT_GRID);
   const cands: [number, number, number][] = [];

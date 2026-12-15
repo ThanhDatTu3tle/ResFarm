@@ -532,9 +532,9 @@ export function oldWallLamps(r: THREE.Object3D, d: StreetDims, count = 5): (nigh
 }
 
 /** Sạp dù che bếp, bàn ốc (dài theo hạng bếp), bếp nướng than, bàn sơ chế (đầu bếp thứ 4). Trả về hàm cập nhật (lửa lập loè). */
-export function buildStreetKitchen(r: THREE.Object3D, d: StreetDims, mats: StreetMats, chefs: number, shelter: RainShelter, tier = 1, kind: 'snail' | StreetCartKind = 'snail', extra: StreetExtra = {}): (env: Env, dt: number) => void {
+export function buildStreetKitchen(r: THREE.Object3D, d: StreetDims, mats: StreetMats, chefs: number, shelter: RainShelter, tier = 1, kind: 'snail' | StreetCartKind = 'snail', extra: StreetExtra = {}, unit: THREE.Object3D = r): (env: Env, dt: number) => void {
   // Xe ốc dạo dùng luôn sạp ốc (bàn inox rổ ốc + bếp ga chảo xào + bếp nướng than) - đẹp hơn xe gỗ
-  if (kind !== 'snail' && kind !== 'oc') return buildStreetCart(r, d, chefs, shelter, kind, extra);
+  if (kind !== 'snail' && kind !== 'oc') return buildStreetCart(r, d, chefs, shelter, kind, extra, unit);
   const s = streetSpots(d);
   const STEEL = 0xc8d0d5;
 
@@ -649,13 +649,14 @@ export function standingSign(name: string, trim: THREE.Material, subtitle = 'Ố
  * tấm biển đỏ "HỦ TIẾU", bánh xe đạp, phách tre treo đầu xe) dưới một cây dù lớn; đầu bếp phó đứng bàn sơ chế nhỏ.
  * Trả hàm cập nhật: hơi nồi bay lên, than lập loè.
  */
-function buildStreetCart(r: THREE.Object3D, d: StreetDims, chefs: number, shelter: RainShelter, kind: StreetCartKind, extra: StreetExtra): (env: Env, dt: number) => void {
+function buildStreetCart(r: THREE.Object3D, d: StreetDims, chefs: number, shelter: RainShelter, kind: StreetCartKind, extra: StreetExtra, unit: THREE.Object3D = r): (env: Env, dt: number) => void {
+  // `unit`: khối xe dời / xoay được (xe + dù + bàn sơ chế + hơi bốc); cột điện / cột đèn nằm ở `r` (bối cảnh cố định)
   const s = streetSpots(d, kind);
   const made = makeStreetCart(kind, extra.style);
   const cart = made.g;
   cart.position.set(s.cart.x, 0, s.cart.z);
   if (kind === 'banhmi' || kind === 'hutieu') cart.userData.pick = { type: 'cart', id: kind } satisfies Pick; // bấm xe: mở bảng tuỳ chỉnh màu bên phải
-  r.add(cart);
+  unit.add(cart);
   const ember = made.glow;
   const hot = { x: s.cart.x + made.hot[0], y: made.hot[1] };
   let streetLamp: { light: THREE.PointLight; glow: THREE.MeshToonMaterial } | null = null;
@@ -689,13 +690,13 @@ function buildStreetCart(r: THREE.Object3D, d: StreetDims, chefs: number, shelte
   const grill = kind === 'oc' ? makeCharcoalGrill() : null;
   if (grill) {
     grill.g.position.set(s.grill.x, 0, s.grill.z);
-    r.add(grill.g);
+    unit.add(grill.g);
   }
 
   // Dù lớn che xe (xe có mái bạt riêng thì mái che luôn chỗ đầu bếp)
   if (made.roof) Object.assign(shelter, { x1: s.cart.x - made.roof.w / 2, x2: s.cart.x + made.roof.w / 2, z1: s.cart.z - made.roof.d / 2 - 0.4, z2: s.cart.z + made.roof.d / 2, y: made.roof.h });
   else {
-  const umb = group(r, { p: [s.cart.x + 0.4, 0, s.cart.z - 0.3] });
+  const umb = group(unit, { p: [s.cart.x + 0.4, 0, s.cart.z - 0.3] });
   mesh(umb, G.cyl(0.04, 0.04, 3.2, 8), 0x8a8f99, { p: [0, 1.6, 0] });
   mesh(umb, G.cyl(0.25, 0.25, 0.1, 10), 0x3a3a3a, { p: [0, 0.05, 0] });
   const canopy = group(umb, { p: [0, 3.2, 0] });
@@ -708,7 +709,7 @@ function buildStreetCart(r: THREE.Object3D, d: StreetDims, chefs: number, shelte
   // Đầu bếp thứ 2+: bàn nhựa sơ chế nhỏ cạnh xe
   for (let i = kind !== 'oc' ? 2 : 1; i < Math.min(chefs, s.chefs.length); i++) {
     const c = s.chefs[i];
-    const t = group(r, { p: [c.x, 0, c.z + 0.9] });
+    const t = group(unit, { p: [c.x, 0, c.z + 0.9] });
     mesh(t, G.box(0.9, 0.05, 0.55), 0x3f7fd9, { p: [0, 0.75, 0] });
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) mesh(t, G.cyl(0.025, 0.025, 0.75, 6), 0x2f5fa9, { p: [sx * 0.4, 0.37, sz * 0.22] });
     mesh(t, G.cyl(0.2, 0.18, 0.12, 12), 0xc9cfd4, { p: [0.15, 0.84, 0] }); // thau rau
@@ -720,7 +721,7 @@ function buildStreetCart(r: THREE.Object3D, d: StreetDims, chefs: number, shelte
   const puffs = Array.from({ length: 5 }, (_, k) => {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), steamMat.clone());
     m.position.set(hot.x, hot.y, s.cart.z);
-    r.add(m);
+    unit.add(m);
     return { m, phase: k / 5 };
   });
   return (env, dt) => {
