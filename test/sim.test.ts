@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createContent, type CuisineId } from '../src/data';
 import { Game } from '../src/sim/game';
-import { modifier } from '../src/sim/helpers';
+import { lampFactor, lampsOf, modifier } from '../src/sim/helpers';
 import { deserialize, readSnapshot, serialize } from '../src/sim/save';
 import { canPlaceTable, roomOf, seatSpots, serviceSpot, tablePos, takeawayStands } from '../src/sim/layout';
 import { activeTables, findSeats, spawnParty } from '../src/sim/systems/customers';
@@ -16,7 +16,8 @@ import { fullKitPlan } from '../src/sim/systems/home';
 import { sellPrice } from '../src/sim/systems/contracts';
 import { buildingRect, nextWaypoint, slotCenter, slotScale, workSpot } from '../src/sim/systems/farmer';
 import { millCenter, millSpot } from '../src/sim/systems/mills';
-import { moodOf } from '../src/sim/systems/customers';
+import { messRate, moodOf } from '../src/sim/systems/customers';
+import { cleanNeed, needOf } from '../src/sim/systems/service';
 import { nextWaypoint as walkWaypoint } from '../src/sim/pathing';
 import { ownerName, type FarmSlot, type Party } from '../src/sim/state';
 
@@ -278,11 +279,11 @@ describe('nông trại', () => {
   it('kết thúc ngày sớm vẫn đủ 1 ngày nông trại: rau cải gieo sáng nay, sáng mai thu được', () => {
     const game = quietGame();
     game.state.money = 1000;
-    game.state.clock.minute = 7 * 60;
+    game.state.clock.minute = 5 * 60;
     game.dispatch({ type: 'farm/till', slotId: 'field-0' });
     game.dispatch({ type: 'farm/plant', slotId: 'field-0', producerId: 'cabbage' });
     game.state.farm.slots[0].wet = 1e6;
-    game.tick(22 * 60 - 7 * 60);
+    game.tick(21 * 60 - 5 * 60);
     expect(game.dispatch({ type: 'day/end' }).ok).toBe(true);
     for (let i = 0; i < 200 && game.state.clock.phase !== 'summary'; i++) game.tick(1);
     expect(game.dispatch({ type: 'day/next' }).ok).toBe(true);
@@ -349,10 +350,11 @@ describe('một ngày kinh doanh', () => {
   it('hết nguyên liệu thì khách bỏ về và uy tín giảm', () => {
     const game = newGame();
     game.state.inventory = {};
+    game.state.reputation = 3.5; // ván mới 1★ không tụt xuống dưới mốc sao đã đạt
     runDay(game);
     expect(game.state.stats.today.guestsServed).toBe(0);
     expect(game.state.stats.today.guestsLost).toBeGreaterThan(0);
-    expect(game.state.reputation).toBeLessThan(content.balance.startReputation);
+    expect(game.state.reputation).toBeLessThan(3.5);
   });
 
   it('không ai phục vụ thì khách ngồi chờ menu rồi bỏ về', () => {
@@ -566,29 +568,88 @@ describe('phục vụ (người chơi là bồi bàn)', () => {
     expect(game.dispatch({ type: 'service/deliver', orderIds: [orderA.id], partyId: b.id }).ok).toBe(false); // đã có người bưng
   });
 
-  it('món nằm ở quầy lâu: cứ moodStep phút tụt một bậc tâm trạng, quá bậc tức giận thì bỏ về', () => {
+  it('thanh kiên nhẫn là một thanh chạy liền: không đầy lại khi đưa menu / ghi món; món ở quầy lâu thì tụt xanh → vàng → đỏ rồi bỏ về', () => {
     const game = quietGame();
     const r = game.state.restaurant;
-    const step = content.balance.service.moodStep;
     const party = seatParty(game, 'pair', 1, [0]);
-    Object.assign(party, { phase: 'readyToOrder' });
+    party.patience = party.patienceMax = 100;
+    // Chờ menu: thanh tụt
+    game.tick(10);
+    expect(party.patience).toBeCloseTo(90, 5);
+    game.dispatch({ type: 'service/menu', partyId: party.id });
+    for (let i = 0; i < 80 && party.phase !== 'readyToOrder'; i++) game.tick(0.25);
+    expect(party.phase).toBe('readyToOrder');
+    // Đưa menu xong thanh KHÔNG đầy lại (khách đọc menu thì thanh đứng yên)
+    expect(party.patienceMax).toBe(100);
+    expect(party.patience).toBeLessThan(90.01);
+    expect(party.patience).toBeGreaterThan(70);
+    const before = party.patience;
     game.dispatch({ type: 'service/takeOrder', partyId: party.id });
-    game.tick(4);
+    for (let i = 0; i < 40 && party.phase !== 'waitingFood'; i++) game.tick(0.25);
     expect(party.phase).toBe('waitingFood');
-    // Lúc bếp còn nấu thì tâm trạng không tụt
-    game.tick(5);
-    expect(moodOf(game.ctx, party)).toBe(0);
+    expect(party.patienceMax).toBe(100);
+    expect(party.patience).toBeLessThanOrEqual(before);
+    // Bếp đang nấu: tụt chậm; món đã ra quầy mà chưa bưng: tụt đủ
     for (const o of r.orders) Object.assign(o, { status: 'ready' });
     r.staff.forEach((s) => (s.orderId = null));
-    game.tick(step + 0.5);
+    party.patience = 70;
     expect(moodOf(game.ctx, party)).toBe(1);
-    game.tick(step);
+    game.tick(30); // còn 40 → vàng
     expect(moodOf(game.ctx, party)).toBe(2);
-    game.tick(step);
+    game.tick(25); // còn 15 → đỏ
     expect(moodOf(game.ctx, party)).toBe(3);
-    game.tick(step);
+    game.tick(30);
     expect(r.parties).toHaveLength(0);
     expect(game.state.stats.today.guestsLost).toBe(1);
+  });
+
+  it('thanh kiên nhẫn quyết định điểm uy tín: xanh cộng đủ, vàng không cộng, đỏ trừ nhẹ', () => {
+    const rep = (patienceFrac: number): number => {
+      const game = quietGame();
+      game.state.reputation = 2.5;
+      const party = seatParty(game, 'pair', 1, [0]);
+      Object.assign(party, { phase: 'eating', timer: 0.5, patience: patienceFrac * 100, patienceMax: 100 });
+      game.tick(1);
+      return game.state.reputation - 2.5;
+    };
+    expect(rep(0.9)).toBeGreaterThan(0);
+    expect(rep(0.4)).toBe(0);
+    expect(rep(0.1)).toBeLessThan(0);
+    expect(rep(0.1)).toBeGreaterThan(content.balance.reputation.timeout / 10); // nhẹ hơn nhiều so với khách bỏ về
+  });
+
+  it('khách ngồi vào bàn còn dơ ngay: đòi dọn bàn, chưa mang menu được, dọn rồi mới phục vụ; quán dơ thì thanh tụt nhanh hơn', () => {
+    const game = quietGame();
+    const r = game.state.restaurant;
+    r.dirty = { pair: [0, 1] };
+    const party = seatParty(game, 'pair', 2);
+    Object.assign(party, { dirty: true });
+    expect(needOf(party)).toBeNull();
+    expect(cleanNeed(party)).toBe(true);
+    expect(game.dispatch({ type: 'service/menu', partyId: party.id }).ok).toBe(false);
+    // Bàn dơ vẫn xếp khách
+    const spare = new Game(content, { seed: 3 });
+    spare.state.restaurant.dirty = Object.fromEntries(activeTables(spare.ctx).map((t) => [t.id, Array.from({ length: t.seats }, (_, i) => i)]));
+    expect(findSeats(spare.ctx, 2)).not.toBeNull();
+    // Dọn xong: hết đòi, mang menu được
+    expect(game.dispatch({ type: 'service/clean', tableId: 'pair' }).ok).toBe(true);
+    for (let i = 0; i < 80 && r.dirty.pair; i++) game.tick(0.25);
+    expect(r.dirty.pair).toBeUndefined();
+    expect(party.dirty).toBe(false);
+    expect(game.dispatch({ type: 'service/menu', partyId: party.id }).ok).toBe(true);
+    // Quán càng dơ thanh càng tụt nhanh
+    const clean = quietGame();
+    expect(messRate(clean.ctx)).toBe(1);
+    const messy = quietGame();
+    messy.state.restaurant.dirty = { pair: [0], medium: [0], pair2: [0] };
+    messy.state.restaurant.stains = [{ id: 1, x: 100, y: 100, level: 3 }];
+    expect(messRate(messy.ctx)).toBeGreaterThan(1.4);
+    const slow = seatParty(clean, 'pair', 1, [0]);
+    const fast = seatParty(messy, 'pair', 1, [0]);
+    for (const p of [slow, fast]) Object.assign(p, { patience: 100, patienceMax: 100 });
+    clean.tick(10);
+    messy.tick(10);
+    expect(fast.patience).toBeLessThan(slow.patience - 3);
   });
 
   it('khách chờ menu quá lâu thì bỏ về', () => {
@@ -1238,18 +1299,18 @@ describe('quán của riêng mình', () => {
 });
 
 describe('ca làm, khay bưng nhiều món, dọn dẹp (đợt 14)', () => {
-  it('ngày 07:00–23:00; chỉ đón khách trong 3 ca, giờ nghỉ không có khách mới; hết ca sàn có vết bẩn', () => {
+  it('ngày 05:00–23:00; chỉ đón khách trong 3 ca, giờ nghỉ không có khách mới; hết ca sàn có vết bẩn', () => {
     const game = newGame(5);
-    expect(game.state.clock.minute).toBe(7 * 60);
+    expect(game.state.clock.minute).toBe(5 * 60);
     const events: string[] = [];
     game.bus.on('shift/started', (e) => events.push(`start${e.index}`));
     game.bus.on('shift/ended', (e) => events.push(`end${e.index}`));
     const arrivals: number[] = [];
     game.bus.on('party/arrived', () => arrivals.push(game.state.clock.minute));
-    game.tick(14 * 60 - 7 * 60 + 1); // tới 14:01
+    game.tick(14 * 60 - 5 * 60 + 1); // tới 14:01
     expect(events).toEqual(['start0', 'end0', 'start1']);
     expect(arrivals.length).toBeGreaterThan(0);
-    expect(arrivals.every((m) => (m >= 8 * 60 && m < 12 * 60 + 1) || m >= 14 * 60)).toBe(true);
+    expect(arrivals.every((m) => (m >= 6 * 60 && m < 12 * 60 + 1) || m >= 14 * 60)).toBe(true);
     expect(game.state.restaurant.stains.length).toBe(content.balance.stains.perShift);
   });
 
@@ -1277,7 +1338,7 @@ describe('ca làm, khay bưng nhiều món, dọn dẹp (đợt 14)', () => {
     expect(party.phase).toBe('eating');
   });
 
-  it('khách trả tiền để lại chén dĩa dơ: bàn dơ không xếp khách tới khi dọn; bồi bàn rảnh thì đứng yên tại chỗ', () => {
+  it('khách trả tiền để lại chén dĩa dơ: bàn dơ vẫn xếp khách mới (khách đòi dọn bàn); bồi bàn rảnh thì đứng yên tại chỗ', () => {
     const game = quietGame();
     const r = game.state.restaurant;
     const party = seatParty(game, 'pair', 2);
@@ -1287,7 +1348,7 @@ describe('ca làm, khay bưng nhiều món, dọn dẹp (đợt 14)', () => {
     expect(r.dirty.pair).toEqual([0, 1]);
     seatParty(game, 'pair2', 2);
     seatParty(game, 'medium', 3);
-    expect(findSeats(game.ctx, 2)).toBeNull(); // bàn đôi dơ, các bàn khác có khách
+    expect(findSeats(game.ctx, 2)?.tableId).toBe('pair'); // bàn đôi dơ vẫn xếp khách, các bàn khác có khách
     expect(game.dispatch({ type: 'service/clean', tableId: 'pair' }).ok).toBe(true);
     expect(game.dispatch({ type: 'service/clean', tableId: 'pair' }).ok).toBe(false);
     for (let i = 0; i < 20 && r.dirty.pair; i++) game.tick(0.25);
@@ -1298,16 +1359,16 @@ describe('ca làm, khay bưng nhiều món, dọn dẹp (đợt 14)', () => {
     expect({ x: r.waiter.x, y: r.waiter.y }).toEqual(at);
   });
 
-  it('vết bẩn làm khách kém kiên nhẫn; lau xong thì hết', () => {
+  it('vết bẩn làm thanh kiên nhẫn tụt nhanh hơn; lau xong thì hết', () => {
     const game = quietGame();
     const r = game.state.restaurant;
-    const clean = modifier(game.ctx, 'patience');
+    const clean = messRate(game.ctx);
     r.stains.push({ id: 900, x: 200, y: 300, level: 2 });
-    expect(modifier(game.ctx, 'patience')).toBeLessThan(clean);
+    expect(messRate(game.ctx)).toBeGreaterThan(clean);
     expect(game.dispatch({ type: 'service/mop', stainId: 900 }).ok).toBe(true);
     for (let i = 0; i < 20 && r.stains.length; i++) game.tick(0.25);
     expect(r.stains).toHaveLength(0);
-    expect(modifier(game.ctx, 'patience')).toBeCloseTo(clean);
+    expect(messRate(game.ctx)).toBeCloseTo(clean);
   });
 
   it('vườn cây ăn quả: có sẵn cam + táo đang lớn, cây ra trái mãi', () => {
@@ -1820,19 +1881,41 @@ describe('cả đội: năng lượng, giờ nghỉ ra chợ, hoá đơn', () =>
     expect(s.crew.farmerWaiting).toBe(false);
   });
 
-  it('lên cấp: mỗi cấp cần gấp 1.5 lần cấp trước, không có trần; lên sao chậm dần từ 3 sao', async () => {
-    const { xpForLevel, addReputation } = await import('../src/sim/helpers');
+  it('lên cấp: mỗi cấp cần gấp 1.5 lần cấp trước, không có trần', async () => {
+    const { xpForLevel } = await import('../src/sim/helpers');
     expect([1, 2, 3, 4].map(xpForLevel)).toEqual([100, 150, 225, 338]);
     expect(xpForLevel(30)).toBeGreaterThan(xpForLevel(29));
+  });
+
+  it('uy tín: ván mới 1★, mỗi sao cần gấp đôi điểm, trừ điểm không tụt khỏi mốc sao, sao cao cần điều kiện kèm', async () => {
+    const { addReputation, starCost, starProgress } = await import('../src/sim/helpers');
     const g = quietGame();
-    g.state.reputation = 2;
-    addReputation(g.ctx, 0.1);
-    expect(g.state.reputation).toBeCloseTo(2.1);
-    g.state.reputation = 4.2;
-    addReputation(g.ctx, 0.1);
-    expect(g.state.reputation).toBeCloseTo(4.215);
-    addReputation(g.ctx, -0.1);
-    expect(g.state.reputation).toBeCloseTo(4.115);
+    const ppu = content.balance.reputation.pointsPerUnit;
+    expect(g.state.reputation).toBe(1);
+    expect([1, 2, 3, 4].map((k) => starCost(g.ctx, k))).toEqual([50, 100, 200, 400]);
+    addReputation(g.ctx, -1); // đang ở mốc 1★: không tụt thêm
+    expect(g.state.reputation).toBe(1);
+    addReputation(g.ctx, 25 / ppu); // 25 điểm = nửa đường 1★ → 2★
+    expect(g.state.reputation).toBeCloseTo(1.5);
+    addReputation(g.ctx, 25 / ppu);
+    expect(g.state.reputation).toBeCloseTo(2);
+    addReputation(g.ctx, 50 / ppu); // sao 2★ cần 100 điểm → nửa đường
+    expect(g.state.reputation).toBeCloseTo(2.5);
+    addReputation(g.ctx, -1e6 / ppu); // phạt nặng cũng không rớt dưới 2★
+    expect(g.state.reputation).toBe(2);
+    // Điều kiện kèm: chưa đủ 2 bóng đèn thì chặn sát dưới 4★
+    addReputation(g.ctx, 1e6 / ppu);
+    expect(g.state.reputation).toBeLessThan(4);
+    expect(g.state.reputation).toBeGreaterThan(3.99);
+    expect(starProgress(g.ctx).block).toContain('bóng đèn');
+    Object.assign(g.state, { money: 5000 });
+    g.dispatch({ type: 'lamp/buy' });
+    g.dispatch({ type: 'lamp/buy' });
+    addReputation(g.ctx, 1e6 / ppu);
+    expect(g.state.reputation).toBeLessThan(5); // 5★ cần bếp hạng 2
+    g.state.restaurant.kitchenTier = 2;
+    addReputation(g.ctx, 1e6 / ppu);
+    expect(g.state.reputation).toBe(5);
   });
 
   it('ít tiền thì món rẻ hoặc nhịn: tổng không vượt số tiền đang có; gọi món quá túi thì báo lỗi', () => {
@@ -2205,6 +2288,7 @@ describe('đơn đặt hàng, bán hàng dư, sự kiện', () => {
     game.tick(1);
     const critic = game.state.restaurant.parties.find((p) => p.vip === 'critic');
     expect(critic).toBeDefined();
+    game.state.reputation = 3.5;
     const rep = game.state.reputation;
     for (let i = 0; i < 400 && game.state.event!.status === 'active'; i++) game.tick(1); // không ai phục vụ
     expect(game.state.event!.result).toBe('bad');
@@ -2351,7 +2435,7 @@ describe('bưng món theo màu bàn', () => {
     walk(game);
     expect(game.state.restaurant.waiter.carrying).toEqual([oB.id, oA1.id]);
     // Bàn b chờ quá lâu → bỏ về; món của b trên tay bồi bàn mất theo, món của a vẫn cầm
-    b.wait = 1e6;
+    b.patience = 0.01;
     game.tick(1);
     expect(game.state.restaurant.parties.some((p) => p.id === b.id)).toBe(false);
     expect(game.state.restaurant.waiter.carrying).toEqual([oA1.id]);
@@ -2584,13 +2668,16 @@ describe('chuỗi nhiệm vụ dài + sổ thành tựu', () => {
 });
 
 describe('nhịp quán (giai đoạn 11b)', () => {
-  it('bếp trưởng nấu mỗi món trong 4–10 giây thực, món khó lâu hơn món dễ', () => {
+  it('bếp trưởng nấu mỗi món trong 6–15 giây thực, món khó lâu hơn món dễ; bếp phó và bếp phụ nấu chậm hơn', () => {
     const secs = content.recipes.all().map((r) => r.cookTime / (1.6 * content.balance.minutesPerSecond));
     for (const s of secs) {
-      expect(s).toBeGreaterThanOrEqual(3.99);
-      expect(s).toBeLessThanOrEqual(10.01);
+      expect(s).toBeGreaterThanOrEqual(5.99);
+      expect(s).toBeLessThanOrEqual(15.01);
     }
-    expect(Math.max(...secs) - Math.min(...secs)).toBeGreaterThan(4);
+    expect(Math.max(...secs) - Math.min(...secs)).toBeGreaterThan(5);
+    const speed = (id: string) => content.staff.get(id).speed;
+    expect(speed('head_chef')).toBeGreaterThan(speed('sous_chef'));
+    expect(speed('sous_chef')).toBeGreaterThan(speed('line_cook_a'));
   });
 
   it('thời gian ăn theo số khách: 1 người 10–15 s … 5–6 người 45–60 s', () => {
@@ -3264,5 +3351,54 @@ describe('mưa + dù che mưa (quán lề đường)', () => {
     delete old.restaurant.umbrellas;
     const state = deserialize(JSON.stringify(old), content)!;
     expect(state.restaurant.umbrellas).toEqual({ owned: 0, open: [] });
+  });
+});
+
+describe('màu xe đẩy', () => {
+  it('xe bánh mì: mua màu trừ tiền, đổi lại mẫu đã mua miễn phí, lưu qua save; xe khác từ chối', () => {
+    const game = new Game(content, { seed: 5, cuisine: 'vn', line: 'vn_banhmi', cart: true });
+    const seen: string[] = [];
+    game.bus.on('cart/styled', (e) => seen.push(e.slot));
+    game.state.money = 1000;
+    expect(game.dispatch({ type: 'cart/buy', picks: { awning: 99 } }).ok).toBe(false);
+    expect(game.dispatch({ type: 'cart/buy', picks: { awning: 3, cloth: 1 } }).ok).toBe(true);
+    expect(game.state.money).toBe(1000 - 150 - 60);
+    expect(game.dispatch({ type: 'cart/buy', picks: { awning: 0 } }).ok).toBe(true); // về màu gốc: miễn phí
+    expect(game.dispatch({ type: 'cart/buy', picks: { awning: 3 } }).ok).toBe(true); // đã mua: miễn phí
+    expect(game.state.money).toBe(1000 - 150 - 60);
+    expect(seen.length).toBe(3);
+    game.state.money = 10;
+    expect(game.dispatch({ type: 'cart/buy', picks: { body: 2 } }).ok).toBe(false); // thiếu tiền
+    const back = deserialize(serialize(game.state), content);
+    expect(back?.profile.cartStyle).toEqual({ awning: 3, cloth: 1 });
+    const pho = new Game(content, { seed: 5, cuisine: 'vn', line: 'vn_pho', cart: true });
+    expect(pho.dispatch({ type: 'cart/buy', picks: { awning: 1 } }).ok).toBe(true); // hủ tiếu đổi được mái + thân, không có khăn rổ
+    expect(pho.dispatch({ type: 'cart/buy', picks: { cloth: 1 } }).ok).toBe(false);
+    const oc = new Game(content, { seed: 5, cuisine: 'vn', line: 'vn_oc', cart: true });
+    expect(oc.dispatch({ type: 'cart/buy', picks: { awning: 1 } }).ok).toBe(true); // xe ốc đổi được mái
+    expect(oc.dispatch({ type: 'cart/buy', picks: { body: 1 } }).ok).toBe(false); // nhưng không có phần thân xe
+  });
+});
+
+describe('bóng đèn quán', () => {
+  it('mặc định 2 bóng, mua thêm tốn xu tới tối đa, chiều tối mới tăng khách', () => {
+    const content = createContent();
+    const game = new Game(content, { seed: 5, cuisine: 'vn' });
+    const b = content.balance.lamps;
+    expect(lampsOf(game.ctx)).toBe(b.base);
+    game.state.clock.minute = b.eveningFrom + 10;
+    expect(lampFactor(game.ctx)).toBe(1);
+    game.state.money = 10000;
+    expect(game.dispatch({ type: 'lamp/buy' }).ok).toBe(true);
+    expect(game.state.money).toBe(10000 - b.prices[0]);
+    expect(lampFactor(game.ctx)).toBeCloseTo(1 + b.bonus);
+    game.state.clock.minute = b.eveningFrom - 10;
+    expect(lampFactor(game.ctx)).toBe(1);
+    while (lampsOf(game.ctx) < b.max) expect(game.dispatch({ type: 'lamp/buy' }).ok).toBe(true);
+    expect(game.dispatch({ type: 'lamp/buy' }).ok).toBe(false);
+    game.state.money = 1;
+    const poor = new Game(content, { seed: 5, cuisine: 'vn' });
+    poor.state.money = 1;
+    expect(poor.dispatch({ type: 'lamp/buy' }).ok).toBe(false);
   });
 });

@@ -13,6 +13,8 @@ export type Pick =
   | { type: 'table'; id: string }
   /** Một nhóm khách (bấm vào người hoặc bong bóng chat); id = String(party.id). */
   | { type: 'party'; id: string }
+  /** Xe đẩy tuỳ chỉnh được (id = loại xe): bấm để mở bảng đổi màu. */
+  | { type: 'cart'; id: string }
   /** Quầy ra món. */
   | { type: 'pass'; id: string }
   /** Quầy cashier nhận đơn giao tận nơi (giai đoạn 18). */
@@ -36,7 +38,8 @@ export type Pick =
   /** Nhân viên phục vụ thuê (id = HelperState.id): kéo thả để đặt khu phục vụ. */
   | { type: 'helper'; id: string }
   /** Chỗ cất dù che mưa (quán lề đường): bấm để đem dù ra bàn / mua dù / thu dù. */
-  | { type: 'umbrella'; id: string };
+  | { type: 'umbrella'; id: string }
+  | { type: 'lamp'; id: string };
 
 /** Môi trường chung cho mọi khu, tính lại mỗi khung hình từ state (giờ + thời tiết). Mọi giá trị 0..1 trừ `t`. */
 export interface Env {
@@ -344,7 +347,7 @@ export class Stage {
   }
 
   /** Thay một khu bằng bản dựng mới (vd quán lên hạng, phòng to hơn). Đang xem khu đó thì chuyển sang bản mới luôn. */
-  replaceArea(old: Area, next: Area): void {
+  replaceArea(old: Area, next: Area, keepView = false): void {
     const i = this.areas.indexOf(old);
     if (i < 0) return;
     this.scene.remove(old.root);
@@ -354,7 +357,17 @@ export class Stage {
     if (this.current === old) {
       this.current = next;
       next.root.visible = true;
+      // keepView: dựng lại khu tại chỗ (vd xem thử màu xe) mà không giật camera về góc mặc định
+      const tw = this.camTween;
+      const keep = keepView ? { t: (tw?.toT ?? this.controls.target).clone(), p: (tw?.toP ?? this.camera.position).clone(), max: this.controls.maxDistance } : null;
       this.resetView();
+      if (keep) {
+        this.controls.maxDistance = Math.max(this.controls.maxDistance, keep.max);
+        this.controls.target.copy(keep.t);
+        this.camera.position.copy(keep.p);
+        this.controls.update();
+        this.camTween = null;
+      }
     }
   }
 
@@ -429,9 +442,9 @@ export class Stage {
    * Lướt camera nhìn vào (x, z) theo một góc cố định: `offset` = vị trí camera so với điểm nhìn (m).
    * `snap` = đặt ngay không lướt. Dùng cho bãi đất hoang (góc chéo từ trước bên phải, thấy trọn các lô).
    */
-  focusAt(x: number, z: number, offset: [number, number, number], snap = false): void {
+  focusAt(x: number, z: number, offset: [number, number, number], snap = false, y = 0): void {
     const c = this.controls;
-    const toT = new THREE.Vector3(x, 0, z);
+    const toT = new THREE.Vector3(x, y, z);
     const toP = toT.clone().add(new THREE.Vector3(...offset));
     c.maxDistance = Math.max(c.maxDistance, toP.distanceTo(toT) * 1.05);
     if (snap) {

@@ -1,4 +1,5 @@
-import { spend } from '../helpers';
+import { lampsOf, spend } from '../helpers';
+import { cartSlotsOf, cartSwatchesOf, cartCost, cartMarkOwned, type CartSlot } from '../../data/cartstyle';
 import { decorFor, defaultDecor, lineRecipes, siteCuisine, stateCountry } from '../../data';
 import { activeTables, canPlaceProp, canPlaceTable, findFreeSpot, footprint, freeArtSlot, hasWalls, LAYOUT_GRID, occupiedSeats, propRect, roomOf, tableById, withRotation } from '../layout';
 import { TABLE_CAPS, TABLE_EXTRA_BY_TIER } from './helpers';
@@ -38,6 +39,39 @@ export const homeSystem: System = {
       if (!name) return fail('Tên quán không được để trống.');
       if (name.length > 24) return fail('Tên quán tối đa 24 ký tự.');
       ctx.state.profile.name = name;
+      return ok();
+    },
+    'lamp/buy'(ctx) {
+      const b = ctx.content.balance.lamps;
+      const r = ctx.state.restaurant;
+      const have = lampsOf(ctx);
+      if (have >= b.max) return fail('Quán đủ đèn rồi.');
+      const price = b.prices[have - b.base] ?? b.prices[b.prices.length - 1];
+      if (ctx.state.money < price || !spend(ctx, price)) return fail(`Chưa đủ ${price} xu mua bóng đèn.`);
+      r.lamps = have + 1;
+      ctx.bus.emit('lamp/bought', { count: r.lamps });
+      return ok();
+    },
+    'cart/buy'(ctx, cmd) {
+      const kind = ctx.content.lines.get(ctx.state.line).cart.kind;
+      const allowed = cartSlotsOf(kind);
+      if (!allowed.length) return fail('Xe này chưa đổi màu được.');
+      const slots = Object.keys(cmd.picks ?? {}) as CartSlot[];
+      for (const slot of slots) {
+        if (!allowed.includes(slot)) return fail('Xe này không có phần đó.');
+        const list = cartSwatchesOf(kind, slot);
+        const i = cmd.picks[slot];
+        if (!list || i === undefined || !Number.isInteger(i) || i < 0 || i >= list.length) return fail('Không có màu này.');
+      }
+      const profile = ctx.state.profile;
+      const style = (profile.cartStyle ??= {});
+      const changed = slots.filter((s) => (style[s] ?? 0) !== cmd.picks[s]);
+      if (!changed.length) return ok();
+      const cost = cartCost(profile.cartOwned, cmd.picks);
+      if (cost > 0 && (ctx.state.money < cost || !spend(ctx, cost))) return fail('Không đủ tiền (đồ trang trí không mua chịu được).');
+      cartMarkOwned((profile.cartOwned ??= []), cmd.picks);
+      for (const s of slots) style[s] = cmd.picks[s];
+      ctx.bus.emit('cart/styled', { slot: changed[0] });
       return ok();
     },
     'profile/renameOwner'(ctx, cmd) {

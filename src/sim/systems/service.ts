@@ -6,7 +6,7 @@ import { activeTables, footprint, roomOf, serviceSpot, tableById, tablePos, type
 import type { HelperState, Order, Party, WaiterState, WaiterTask } from '../state';
 import { fail, ok, type Command, type SimContext, type System } from '../types';
 import { awayReason, dropWork, tire } from './crew';
-import { placeOrders, startBrowsing } from './customers';
+import { clearDirty, placeOrders, startBrowsing } from './customers';
 import { checkPacked } from './takeout';
 import { hasUmbrella, isOpenAir, needsUmbrella, umbrellaStash, umbrellasOf } from './umbrellas';
 import { spend } from '../helpers';
@@ -73,9 +73,15 @@ export function needOf(party: Party): 'menu' | 'order' | null {
   if (party.called) return null;
   // Khách chưa ngồi xuống (đang đi từ cửa vào ghế): chưa ai được tới mang menu
   if ((party.walking ?? 0) > 0) return null;
-  if (party.phase === 'seated') return 'menu';
+  // Ngồi vào bàn chưa dọn: phải dọn bàn trước (cleanNeed), chưa ai mang menu được
+  if (party.phase === 'seated') return party.dirty ? null : 'menu';
   if (party.phase === 'readyToOrder') return 'order';
   return null;
+}
+
+/** Khách đã ngồi xuống bàn còn chén dĩa dơ và đang đòi dọn bàn. */
+export function cleanNeed(party: Party): boolean {
+  return party.phase === 'seated' && !!party.dirty && !(party.walking ?? 0);
 }
 
 function partySpot(ctx: SimContext, party: Party): Point | null {
@@ -137,7 +143,7 @@ function act(ctx: SimContext, task: WaiterTask, w: WaiterState): boolean {
     return true;
   }
   if (task.kind === 'clean') {
-    delete r.dirty[task.tableId];
+    clearDirty(ctx, task.tableId);
     bus.emit('waiter/done', { kind: 'clean', partyId: null });
     return true;
   }
@@ -280,6 +286,7 @@ export const serviceSystem: System = {
       const party = ctx.state.restaurant.parties.find((p) => p.id === cmd.partyId);
       if (!party || party.phase !== 'seated') return fail('Bàn này chưa cần menu.');
       if ((party.walking ?? 0) > 0) return fail('Khách đang đi vào chỗ, chờ khách ngồi xuống đã.');
+      if (party.dirty) return fail('Bàn còn chén dĩa dơ - dọn bàn trước rồi mới mang menu được.');
       if (party.called) return fail('Đang mang menu tới bàn này rồi.');
       party.called = true;
       ctx.state.restaurant.waiter.tasks.push({ kind: 'menu', partyId: party.id });

@@ -5480,3 +5480,24 @@ button.round.quest-btn.glow {
 }
 .dialog.dayend-book .book-extra .stock-grid { justify-content: flex-start; }
 .edit-lock { flex: 1 1 100%; font-size: var(--fs-small); color: #8a3a2a; }
+
+
+/* Bảng tuỳ chỉnh xe (bấm vào xe) */
+.cart-panel { display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px; }
+.cart-sec-h { font-weight: 700; color: #5a3a22; margin: 2px 0 6px; }
+.cart-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+button.cart-tile { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px 5px; border-radius: 12px !important; background: #fffaf0 !important; background-image: none !important; border: 2px solid #e2cfa6 !important; box-shadow: none !important; color: #5a3a22 !important; cursor: pointer; }
+button.cart-tile:hover { border-color: #c77d36 !important; }
+button.cart-tile.sel { border-color: #c77d36 !important; background: #fff0d2 !important; box-shadow: 0 0 0 2px #f2b632 !important; }
+.ct-chip { position: relative; width: 100%; height: 34px; border-radius: 8px; box-shadow: inset 0 -3px 0 rgba(0,0,0,.12); overflow: hidden; }
+.ct-chip i { position: absolute; left: 0; right: 0; bottom: 0; height: 9px; }
+.ct-name { font-size: 12px; font-weight: 700; line-height: 1.1; }
+.ct-tag { font-size: 11px; opacity: .75; }
+.cart-tile.cur .ct-tag { color: #3f8a3c; opacity: 1; font-weight: 700; }
+.cart-foot { position: sticky; bottom: calc(-1 * (var(--badge-h, 0px) + 16px)); z-index: 2; display: flex; gap: 8px; margin: 4px -12px calc(-1 * (var(--badge-h, 0px) + 16px)); padding: 10px 12px 12px; background: var(--card); border-top: 2px solid var(--line); box-shadow: 0 -6px 10px rgba(90,58,34,.08); }
+.cart-foot button { flex: 1; }
+
+/* Bảng bóng đèn quán */
+.lamp-row { display: flex; gap: 10px; justify-content: center; margin: 10px 0; }
+.lamp-bulb { width: 26px; height: 26px; border-radius: 50%; background: #d8cfbd; border: 2px solid #b9ad94; }
+.lamp-bulb.on { background: #ffd24a; border-color: #e0a820; box-shadow: 0 0 10px 2px rgba(255, 200, 80, .7); }

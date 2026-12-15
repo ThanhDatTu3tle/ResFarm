@@ -65,7 +65,7 @@ function townhouse(parent: THREE.Object3D, w: number, floors: number, seed: numb
   const awn = rnd() < 0.5 ? 0xd9433a : 0x2f6fb0;
   mesh(g, G.box(w + 0.1, 0.06, 0.9), awn, { p: [0, 2.45, 0.42], r: [0.18, 0, 0] });
   if (sign) {
-    const b = group(g, { p: [0, 2.78, 0.05] });
+    const b = group(g, { p: [0, 2.78, 0.07] }); // front 0.10, nhô hơn gờ phân tầng (front 0.08) cho khỏi trùng mặt
     mesh(b, G.box(w - 0.3, 0.45, 0.06), 0xfffaf1);
     const t = signText(sign[0], sign[1], w - 0.5, 0.36);
     t.position.z = 0.04;
@@ -94,7 +94,7 @@ function townhouse(parent: THREE.Object3D, w: number, floors: number, seed: numb
   }
   // Nóc: mái ngói dốc hoặc sân thượng + bồn nước inox
   if (rnd() < 0.5) {
-    mesh(g, G.prism(), rnd() < 0.5 ? 0xb5553c : 0x6f7fa8, { p: [0, H, -D / 2], s: [w + 0.3, 1.2, D + 0.3] });
+    mesh(g, G.prism(), rnd() < 0.5 ? 0xb5553c : 0x6f7fa8, { p: [0, H, -D / 2], s: [w + 0.3, 1.2, D + 0.3 + (seed % 5) * 0.012] }); // mỗi nhà một độ sâu: đầu hồi hai mái kề nhau khỏi trùng mặt
   } else {
     mesh(g, G.box(w, 0.5, 0.12), dark, { p: [0, H + 0.25, 0] });
     mesh(g, G.cyl(0.4, 0.4, 0.9, 12), 0xcfd6dc, { p: [w * 0.2, H + 0.75, -D * 0.6], r: [0, 0, Math.PI / 2] });

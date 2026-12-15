@@ -1,6 +1,6 @@
 import { itemIcon } from './three/itemicons';
 import type { Game } from '../sim/game';
-import { needOf, readyOrders } from '../sim/systems/service';
+import { cleanNeed, needOf, readyOrders } from '../sim/systems/service';
 import { farmChecklist, tutorialFrozen, tutorialNeed } from '../sim/systems/tutorial';
 import { isOpenAir, needsUmbrella, umbrellasOf } from '../sim/systems/umbrellas';
 import { cmd, esc } from './dom';
@@ -23,6 +23,7 @@ function restaurantHint(game: Game): string {
   if (!p) return dirty ? 'Khách về để lại chén dĩa dơ - <b>bấm vào bàn đó</b> để dọn.' : 'Đợi khách tới nhé…';
   if (p.called) return 'Bồi bàn đang tới chỗ khách…';
   const need = needOf(p);
+  if (cleanNeed(p)) return 'Khách ngồi vào bàn chưa dọn (bong bóng 🧹) - <b>bấm vào bàn</b> để dọn trước, rồi mới mang menu được.';
   if (need === 'menu') return 'Khách vừa ngồi, bong bóng 📖 - <b>bấm vào khách</b> để mang menu.';
   if (need === 'order') return 'Khách chọn xong (bong bóng 📝) - <b>bấm vào khách</b> để ghi món. Bếp sẽ tự nấu.';
   if (p.phase === 'queue') return 'Khách đang vào bàn…';

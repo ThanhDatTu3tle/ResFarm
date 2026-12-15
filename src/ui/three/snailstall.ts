@@ -111,8 +111,8 @@ export function makeSnailTable(tier = 1, ext = 1.6): SnailTable {
   const D = 0.95;
   // Khung: mặt inox, diềm xanh lá sơn (như xe ốc vỉa hè), chân sắt + bánh xe nhỏ, kệ dưới
   mesh(g, G.box(len + 0.1, 0.06, D + 0.1), 0xc77d36, { p: [cx, TOP - 0.03, 0] }); // mặt bàn gỗ dày nhô ra (gu-tham-my)
-  for (const sz of [-1, 1]) mesh(g, G.box(len + 0.1, 0.035, 0.04), 0xa8652a, { p: [cx, TOP + 0.015, sz * (D / 2 + 0.03)], cast: false });
-  for (const sx of [-1, 1]) mesh(g, G.box(0.04, 0.035, D + 0.1), 0xa8652a, { p: [cx + sx * (len / 2 + 0.03), TOP + 0.015, 0], cast: false });
+  for (const sz of [-1, 1]) mesh(g, G.box(len + 0.1, 0.035, 0.04), 0xa8652a, { p: [cx, TOP + 0.02, sz * (D / 2 + 0.03)], cast: false });
+  for (const sx of [-1, 1]) mesh(g, G.box(0.04, 0.035, D + 0.1), 0xa8652a, { p: [cx + sx * (len / 2 + 0.03), TOP + 0.02, 0], cast: false });
   mesh(g, G.box(len, 0.32, 0.03), 0x2f8a5a, { p: [cx, TOP - 0.24, D / 2 - 0.02] }); // diềm trước
   mesh(g, G.box(len, 0.03, 0.02), 0x23704a, { p: [cx, TOP - 0.4, D / 2 - 0.01], cast: false });
   for (const sx of [left + 0.06, right - 0.06]) mesh(g, G.box(0.03, 0.32, D), 0x2f8a5a, { p: [sx, TOP - 0.24, 0] });
@@ -186,7 +186,7 @@ export function makeCharcoalGrill(): CharcoalGrill {
   for (let k = 0; k < 3; k++) mesh(g, G.box(0.35, 0.18, 0.25), 0x2b2b2b, { p: [-0.4 + k * 0.4, 0.4, 0], cast: false }); // bao than
   const coals = new THREE.MeshBasicMaterial({ color: 0xff7a2a });
   const ash = toon(0x3a3330);
-  mesh(g, G.box(1.3, 0.04, 0.5), coals, { p: [0, 1.04, 0], cast: false });
+  mesh(g, G.box(1.3, 0.04, 0.5), coals, { p: [0, 1.055, 0], cast: false }); // cao hơn miệng thùng (mặt trên 1.06) để than không trùng mặt
   const rnd = seeded(91);
   for (let k = 0; k < 16; k++) mesh(g, G.ico(0.055, 0), k % 4 === 0 ? ash : coals, { p: [-0.58 + (k % 8) * 0.165, 1.07, k < 8 ? -0.1 : 0.1], r: [rnd() * 3, rnd() * 3, 0], cast: false });
   for (let k = 0; k < 9; k++) mesh(g, G.box(0.02, 0.02, 0.6), 0x9aa1a8, { p: [-0.6 + k * 0.15, 1.15, 0], cast: false }); // vỉ nướng

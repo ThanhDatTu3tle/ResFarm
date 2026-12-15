@@ -216,6 +216,9 @@ export interface InteriorDims {
   lcounter?: { x: number; zBack: number; zCorner: number; xStart: number };
   /** Xe hủ tiếu / xe bánh mì sát vỉa hè: không cột + dây đèn giăng, không 2 chậu cây trước (vẫn giữ ánh đèn vàng ban đêm). */
   curb?: boolean;
+  /** Số bóng đèn quán đang sáng / tối đa (bóng đèn treo nhiều kiểu: chỉ hiện phần tương ứng, thiếu = hiện hết). */
+  lamps?: number;
+  lampMax?: number;
   /** Xe đẩy của dòng Nhật: dây đèn lồng giấy thay dây bóng đèn vàng. */
   japan?: boolean;
   /** Xe đẩy của dòng Hàn: hai cột sắt giăng dây bóng đèn tròn ngang khu bàn + két soju ở góc trước. */
@@ -371,6 +374,18 @@ export function decorateInterior(cuisine: CuisineId, r: THREE.Object3D, d: Inter
 
   // Tối: mỗi đèn treo hắt một luồng sáng ấm xuống sàn (chóp sáng mờ dần) + vũng sáng tròn dưới sàn
   // Xe đẩy kiểu Nhật: bỏ chóp sáng + vũng sáng, chỉ để các nguồn sáng ấm làm khu bàn sáng lên
+  // Số đèn treo theo số bóng đã mua: quán mới chỉ sáng ít bóng, mua thêm thì thêm đèn (bấm đèn mở bảng mua)
+  if (d.lamps != null && d.lampMax && swingers.length > 1) {
+    const keep = Math.max(1, Math.min(swingers.length, Math.round((swingers.length * d.lamps) / d.lampMax)));
+    // Giữ đều dọc dãy: bỏ bớt đèn xen kẽ thay vì bỏ hết một đầu
+    const idx = new Set(Array.from({ length: keep }, (_, k) => Math.round(((k + 0.5) * swingers.length) / keep - 0.5)));
+    for (let i = swingers.length - 1; i >= 0; i--) {
+      if (idx.has(i)) continue;
+      swingers[i].visible = false;
+      swingers.splice(i, 1);
+    }
+  }
+  for (const s of swingers) s.userData.pick = { type: 'lamp', id: 'ceiling' };
   const beams = d.japan || d.korea ? [] : swingers.map((s) => lightBeam(r, s));
   // Đèn lồng / neon: sáng dần khi trời tối
   for (const g of swingers) g.traverse((o) => o instanceof THREE.Mesh && o.material instanceof THREE.MeshToonMaterial && o.material.userData.glowBase != null && glows.push(o.material));

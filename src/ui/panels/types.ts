@@ -51,6 +51,8 @@ export interface UiState {
   decorPreview?: Partial<Record<string, string>> | null;
   /** Đang ở màn xem trước nội thất toàn quán (ẩn HUD + bảng Siêu thị, chỉ còn cảnh 3D và thanh xem trước). */
   decorView?: boolean;
+  /** Màu xe đang xem thử ở bảng bên phải của xe (chưa mua): ô → chỉ số mẫu; null = không xem thử. */
+  cartPreview?: Partial<Record<'awning' | 'body' | 'cloth', number>> | null;
   /** Tab đang xem ở dialog Thực đơn: món đang có / món chưa học. */
   menuTab?: 'have' | 'learn';
   /** Món (id) đang được nhấn trong tab Món chưa học: vừa mở khóa, bấm "Xem thử" ở thông báo. */

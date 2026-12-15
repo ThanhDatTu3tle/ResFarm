@@ -2,6 +2,7 @@ import { randInt } from '../../core/rng';
 import type { StaffDishDef } from '../../data';
 import { farmUnlocked, spend } from '../helpers';
 import { isManager } from './helpers';
+import { curbCart } from '../../data';
 import { roomOf } from '../layout';
 import { hasShipper } from './market';
 import type { BreakKind, MealLine, PendingMeal, Vitals, WaiterState } from '../state';
@@ -327,7 +328,9 @@ function comeBack(ctx: SimContext, group: CrewGroup): void {
   }
   if (group === 'restaurant') {
     state.crew.restaurantAway = null;
-    const door = { x: roomOf(ctx).width / 2, y: roomOf(ctx).dining.y2 };
+    // Quán lề đường: giữa quán là xe + rổ bánh mì / khối bếp nên về thẳng chỗ chờ ở trước quầy line, không hiện giữa xe
+    const room = roomOf(ctx);
+    const door = curbCart(ctx.content, state) ? room.waiterHome : { x: room.width / 2, y: room.dining.y2 };
     for (const w of [state.restaurant.waiter, ...state.restaurant.helpers]) Object.assign(w, door);
   } else {
     state.crew.farmerAway = null;
@@ -470,7 +473,7 @@ export const crewSystem: System = {
     'day/end'(ctx) {
       const { state, content } = ctx;
       if (state.clock.phase !== 'open') return fail('Ngày đang kết thúc rồi.');
-      if (state.clock.minute < content.balance.crew.endDayAfter) return fail('Sau 22:00 mới kết thúc ngày sớm được.');
+      if (state.clock.minute < content.balance.crew.endDayAfter) return fail('Sau 21:00 mới kết thúc ngày sớm được.');
       if (state.restaurant.parties.length) return fail('Quán còn khách, đợi khách về hết đã.');
       finishAll(ctx);
       state.clock.phase = 'closing';
