@@ -59,6 +59,9 @@ export type Command =
   | { type: 'decor/buy'; decorId: string }
   | { type: 'decor/equip'; decorId: string }
   | { type: 'layout/moveTable'; tableId: string; x: number; y: number }
+  | { type: 'cart/place'; x: number; y: number; rot: number }
+  | { type: 'clutter/place'; x: number; y: number }
+  | { type: 'bench/place'; x: number; y: number }
   | { type: 'layout/reset' }
   | { type: 'service/menu'; partyId: number }
   | { type: 'service/takeOrder'; partyId: number }

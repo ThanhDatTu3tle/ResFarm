@@ -391,6 +391,15 @@ export interface RestaurantState {
   seenTips?: string[];
   /** Vị trí bàn người chơi đã dời (tableId -> tâm bàn, rot = đang xoay 90°). Bàn gốc không có ở đây thì ở vị trí mặc định; bàn mua thêm luôn có. */
   layout: Record<string, { x: number; y: number; rot?: boolean }>;
+  /**
+   * Xe đẩy / quầy bếp lề đường (người chơi dời + xoay trong chế độ sắp xếp): tâm xe (toạ độ 2D) + góc xoay (số bước 45°, 0..7).
+   * Không có = chỗ mặc định (CURB_CART). Xe + đầu bếp + quầy line + chỗ khách mua mang về dời / xoay cùng một khối.
+   */
+  cartPlace?: { x: number; y: number; rot: number };
+  /** Góc chất đồ sau xe (chồng bàn ghế, chén dĩa chưa rửa, chỗ cất dù): tâm khối (toạ độ 2D). Không có = chỗ mặc định (CURB_CART.clutter). */
+  clutterPlace?: { x: number; y: number };
+  /** Ghế đá cho khách chờ bàn (quán lề đường): tâm ghế (toạ độ 2D). Không có = chỗ mặc định trên bãi cỏ sát mép trái quán. */
+  benchPlace?: { x: number; y: number };
   /** Bàn lẻ mua thêm (id bàn, loại TableKindDef). */
   extraTables: { id: string; kind: string }[];
   /** Bàn gốc bị công an khu vực thu (quán ốc lấn chiếm lề đường) - không còn trong quán. */

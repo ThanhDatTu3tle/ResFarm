@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { crayonize } from './crayon';
 import { signText } from './cuisine';
 import { LOOKS, animatePerson, makePerson } from './person';
 import { G, group, mesh, seeded, toon } from './toon';
@@ -330,7 +331,7 @@ function fenceRun(parent: THREE.Object3D, cuisine: 'vn' | 'oc' | 'jp' | 'kr', a:
   const tex = fenceTexture(kind).clone();
   tex.repeat.set(len / (kind === 'kr' ? 2 : 1.6), 1);
   tex.needsUpdate = true;
-  const mat = new THREE.MeshToonMaterial({ map: tex });
+  const mat = crayonize(new THREE.MeshToonMaterial({ map: tex }), 'fence');
   mesh(seg, G.box(len, H, 0.05), mat, { p: [0, H / 2, 0] });
   const postColor = cuisine === 'oc' ? 0x6b4a2e : cuisine === 'kr' ? 0x9aa0a6 : 0x7d8691;
   for (const x of postX) {

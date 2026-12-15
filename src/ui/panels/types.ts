@@ -13,6 +13,8 @@ export interface UiState {
   selectedStall: string | null;
   /** Đang ở chế độ kéo-thả sắp xếp bàn ghế trong quán. */
   editLayout: boolean;
+  /** Đang bấm "Xem trước" trong chế độ sắp xếp: ẩn lưới + nét chọn để xem quán trông ra sao. */
+  editPreview: boolean;
   /** Bảng Cài đặt (nút bánh răng) đang mở - game tạm dừng trong lúc mở. */
   settings: boolean;
   /**

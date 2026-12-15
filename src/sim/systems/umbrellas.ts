@@ -1,5 +1,5 @@
-import { CURB_CART, curbCart, siteCuisine } from '../../data';
-import { roomOf, type Point } from '../layout';
+import { siteCuisine } from '../../data';
+import { clutterRectOf, roomOf, type Point } from '../layout';
 import type { Party, RestaurantState } from '../state';
 import type { SimContext } from '../types';
 import { isRaining } from './weather';
@@ -36,8 +36,7 @@ export function hasUmbrella(ctx: SimContext, tableId: string): boolean {
 
 /** Hộp chồng đồ (thùng phuy, bàn ghế) sau bếp xe đẩy: chỗ cất dù nằm sát đó. */
 function clutterOf(ctx: SimContext): { x1: number; y1: number; x2: number; y2: number } | null {
-  const kind = curbCart(ctx.content, ctx.state);
-  return (kind && CURB_CART.clutter[kind]) || null;
+  return clutterRectOf(ctx);
 }
 
 /** Chỗ bồi bàn đứng lấy dù / trả dù: ngay trước chỗ cất (đi tới được, không đè vật cản). */
