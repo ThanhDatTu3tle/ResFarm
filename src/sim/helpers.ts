@@ -83,10 +83,60 @@ export function addXp(ctx: SimContext, amount: number): void {
 /**
  * Cộng / trừ uy tín. Lên sao chậm dần: dưới 3 sao giữ nhịp cũ, 3–4 sao còn 35%, trên 4 sao còn 15% (mất uy tín thì giữ nguyên).
  */
+/** Điểm uy tín cần để đi hết sao thứ `star` (1..4 → sao kế tiếp): gấp đôi mỗi sao. */
+export function starCost(ctx: SimContext, star: number): number {
+  return ctx.content.balance.reputation.starCost * 2 ** (Math.max(1, Math.min(4, star)) - 1);
+}
+
+/** Điều kiện kèm còn thiếu để vào sao `star` (null = đủ hoặc không đòi). */
+export function starBlock(ctx: SimContext, star: number): string | null {
+  const need = ctx.content.balance.reputation.requires[star];
+  if (!need) return null;
+  if (need.lamps != null && lampsOf(ctx) < need.lamps) return `Cần ${need.lamps} bóng đèn trong quán`;
+  if (need.kitchen != null && ctx.state.restaurant.kitchenTier < need.kitchen) return `Cần bếp hạng ${need.kitchen}`;
+  return null;
+}
+
+/** Uy tín tối đa đạt được lúc này: dừng sát dưới sao đầu tiên còn thiếu điều kiện kèm. */
+export function reputationCap(ctx: SimContext): number {
+  for (let star = 2; star <= 5; star++) if (starBlock(ctx, star)) return star - 0.001;
+  return 5;
+}
+
+/**
+ * Cộng / trừ uy tín. `delta` tính theo đơn vị cũ (sao), đổi ra điểm bằng `pointsPerUnit`; mỗi sao cần gấp đôi điểm của sao trước
+ * (`starCost`). Trừ điểm không làm tụt khỏi mốc sao đã đạt. Điều kiện kèm (`requires`) chặn không cho vào sao cao khi còn thiếu.
+ */
 export function addReputation(ctx: SimContext, delta: number): void {
+  let points = delta * ctx.content.balance.reputation.pointsPerUnit;
+  let rep = ctx.state.reputation;
+  if (points < 0) {
+    ctx.state.reputation = Math.max(Math.floor(rep + 1e-9), rep + points / starCost(ctx, Math.floor(rep)));
+    return;
+  }
+  const cap = reputationCap(ctx);
+  while (points > 1e-9 && rep < cap) {
+    const star = Math.max(1, Math.floor(rep + 1e-9));
+    const cost = starCost(ctx, star);
+    const room = (star + 1 - rep) * cost;
+    if (points >= room) {
+      points -= room;
+      rep = Math.min(cap, star + 1);
+    } else {
+      rep = Math.min(cap, rep + points / cost);
+      points = 0;
+    }
+  }
+  ctx.state.reputation = Math.max(0, Math.min(5, rep));
+}
+
+/** Tiến độ tới sao kế tiếp cho giao diện: điểm hiện có / điểm cần, và điều kiện kèm còn thiếu. */
+export function starProgress(ctx: SimContext): { star: number; have: number; need: number; block: string | null } {
   const rep = ctx.state.reputation;
-  const gain = delta > 0 ? delta * (rep < 3 ? 1 : rep < 4 ? 0.35 : 0.15) : delta;
-  ctx.state.reputation = Math.max(0, Math.min(5, rep + gain));
+  const star = Math.max(1, Math.min(5, Math.floor(rep + 1e-9)));
+  if (star >= 5) return { star, have: 0, need: 0, block: null };
+  const cost = starCost(ctx, star);
+  return { star, have: Math.round((rep - star) * cost), need: cost, block: starBlock(ctx, star + 1) };
 }
 
 // ---------- Modifier từ nâng cấp ----------
@@ -103,11 +153,6 @@ export function modifier(ctx: SimContext, key: ModifierKey): number {
   value *= ctx.content.room.tiers[restaurant.tier - 1]?.modifiers?.[key] ?? 1;
   for (const id of profile.petsOut) value *= ctx.content.pets.get(id).modifiers?.[key] ?? 1;
   for (const id of new Set(restaurant.props.filter((p) => !p.stored).map((p) => p.def))) value *= ctx.content.props.get(id).modifiers?.[key] ?? 1;
-  // Sàn bẩn: khách kém kiên nhẫn hơn
-  if (key === 'patience' && restaurant.stains.length) {
-    const s = ctx.content.balance.stains;
-    value *= Math.max(s.minPatience, 1 - s.patiencePerLevel * restaurant.stains.reduce((a, x) => a + x.level, 0));
-  }
   return value;
 }
 
@@ -119,4 +164,24 @@ export function lineOf(ctx: SimContext): ShopLineDef {
 /** Quốc gia của ván: quyết định phố xá, trang phục. Quán ốc thuộc Việt Nam. */
 export function countryOf(ctx: SimContext): CountryId {
   return lineOf(ctx).country;
+}
+
+/** Số bóng đèn quán đang có (chưa mua thêm = `balance.lamps.base`). */
+export function lampsOf(ctx: SimContext): number {
+  const b = ctx.content.balance.lamps;
+  return Math.max(b.base, Math.min(b.max, ctx.state.restaurant.lamps ?? b.base));
+}
+
+/** Hệ số lượng khách nhờ bóng đèn mua thêm: chỉ từ chiều tối (`eveningFrom`), mỗi bóng trên mặc định +`bonus`. */
+export function lampFactor(ctx: SimContext): number {
+  const b = ctx.content.balance.lamps;
+  if (ctx.state.clock.minute < b.eveningFrom) return 1;
+  return 1 + b.bonus * (lampsOf(ctx) - b.base);
+}
+
+/** Hệ số điểm uy tín từ khách chiều tối: mỗi bóng đèn trên mặc định +`repBonus`. */
+export function lampRepFactor(ctx: SimContext): number {
+  const b = ctx.content.balance.lamps;
+  if (ctx.state.clock.minute < b.eveningFrom) return 1;
+  return 1 + b.repBonus * (lampsOf(ctx) - b.base);
 }

@@ -114,7 +114,7 @@ export function makeMini(color: number): THREE.Group {
   const bed = 0xd9dde0;
   mesh(g, side([[0.4, 0.4], [1.2, 0.4], [1.24, 0.9], [1.16, 1.5], [1.04, 1.6], [0.4, 1.6]], w), color); // cabin vuông
   mesh(g, G.box(0.9, 0.06, w + 0.02), color, { p: [0.72, 1.62, 0] });
-  sideGlass(g, [[1.04, 1.0], [1.0, 1.5], [0.6, 1.5], [0.6, 1.0]], w + 0.0);
+  sideGlass(g, [[1.04, 1.0], [1.0, 1.5], [0.6, 1.5], [0.6, 1.0]], w + 0.02); // dày hơn cabin một chút, khỏi trùng mặt bên
   slopeGlass(g, [1.2, 0.94], [1.14, 1.5], w - 0.16);
   mesh(g, G.box(2.0, 0.12, w - 0.1), 0x2a2d35, { p: [-0.2, 0.4, 0] }); // khung gầm
   mesh(g, G.box(1.66, 0.06, w), bed, { p: [-0.42, 0.62, 0] });

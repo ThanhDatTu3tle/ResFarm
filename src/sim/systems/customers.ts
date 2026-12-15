@@ -3,7 +3,7 @@ import { criticDone } from './events';
 import { festivalOf, seasonalPrice } from '../calendar';
 import { tutorialHoldsGuests, tutorialLunch } from './tutorial';
 import { rand, randInt, randRange, weightedIndex } from '../../core/rng';
-import { addReputation, addXp, earn, hasAll, modifier, removeAll } from '../helpers';
+import { addReputation, addXp, earn, hasAll, lampFactor, lampRepFactor, modifier, removeAll } from '../helpers';
 import { activeTables, occupiedSeats, roomOf, tableById, tablePos, takeawayStands } from '../layout';
 import { canAcceptGuests, hasUmbrella, needsUmbrella } from './umbrellas';
 import type { Party } from '../state';
@@ -19,8 +19,31 @@ export const LOOK_COUNT = 8;
 export type Mood = 0 | 1 | 2 | 3;
 
 /** Tâm trạng hiện tại của nhóm (chỉ tụt khi món đã ra quầy mà người chơi chưa mang tới). */
-export function moodOf(ctx: SimContext, party: Party): Mood {
-  return Math.min(3, Math.floor(party.wait / ctx.content.balance.service.moodStep)) as Mood;
+export function moodOf(_ctx: SimContext, party: Party): Mood {
+  // Theo thanh kiên nhẫn: xanh (trên 50%) vui / bình thường, vàng (25–50%) sốt ruột, đỏ (dưới 25%) tức giận
+  const f = party.patienceMax > 0 ? party.patience / party.patienceMax : 1;
+  return f > 0.75 ? 0 : f > 0.5 ? 1 : f > 0.25 ? 2 : 3;
+}
+
+/** Tổng kiên nhẫn của một lượt ăn (một thanh chạy liền: chờ menu + chờ ghi món + chờ bưng món; mua mang về không có menu). */
+export function patiencePool(ctx: SimContext, size: number, takeaway = false): number {
+  const b = ctx.content.balance;
+  return ((takeaway ? 0 : b.service.menuPatience) + b.service.orderPatience + b.service.servePatience + b.foodPatiencePerGuest * size) * modifier(ctx, 'patience');
+}
+
+/** Quán dơ (bàn còn chén dĩa, vết bẩn trên sàn) thì thanh kiên nhẫn của khách tụt nhanh hơn: 1 = sạch. */
+export function messRate(ctx: SimContext): number {
+  const r = ctx.state.restaurant;
+  const c = ctx.content.balance.service.cleanliness;
+  const dirtyTables = Object.values(r.dirty).filter((seats) => seats.length).length;
+  const stainLevels = r.stains.reduce((a, s) => a + s.level, 0);
+  return 1 + Math.min(c.maxExtra, c.perDirtyTable * dirtyTables + c.perStainLevel * stainLevels);
+}
+
+/** Dọn xong bàn: hết chén dĩa dơ, khách đang ngồi ở đó không còn đòi dọn nữa. */
+export function clearDirty(ctx: SimContext, tableId: string): void {
+  delete ctx.state.restaurant.dirty[tableId];
+  for (const p of ctx.state.restaurant.parties) if (p.tableId === tableId) p.dirty = false;
 }
 
 /**
@@ -78,7 +101,9 @@ export const customerSystem: System = {
             p.seats = spot.seats;
             p.phase = 'seated';
             p.called = false;
-            p.patience = p.patienceMax = b.service.menuPatience * modifier(ctx, 'patience');
+            p.patience = p.patienceMax = patiencePool(ctx, p.size);
+            // Khách vào ngồi luôn dù bàn chưa dọn: đòi dọn bàn, dọn xong mới được mang menu
+            p.dirty = spot.seats.some((s) => (r.dirty[spot.tableId] ?? []).includes(s));
             // Từ cửa đi vào ghế mất một lúc: tới chỗ ngồi rồi mới cần menu (nhân viên không chạy tới trước khách)
             p.walking = walkToSeat(ctx, spot.tableId);
             ctx.bus.emit('party/seated', { partyId: p.id, tableId: spot.tableId });
@@ -104,7 +129,7 @@ export const customerSystem: System = {
           }
           // Bồi bàn đang tới thì khách chờ được, không mất kiên nhẫn
           if (!p.called) {
-            p.patience -= dt;
+            p.patience -= dt * messRate(ctx);
             if (p.patience <= 0) leave(ctx, p, 'serviceTimeout');
           }
           break;
@@ -113,7 +138,6 @@ export const customerSystem: System = {
           if (p.timer <= 0) {
             p.phase = 'readyToOrder';
             p.called = false;
-            p.patience = p.patienceMax = b.service.orderPatience * modifier(ctx, 'patience');
             ctx.bus.emit('party/needs', { partyId: p.id, need: 'order' });
           }
           break;
@@ -125,16 +149,9 @@ export const customerSystem: System = {
             p.timer = p.takeaway ? b.takeaway.pack : eatMinutes(ctx, p.size);
             break;
           }
-          // Tâm trạng chỉ tụt khi có món đã nấu xong mà chưa mang tới (việc của người chơi)
-          if (mine.some((o) => o.status === 'ready' || o.status === 'carrying')) {
-            p.wait += dt;
-            if (p.wait >= b.service.moodStep * 4) {
-              leave(ctx, p, 'foodTimeout');
-              break;
-            }
-          }
-          // Bếp quá tải: chờ quá lâu cũng bỏ về
-          p.patience -= dt;
+          // Thanh kiên nhẫn tụt đủ khi có món đã ra quầy mà chưa mang tới (việc của người chơi); bếp còn đang nấu thì tụt chậm
+          const waitingOnWaiter = mine.some((o) => o.status === 'ready' || o.status === 'carrying');
+          p.patience -= dt * messRate(ctx) * (waitingOnWaiter ? 1 : b.service.kitchenDrain);
           if (p.patience <= 0) leave(ctx, p, 'foodTimeout');
           break;
         }
@@ -177,14 +194,14 @@ export function inShift(ctx: SimContext, minute = ctx.state.clock.minute): boole
   return ctx.content.balance.shifts.some((s) => minute >= s.from && minute < s.to);
 }
 
-/** Tìm chỗ cho nhóm `size` người: ưu tiên bàn ít ghế thừa nhất (bỏ qua ghế còn chén dĩa dơ). */
+/** Tìm chỗ cho nhóm `size` người: ưu tiên bàn ít ghế thừa nhất; bàn còn chén dĩa dơ vẫn xếp khách (khách đòi dọn bàn, nên dọn kịp). */
 export function findSeats(ctx: SimContext, size: number): { tableId: string; seats: number[] } | null {
   let best: { tableId: string; seats: number[]; waste: number } | null = null;
   const rainy = needsUmbrella(ctx);
   for (const t of activeTables(ctx)) {
     if (size > (t.maxParty ?? (t.shared ? 1 : t.seats))) continue;
     if (rainy && !hasUmbrella(ctx, t.id)) continue; // trời mưa: chỉ ngồi bàn có dù
-    const taken = [...occupiedSeats(ctx, t.id), ...(ctx.state.restaurant.dirty[t.id] ?? [])];
+    const taken = occupiedSeats(ctx, t.id);
     if (!t.shared && taken.length > 0) continue;
     const free = Array.from({ length: t.seats }, (_, i) => i).filter((i) => !taken.includes(i));
     if (free.length < size) continue;
@@ -212,9 +229,9 @@ function freeStand(ctx: SimContext): string | null {
 function nextSpawnDelay(ctx: SimContext): number {
   const { state, content } = ctx;
   const b = content.balance;
-  const repFactor = 0.5 + (state.reputation / 5) * 1.2;
+  const repFactor = b.reputation.trafficPerStar ** (state.reputation - 1);
   const rush = b.rushHours.find((h) => state.clock.minute >= h.from && state.clock.minute < h.to)?.factor ?? 1;
-  const delay = (b.spawnInterval * randRange(state.rng, 0.6, 1.4)) / (repFactor * rush * state.traffic * modifier(ctx, 'spawnRate'));
+  const delay = (b.spawnInterval * randRange(state.rng, 0.6, 1.4)) / (repFactor * rush * state.traffic * modifier(ctx, 'spawnRate') * lampFactor(ctx));
   // Ngày vắng (uy tín thấp, mưa, lưu lượng thấp) vẫn không để quá `spawnMaxGap` phút không có ai
   return Math.min(delay, b.spawnMaxGap * randRange(state.rng, 0.7, 1));
 }
@@ -301,7 +318,7 @@ export function spawnParty(ctx: SimContext, opts: { size?: number; vip?: string;
   if (stand) {
     // Mua mang về: không xếp hàng, tới thẳng chỗ đứng rồi gọi món (đi bộ / gửi xe xong còn bước tới chỗ đứng)
     Object.assign(party, { takeaway: true, tableId: stand, seats: [0], phase: 'readyToOrder', walking: content.balance.arrival[arrivalMode(party.id)] + 1 });
-    party.patience = party.patienceMax = content.balance.service.orderPatience * modifier(ctx, 'patience');
+    party.patience = party.patienceMax = patiencePool(ctx, 1, true);
   } else if (opts.tour) {
     party.tour = true;
     party.walking = content.balance.arrival.bus; // cả đoàn xuống xe cùng lúc
@@ -351,11 +368,9 @@ export function placeOrders(ctx: SimContext, party: Party): void {
     const n = content.balance.service.partyColors;
     party.color = Array.from({ length: n }, (_, i) => i).find((i) => !used.has(i)) ?? party.id % n;
   }
-  const patience = (content.balance.foodPatience + content.balance.foodPatiencePerGuest * party.size) * modifier(ctx, 'patience');
+  // Thanh kiên nhẫn chạy tiếp (không đầy lại khi ghi món)
   party.phase = 'waitingFood';
   party.called = false;
-  party.wait = 0;
-  party.patience = party.patienceMax = patience;
 }
 
 function pay(ctx: SimContext, party: Party): void {
@@ -377,11 +392,13 @@ function pay(ctx: SimContext, party: Party): void {
   state.stats.today.tips += tip;
   state.stats.total.tips += tip;
   addXp(ctx, Math.round(total * b.xpPerCoin));
-  addReputation(ctx, b.reputation.paid + b.reputation.paidBonus * satisfaction);
+  // Thanh kiên nhẫn còn xanh: cộng điểm đủ; xuống vàng: không được cộng; xuống đỏ: trừ nhẹ
+  if (mood <= 1) addReputation(ctx, (b.reputation.paid + b.reputation.paidBonus * satisfaction) * lampRepFactor(ctx));
+  else if (mood === 3) addReputation(ctx, b.reputation.angry);
   bumpQuest(ctx, 'serve');
   if (tip > 0) bumpQuest(ctx, 'happy');
   // Khách về để lại chén dĩa dơ ở chỗ ngồi: bồi bàn phải dọn mới xếp khách mới vào được
-  if (party.tableId && !party.takeaway) state.restaurant.dirty[party.tableId] = [...(state.restaurant.dirty[party.tableId] ?? []), ...party.seats];
+  if (party.tableId && !party.takeaway) state.restaurant.dirty[party.tableId] = [...new Set([...(state.restaurant.dirty[party.tableId] ?? []), ...party.seats])];
   const visit = regularPaid(ctx, party);
   if (visit?.fav) addReputation(ctx, b.regulars.favoriteRep);
   leave(ctx, party, 'paid', total, tip);

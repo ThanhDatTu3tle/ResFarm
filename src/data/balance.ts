@@ -1,15 +1,15 @@
 import type { Balance } from './types';
 
 /** Mọi con số cân bằng nằm ở đây. Thời lượng tính bằng phút game. */
-/** 1 ngày = 22 phút thực ở x1; game chạy 07:00 → 23:00 = 960 phút game ⇒ 960 / 1320 = 8/11 phút game mỗi giây thực (1 giờ game = 82,5 giây thực). */
-const MPS = 960 / 1320;
+/** Ngày 05:00 → 23:00 = 18 giờ game = 1080 phút game = 30 phút thực ở x1 ⇒ 0,6 phút game mỗi giây thực (1 giờ game = 100 giây thực, 1 phút game ≈ 1,67 giây). */
+const MPS = 1080 / 1800;
 /** Các mốc phục vụ gốc viết theo nhịp 1.5 phút game / giây; `T` đổi thời lượng sang nhịp hiện tại (giữ nguyên số giây thực), `V` đổi tốc độ (đơn vị / phút game). */
 const SCALE = MPS / 1.5;
 const T = (n: number): number => n * SCALE;
 const V = (n: number): number => n / SCALE;
 export const balance: Balance = {
   minutesPerSecond: MPS,
-  openMinute: 7 * 60,
+  openMinute: 5 * 60,
   closeMinute: 23 * 60,
   nightMinutes: 600,
 
@@ -18,24 +18,24 @@ export const balance: Balance = {
   tutorialReward: 500,
   // Được nợ tới mức này (tiền âm); hoá đơn / phạt đẩy xuống thấp hơn thì phá sản, hết ván
   debtLimit: 500,
-  startReputation: 2.5,
+  startReputation: 1,
   // Nguyên liệu khởi đầu: theo từng phong cách quán (CuisineDef.startInventory trong cuisines.ts)
 
   // Các mốc phục vụ dưới đây đã nhân ~2.1 khi đổi minutesPerSecond 0.7 → 1.5 để giữ nhịp theo giây thực như cũ
-  spawnInterval: T(52), // ~35 giây thực một nhóm (trước khi nhân uy tín, giờ cao điểm, lưu lượng ngày)
+  spawnInterval: T(80), // ~53 giây thực một nhóm ở 1 sao (≈ 22 nhóm/ngày ở 1★, ≈ 80 ở 5★) (trước khi nhân uy tín, giờ cao điểm, lưu lượng ngày)
   // Khoảng cách tối đa giữa hai nhóm khách (phút game, ~27 giây thực): giờ nào trong ca cũng có khách dù vắng; đầu ca khách tới sau `firstGuest`
-  spawnMaxGap: T(40),
+  spawnMaxGap: T(120),
   firstGuest: T(6),
   maxQueue: 5,
   rushHours: [
-    { from: 11 * 60, to: 12 * 60, factor: 1.6 }, // cuối ca sáng
-    { from: 20 * 60, to: 21 * 60, factor: 1.6 }, // cao điểm bữa tối
-    { from: 15 * 60, to: 16 * 60, factor: 1.2 }, // khách đi chơi chiều ghé quán
+    { from: 6 * 60 + 30, to: 7 * 60 + 30, factor: 1.3 }, // khách ăn sáng trước giờ đi làm
+    { from: 10 * 60, to: 11 * 60, factor: 1.6 }, // cuối ca sáng
+    { from: 16 * 60, to: 17 * 60, factor: 1.2 }, // khách đi chơi chiều ghé quán
+    { from: 19 * 60 + 30, to: 20 * 60 + 30, factor: 1.6 }, // cao điểm bữa tối
   ],
   partySizeWeights: [0, 35, 35, 12, 12, 3, 3], // nhóm 5–6 người chỉ vừa khi đã mua bàn dài; không có thì bớt còn 4
 
   queuePatience: T(130),
-  foodPatience: T(200),
   foodPatiencePerGuest: T(50), // bàn đông chờ món lâu hơn (bưng cả bàn một lượt)
   // Ngồi ăn (phút game, 1.5 phút = 1 giây thực): 1 người 10–15 s, 2 người 15–30 s, 3–4 người 30–45 s, 5–6 người 45–60 s
   eatTime: [
@@ -51,7 +51,7 @@ export const balance: Balance = {
 
   tipRate: 0.2,
   xpPerCoin: 0.5,
-  reputation: { paid: 0.01, paidBonus: 0.03, timeout: -0.1, noFood: -0.1 }, // G10: uy tín lên chậm hơn (~0.4 sao/ngày khi phục vụ tốt) để khách quen mở dần
+  reputation: { paid: 0.015, paidBonus: 0.03, timeout: -0.11, noFood: -0.11, angry: -0.03, pointsPerUnit: 25, starCost: 50, trafficPerStar: 1.4, requires: { 4: { lamps: 2 }, 5: { kitchen: 2 } } }, // G10: uy tín lên chậm hơn (~0.4 sao/ngày khi phục vụ tốt) để khách quen mở dần
   service: {
     waiterSpeed: V(240), // người chơi đi thong thả hơn (trước 300)
     carryMax: 2,
@@ -60,11 +60,17 @@ export const balance: Balance = {
     browseTime: [T(4.5), T(10.5)], // 3–7 giây thực
     menuPatience: T(96), // ~64 giây thực
     orderPatience: T(96),
-    moodStep: T(15), // 10 giây thực mỗi bậc
+    // Thanh kiên nhẫn của khách là MỘT thanh chạy liền từ lúc ngồi xuống tới lúc có món (không reset khi đưa menu / ghi món):
+    // tổng = menu + ghi món + bưng món (+ mỗi khách thêm foodPatiencePerGuest). Chỉ tụt khi chờ nhân viên (không tụt lúc khách đọc menu).
+    servePatience: T(96),
+    // Bếp đang nấu (chưa có món ra quầy) thanh tụt chậm bằng chừng này lần; món đã ra quầy mà chưa bưng thì tụt đủ
+    kitchenDrain: 0.25,
+    // Quán dơ làm thanh tụt nhanh hơn: mỗi bàn còn chén dĩa dơ / mỗi bậc vết bẩn trên sàn cộng thêm, tối đa maxExtra
+    cleanliness: { perDirtyTable: 0.12, perStainLevel: 0.06, maxExtra: 1.5, complainAt: 0.3 },
     moodTip: [1, 0.6, 0.25, 0],
   },
   farmer: { home: { x: 1.25, z: 5.4 }, lanes: [1.25], side: [{ x: 16.75, joinZ: 8.35 }], speed: V(3.7), workTime: T(1.1) }, // chạy ~5.6 m/giây thực, làm mỗi việc ~0.7 giây
-  farm: { waterDuration: 960 + 600, dryGrowth: 0.35 }, // tưới một lần giữ ẩm 1 ngày nông trại (1080 + nightMinutes)
+  farm: { waterDuration: 1080 + 600, dryGrowth: 0.35 }, // tưới một lần giữ ẩm 1 ngày nông trại (1080 + nightMinutes)
   marketSwing: [0.8, 1.25],
   kitchen: {
     tiers: [
@@ -105,7 +111,8 @@ export const balance: Balance = {
   arrival: { walk: T(2), moto: T(4), car: T(4.5), bus: T(4), seatUnitsPerMinute: V(150) },
   takeaway: { chance: 0.3, pack: T(1) },
   umbrella: { price: 50 },
-  helpers: { hireCost: 300, names: ['Bé Mận', 'Anh Bin', 'Chị Hoa', 'Cu Tèo'], speedMul: 0.65, sickChance: 0.2 },
+  lamps: { base: 0, max: 5, prices: [150, 250, 400], eveningFrom: 18 * 60, bonus: 0.08, repBonus: 0.1 },
+  helpers: { hireCost: 300, names: ['Bé Mận', 'Anh Bin', 'Chị Hoa', 'Cu Tèo'], speedMul: 0.4, sickChance: 0.2 },
   // Người làm vườn: chậm hơn bác nông dân một chút; nghỉ cùng giờ với bác
   farmUnlock: { level: 20, tier: 3 },
   gardeners: { hireCost: 350, levels: [2, 4, 6], names: ['Cô Lài', 'Chú Tư', 'Anh Sáu'], speed: V(3.0), workTime: T(1.4), homes: [{ x: 0.2, z: 5.4 }, { x: 2.3, z: 5.4 }, { x: 1.25, z: 6.4 }] },
@@ -137,13 +144,13 @@ export const balance: Balance = {
     crewSkipLunchAbove: 0.8,
     dinnerMinutes: T(60),
     eatMinutes: T(30),
-    endDayAfter: 22 * 60, // quán đóng cửa tối là kết thúc ngày được
+    endDayAfter: 21 * 60, // quán đóng cửa tối là kết thúc ngày được
   },
-  // 3 ca: sáng 08:00–12:00, chiều 14:00–17:00, tối 19:00–22:00; ngưng nhận khách 1 giờ trước giờ đóng, khách đang ngồi được thêm 30 phút để ăn nốt
+  // 3 ca: sáng 06:00–12:00, chiều 14:00–18:00, tối 19:00–21:00; ngưng nhận khách 1 giờ trước giờ đóng (tối: 30 phút), khách đang ngồi được thêm 30 phút để ăn nốt
   shifts: [
-    { from: 8 * 60, lastCall: 11 * 60, to: 12 * 60, kickOut: 12 * 60 + 30 },
-    { from: 14 * 60, lastCall: 16 * 60, to: 17 * 60, kickOut: 17 * 60 + 30 },
-    { from: 19 * 60, lastCall: 21 * 60, to: 22 * 60, kickOut: 22 * 60 + 30 },
+    { from: 6 * 60, lastCall: 11 * 60, to: 12 * 60, kickOut: 12 * 60 + 30 },
+    { from: 14 * 60, lastCall: 17 * 60, to: 18 * 60, kickOut: 18 * 60 + 30 },
+    { from: 19 * 60, lastCall: 20 * 60 + 30, to: 21 * 60, kickOut: 21 * 60 + 30 },
   ],
-  stains: { perShift: 3, max: 10, maxLevel: 3, patiencePerLevel: 0.015, minPatience: 0.8 },
+  stains: { perShift: 3, max: 10, maxLevel: 3 },
 };

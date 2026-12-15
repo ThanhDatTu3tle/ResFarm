@@ -1,3 +1,4 @@
+import type { CartStyle } from '../../../data/cartstyle';
 import { maxEnergyOf } from '../../../sim/systems/crew';
 import * as THREE from 'three';
 import { orderColor, partyColor } from '../../colors';
@@ -11,9 +12,9 @@ import { makeCashierStaff, makeCook, makeHelperPerson, makeMenuStand, makePet, m
 import { isManager, ZONE_GOOD, ZONE_MAX, ZONE_RADIUS, zoneTables } from '../../../sim/systems/helpers';
 import { policePending } from '../../../sim/systems/events';
 import { animateProp, makeProp } from '../props';
-import { activeTables, moodOf, PEEK } from '../../../sim/systems/customers';
+import { activeTables, messRate, moodOf, PEEK } from '../../../sim/systems/customers';
 import { hasShipper } from '../../../sim/systems/market';
-import { greetSpot, isReserved, menuStandSpot, needOf } from '../../../sim/systems/service';
+import { cleanNeed, greetSpot, isReserved, menuStandSpot, needOf } from '../../../sim/systems/service';
 import { adultShape, animateCreature, animatePerson, LOOKS, makeBush, makeDish, makePerson, makeTakeawayBag, randomShape, TAKEAWAY_BAG } from '../models';
 import { buildSeat, counterExtras, decorateInterior, seatStyle, signText, tableExtras, type InteriorAnimator } from '../cuisine';
 import { buildPochaStool, buildPochaTable, koreaClutter, japanClutter, buildStreetGround, buildStreetKitchen, HUTIEU_NAME, HUTIEU_POLE, makeStoneBench, oldWallLamps, STONE_BENCH, streetClutter, standingSign, streetSpots } from '../street';
@@ -21,7 +22,7 @@ import { buildNeighborhood } from '../neighborhood';
 import { buildRattanArmchair, buildSpindleChair, buildTurnedTable } from '../furniturevn';
 import { FLOOR_TILE, floorTexture, MURAL_H, MURAL_W, muralTexture, WALL_TILE, wallTileTexture } from '../floortex';
 import { mergeAdded, mergeStatic } from '../merge';
-import { countryOf } from '../../../sim/helpers';
+import { countryOf, lampsOf } from '../../../sim/helpers';
 import { HOLD_MS, type Area, type Env, type Pick } from '../stage';
 import { Bar3D, blinkLeds, bubbleSprite, emojiSprite, G, group, ledFrame, mesh, seeded, setDishArt, speechSprite, textSprite, toon, paintSeason } from '../toon';
 import { CALM_CARTS, calmIf } from '../calm';
@@ -102,6 +103,7 @@ interface PartyFx {
 /** Seed hình ảnh theo id bàn (mỗi bàn gỗ lệch một kiểu, cố định giữa các lần tải). */
 const seedOf = (id: string) => [...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7);
 const TAKEAWAY_LINE = 'Em mua mang về anh/chị ơi!';
+const CLEAN_LINE = 'Dọn bàn cho anh/chị đi em ơi!';
 const UNIT = 55; // số đơn vị toạ độ 2D ứng với 1 mét trong cảnh
 
 /** Bảng tên khách quen: nền kem viền hồng, tên + dãy tim. */
@@ -195,6 +197,12 @@ setDishArt(dishIconUrl);
 /** Icon món trong bong bóng: ảnh chụp model 3D của món (bubbleSprite nhận dạng tiền tố dish:), emoji làm dự phòng. */
 function dishBubbleIcon(content: { recipes: { get(id: string): { icon: string } } }, recipeId: string): string {
   return `dish:${recipeId}~${content.recipes.get(recipeId).icon}`;
+}
+
+/** Màu xe đang xem thử (bảng tuỳ chỉnh xe): dựng lại quán sẽ dùng màu này thay cho màu đã mua. */
+let cartPreviewStyle: CartStyle | null = null;
+export function setCartPreviewStyle(style: CartStyle | null): void {
+  cartPreviewStyle = style;
 }
 
 export class RestaurantArea implements Area {
@@ -347,7 +355,7 @@ export class RestaurantArea implements Area {
       const oldWall = this.cart && countryOf(game.ctx) === 'vn';
       buildStreetGround(ground, this.dims(), this.mats, oldWall, this.jpCart, this.krCart, this.calmed()); // xe đẩy Việt: bức tường cũ thay dãy nhà phố
       mergeStatic(ground, false);
-      if (oldWall) this.wallLamps = oldWallLamps(this.root, this.dims());
+      if (oldWall) this.wallLamps = oldWallLamps(this.root, this.dims(), lampsOf(this.game.ctx));
     const kind = curbCart(game.content, game.state);
     const clutter = kind && CURB_CART.clutter[kind];
     if (clutter) (this.jpCart ? japanClutter : this.krCart ? koreaClutter : streetClutter)(this.root, this.wx((clutter.x1 + clutter.x2) / 2), this.wz((clutter.y1 + clutter.y2) / 2));
@@ -434,6 +442,8 @@ export class RestaurantArea implements Area {
       kitchenExtra: this.kitchenExtra,
       wallH: WALL_H,
       curb: !!curbCart(game.content, game.state),
+      lamps: lampsOf(game.ctx),
+      lampMax: game.content.balance.lamps.max,
       japan: this.jpCart,
       korea: this.krCart,
       kitchenCenter: this.plan === 'L' ? this.wx(76) : undefined,
@@ -1089,7 +1099,7 @@ export class RestaurantArea implements Area {
   private buildStreetChefs(): void {
     const staff = this.game.state.restaurant.staff.map((s) => this.game.content.staff.get(s.id));
     this.rainShelter = { x1: 0, x2: 0, z1: 0, z2: 0, y: 0 };
-    this.streetAnim = buildStreetKitchen(this.root, this.dims(), this.mats, staff.length, this.rainShelter, this.game.state.restaurant.kitchenTier, this.cart ? (this.game.content.lines.get(this.game.state.line).cart.kind ?? 'hutieu') : 'snail', { hasHaCao: () => this.game.state.menu.unlocked.includes('ha_cao') });
+    this.streetAnim = buildStreetKitchen(this.root, this.dims(), this.mats, staff.length, this.rainShelter, this.game.state.restaurant.kitchenTier, this.cart ? (this.game.content.lines.get(this.game.state.line).cart.kind ?? 'hutieu') : 'snail', { hasHaCao: () => this.game.state.menu.unlocked.includes('ha_cao'), hasDish: (id) => this.game.state.menu.unlocked.includes(id), style: cartPreviewStyle ?? this.game.state.profile.cartStyle });
     this.buildPass();
     this.buildWaiter();
     const spots = streetSpots(this.dims(), this.cartKind()).chefs;
@@ -1112,6 +1122,14 @@ export class RestaurantArea implements Area {
 
   /** Quầy ra món: bếp nấu xong đặt đĩa ở đây, đèn giữ nóng phía trên, chuông báo khi có món chờ. */
   /** Kiểu xe đẩy đang bán (giai đoạn lề đường), null = không phải xe đẩy. */
+  /** Giữa xe đẩy theo toạ độ thế giới (camera lướt tới khi bấm xe). */
+  cartCenter(): { x: number; z: number } | null {
+    const kind = this.cartKind();
+    if (!kind) return null;
+    const c = streetSpots(this.dims(), kind).cart;
+    return { x: c.x + this.root.position.x, z: c.z + this.root.position.z };
+  }
+
   private cartKind(): StreetCartKind | null {
     return this.cart ? (this.game.content.lines.get(this.game.state.line).cart.kind ?? 'hutieu') : null;
   }
@@ -1144,6 +1162,25 @@ export class RestaurantArea implements Area {
       if (this.jpCart) buildWoodTable(g, Math.max(1.1, w), 0.8, top, this.wood, 7);
       else if (this.krCart) buildInoxTable(g, Math.max(1.1, w), 0.8, top, 7);
       else buildPlasticTable(g, Math.max(1.1, w), 0.8, top, { top: toon(calmIf(this.calmed(), 0xd9342b, 'medium')), base: toon(calmIf(this.calmed(), 0xa8261f, 'medium')) }, 7);
+      if (!this.jpCart && !this.krCart) {
+        // Chai lọ gia vị trên bàn (low-poly): tương ớt, xì dầu, nước mắm, tiêu + ống đũa, dồn về mép trái bàn để chừa chỗ đặt đĩa
+        const bw = Math.max(1.1, w);
+        const bottles: [number, number, number, number, number][] = [
+          [0xd9342b, 0x3f8f3f, 0.2, 0.062, 0], // tương ớt
+          [0x3a2418, 0xd9342b, 0.2, 0.058, 0], // xì dầu
+          [0xc77d36, 0xf3efe6, 0.18, 0.056, 0], // nước mắm
+          [0xf3efe6, 0x2a2a2a, 0.12, 0.05, 1], // lọ tiêu
+        ];
+        bottles.forEach(([body, cap, h, rad, shaker], i) => {
+          const b = group(g, { p: [-bw / 2 + 0.14 + i * 0.17, top + 0.05, -0.27 + (i % 2) * 0.1], r: [0, i * 0.7, 0], s: 1.5 });
+          mesh(b, G.cyl(rad, rad * 1.1, h, 6), body, { p: [0, h / 2, 0] });
+          if (!shaker) mesh(b, G.cyl(rad * 0.45, rad * 0.7, 0.05, 6), body, { p: [0, h + 0.025, 0] });
+          mesh(b, G.cyl(rad * 0.55, rad * 0.55, 0.035, 6), cap, { p: [0, h + (shaker ? 0.018 : 0.065), 0], cast: false });
+        });
+        const cup = group(g, { p: [-bw / 2 + 0.14 + 4 * 0.17, top + 0.05, -0.27], s: 1.4 });
+        mesh(cup, G.cyl(0.06, 0.05, 0.1, 6), 0xe8e2d4, { p: [0, 0.05, 0] }); // ống đũa
+        for (let k = 0; k < 4; k++) mesh(cup, G.cyl(0.005, 0.005, 0.18, 4), 0xc77d36, { p: [(k - 1.5) * 0.02, 0.15, 0], r: [0, 0, (k - 1.5) * 0.08], cast: false });
+      }
       this.passBell = emojiSprite('🔔', 0.5);
       this.passBell.position.set(0, PASS_TOP + 1.35, 0);
       g.add(this.passBell);
@@ -1352,7 +1389,10 @@ export class RestaurantArea implements Area {
     const orders = this.game.state.restaurant.orders;
     const servedOf = (p: { orderIds: number[] }) => p.orderIds.filter((id) => orders.find((o) => o.id === id)?.status === 'served').length;
     const firstOrder = (p: { orderIds: number[] }) => (p.orderIds.length ? Math.min(...p.orderIds) : Infinity);
+    // Quán dơ (bàn còn chén dĩa, sàn bẩn): khách đang ngồi chê bai - thanh kiên nhẫn của họ tụt nhanh hơn trong sim (messRate)
+    const messy = messRate(this.game.ctx) - 1 >= this.game.content.balance.service.cleanliness.complainAt;
     for (const p of parties) {
+      if (messy && p.tableId && !p.takeaway && p.phase !== 'queue' && p.phase !== 'eating' && !(p.walking ?? 0)) this.complain(p.id, COMPLAIN.mess, env.t);
       const was = this.prevPhase.get(p.id);
       const served = servedOf(p);
       const wasServed = this.prevServed.get(p.id) ?? served;
@@ -1414,7 +1454,7 @@ export class RestaurantArea implements Area {
     const need = needOf(party);
     let main = '';
     // Khách đang đi vào chỗ: ngồi xuống rồi mới giơ tay xin menu
-    if (party.phase === 'seated') main = arrived && !(party.walking ?? 0) ? '📖' : '';
+    if (party.phase === 'seated') main = arrived && !(party.walking ?? 0) ? (party.dirty ? '🧹' : '📖') : '';
     else if (party.phase === 'browsing') main = '💭';
     else if (party.phase === 'readyToOrder') main = '📝'; // chọn xong, chờ ghi món (ghi xong mới hiện mặt cười / tâm trạng)
     else if (party.phase === 'waitingFood') main = MOOD_FACES[moodOf(ctx, party)];
@@ -1440,9 +1480,18 @@ export class RestaurantArea implements Area {
     }
 
     // Khách mua mang về: nói to cho bồi bàn biết mình không ngồi ăn
-    const shout = !!party.takeaway && party.phase === 'readyToOrder' && arrived && !(party.walking ?? 0);
+    const takeawayShout = !!party.takeaway && party.phase === 'readyToOrder' && arrived && !(party.walking ?? 0);
+    // Ngồi vào bàn chưa dọn: đòi dọn bàn
+    const cleanShout = cleanNeed(party) && arrived;
+    const shout = takeawayShout || cleanShout;
+    const shoutLine = cleanShout ? CLEAN_LINE : TAKEAWAY_LINE;
+    if (fx.speech && fx.speech.userData.line !== shoutLine) {
+      fx.holder.remove(fx.speech);
+      fx.speech = null;
+    }
     if (shout && !fx.speech) {
-      fx.speech = speechSprite(TAKEAWAY_LINE, 0.2);
+      fx.speech = speechSprite(shoutLine, 0.2);
+      fx.speech.userData.line = shoutLine;
       fx.speech.position.set(0, 0.5, 0);
       fx.holder.add(fx.speech);
     } else if (!shout && fx.speech) {
@@ -1456,7 +1505,7 @@ export class RestaurantArea implements Area {
     // Kích thước gốc của bong bóng (lúc dựng) để nhún theo tỉ lệ mà không cộng dồn
     const base = (sprite: THREE.Sprite) => (sprite.userData.base ??= sprite.scale.clone()) as THREE.Vector3;
     if (fx.main) {
-      const k = need ? beat : 1;
+      const k = need || cleanNeed(party) ? beat : 1;
       fx.main.scale.copy(base(fx.main)).multiplyScalar(k);
       fx.main.material.opacity = party.called ? 0.55 : 1;
     }
@@ -2773,10 +2822,10 @@ export class RestaurantArea implements Area {
     for (const [key, actor] of this.actors) {
       if (!seen.has(key)) actor.leaving = true;
       if (actor.leaving && !actor.exitSet) {
-        // Ra về: ra cửa, rồi tới xe của nhóm (bãi giữ xe) hoặc đi bộ dọc vỉa hè
+        // Ra về: ra cửa, rồi tới xe của nhóm (bãi giữ xe) hoặc đi bộ dọc vỉa hè. Khách mua mang về đứng ngay trước xe: đi thẳng tới chỗ xe (như lúc tới), không vòng ra lối đi giữa các hàng xe - trước đây họ chạy ra tận mép trái rồi quay ngược lại
         actor.exitSet = true;
         const out = this.curb.exitOf(Number(key.split(':')[0]));
-        actor.via = actor.takeaway ? out.slice(0, -1) : [...(actor.out && actor.atOut ? [actor.out] : []), this.door, ...out.slice(0, -1)];
+        actor.via = actor.takeaway ? [] : [...(actor.out && actor.atOut ? [actor.out] : []), this.door, ...out.slice(0, -1)];
         [actor.tx, actor.tz] = out[out.length - 1];
       }
       const pos = actor.g.position;
@@ -2897,6 +2946,7 @@ function tossWok(w: Wok, chef: THREE.Group, t: number, cooking: boolean): void {
 const COMPLAIN = {
   menu: ['Ủa, bàn tui vô trước mà chưa có menu nữa!', 'Ê, tới trước mà sao chưa đưa menu?', 'Bàn kia mới vô mà có menu rồi kìa!'],
   order: ['Chời, chọn xong nãy giờ mà chưa ai ghi món!', 'Bàn tui gọi trước mà, ghi giùm cái!', 'Sao ghi món bàn kia trước vậy ta?'],
+  mess: ['Quán gì mà dơ quá vậy!', 'Bàn ghế bẩn quá trời luôn…', 'Sàn nhà dơ vậy ai dám ngồi ăn!', 'Ôi, dơ quá, mất hết ngon!'],
   food: ['Chời ơi người ta vô trước mà sao giờ chưa có đồ ăn nữa!', 'Ủa, bàn sau có món trước luôn hả?', 'Tui gọi trước mà, đói quá trời!'],
 } as const;
 

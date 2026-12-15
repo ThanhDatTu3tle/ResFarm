@@ -487,7 +487,6 @@ export interface Balance {
   /** Trọng số cỡ nhóm khách, chỉ số mảng = số người. */
   partySizeWeights: number[];
   queuePatience: number;
-  foodPatience: number;
   foodPatiencePerGuest: number;
   /** Thời gian ngồi ăn [ngắn nhất, dài nhất] theo số khách (phần tử i = nhóm i + 1 người). */
   eatTime: [number, number][];
@@ -495,7 +494,22 @@ export interface Balance {
   traffic: { normal: [number, number]; festival: [number, number] };
   tipRate: number;
   xpPerCoin: number;
-  reputation: { paid: number; paidBonus: number; timeout: number; noFood: number };
+  reputation: {
+    paid: number;
+    paidBonus: number;
+    timeout: number;
+    noFood: number;
+    /** Khách trả tiền khi thanh kiên nhẫn đã xuống đỏ: trừ nhẹ (xuống vàng thì không được cộng). */
+    angry: number;
+    /** Đổi đơn vị cũ (sao) của các lệnh cộng uy tín sang điểm uy tín. */
+    pointsPerUnit: number;
+    /** Điểm cần để lên từ 1★ sang 2★; mỗi sao sau gấp đôi. */
+    starCost: number;
+    /** Số khách mỗi sao nhân lên bấy nhiêu lần (1★ = 1). */
+    trafficPerStar: number;
+    /** Điều kiện kèm để vào sao đó: số bóng đèn / cấp bếp tối thiểu. */
+    requires: Record<number, { lamps?: number; kitchen?: number }>;
+  };
   /** Khâu phục vụ (người chơi đóng vai bồi bàn). */
   service: {
     /** Tốc độ đi của bồi bàn: đơn vị mặt bằng (55 = 1 mét) mỗi phút game. */
@@ -513,7 +527,9 @@ export interface Balance {
     /** Khách chờ được tới ghi món bao lâu thì bỏ về. */
     orderPatience: number;
     /** Món đã ra quầy mà chưa mang tới: cứ chừng này phút khách tụt một bậc tâm trạng; quá bậc cuối thì bỏ về. */
-    moodStep: number;
+    servePatience: number;
+    kitchenDrain: number;
+    cleanliness: { perDirtyTable: number; perStainLevel: number; maxExtra: number; complainAt: number };
     /** Hệ số tip theo tâm trạng: vui vẻ, bình thường, chán nản, tức giận. */
     moodTip: [number, number, number, number];
   };
@@ -609,6 +625,8 @@ export interface Balance {
   takeaway: { chance: number; pack: number };
   /** Dù che mưa của quán lề đường: giá mỗi cây (xu). */
   umbrella: { price: number };
+  /** Bóng đèn quán: mặc định `base` bóng, mua thêm tới `max` (giá bóng thứ base+1.. theo `prices`); từ phút `eveningFrom` mỗi bóng thêm cộng `bonus` (0.08 = +8%) vào lượng khách. */
+  lamps: { base: number; max: number; prices: number[]; eveningFrom: number; bonus: number; repBonus: number };
   helpers: { hireCost: number; names: string[]; speedMul: number; sickChance: number };
   /** Người làm vườn: giá thuê, cấp mở từng chỗ (chỗ thứ i mở ở cấp levels[i]), tên, tốc độ (m/phút game), phút làm 1 việc, chỗ đứng chờ. */
   /** Nông trại khoá tới khi người chơi đủ cấp + quán đủ hạng (ẩn khu, bác nông dân, nhiệm vụ nông trại). */
@@ -657,7 +675,7 @@ export interface Balance {
   /** to = giờ đóng cửa (khách chưa gọi món về); kickOut = giờ khách đang ăn / chờ món phải về hết. */
   shifts: { from: number; lastCall: number; to: number; kickOut: number }[];
   /** Vết bẩn trên sàn: mỗi ca xong thêm perShift vết (vết cũ bẩn thêm 1 bậc), tối đa max; mỗi bậc bẩn bớt patiencePerLevel kiên nhẫn. */
-  stains: { perShift: number; max: number; maxLevel: number; patiencePerLevel: number; minPatience: number };
+  stains: { perShift: number; max: number; maxLevel: number };
 }
 
 // ---------- Khách quen (F2) ----------

@@ -1,5 +1,6 @@
 import type { RngState } from '../core/rng';
 import type { GardenerJob } from '../data/farmhands';
+import type { CartStyle } from '../data/cartstyle';
 import { DEFAULT_LINE, siteCuisine, defaultDecor, lineRecipes, roomFor, type Content, type CuisineId, type ShopStage, type DecorSlot, type ItemStack, type MillType, type SlotType } from '../data';
 
 /**
@@ -45,7 +46,7 @@ export interface GameState {
   regulars: Record<string, RegularState>;
   /** Quán của riêng mình: tên quán, thú cưng đang nuôi và các con đã nhận nuôi. */
   /** pets = đã nhận nuôi; petsOut = đang ở quán (giai đoạn 15: nhiều con cùng lúc - cả chó lẫn mèo). */
-  profile: { name: string; pets: string[]; petsOut: string[] };
+  profile: { name: string; pets: string[]; petsOut: string[]; /** Màu xe đẩy người chơi chọn (thiếu = màu gốc). */ cartStyle?: CartStyle; /** Mẫu màu xe đã mua ("ô:chỉ số"). */ cartOwned?: string[] };
   /** Hệ số giá chợ hôm nay theo từng nguyên liệu. */
   market: { priceFactor: Record<string, number> };
   weather: { id: string; minutesLeft: number };
@@ -131,6 +132,8 @@ export interface Party {
    * đã có bàn: đang đi từ cửa vào chỗ ngồi (chưa cần menu, không mất kiên nhẫn). Không có / 0 = đã tới.
    */
   walking?: number;
+  /** Ngồi vào bàn còn chén dĩa dơ: khách đòi dọn bàn, dọn xong mới mang menu được. */
+  dirty?: boolean;
   /** Khách trong đoàn du lịch (sự kiện xe du lịch): tới bằng minibus đỗ trước quán. */
   tour?: boolean;
   /** Khách mua mang về (hạng lề đường): đứng ở chỗ đứng (tableId = take1 / take2), ghi món rồi nhận túi, không ăn tại chỗ. */
@@ -405,6 +408,8 @@ export interface RestaurantState {
   lots?: { cleared: number; clearing?: { lot: number; left: number } };
   /** Dù che mưa (quán lề đường): số cây đã mua + các bàn đang dựng dù (chưa mua = không có). */
   umbrellas?: { owned: number; open: string[] };
+  /** Số bóng đèn đang sáng ở quán (bóng đèn treo tường / trần). Thiếu = `balance.lamps.base`; mua thêm bằng `lamp/buy`, mỗi bóng thêm tăng khách buổi tối. */
+  lamps?: number;
   /** Chén dĩa dơ khách để lại: tableId -> các ghế còn dơ. Ghế dơ không xếp khách được tới khi dọn. */
   dirty: Record<string, number[]>;
   /** Vết bẩn trên sàn (toạ độ mặt bằng), level 1..maxLevel. */

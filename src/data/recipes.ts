@@ -14,13 +14,13 @@ import type { CuisineId, RecipeDef } from './types';
  */
 const COOK_EASY = 8;
 const COOK_HARD = 40;
-const COOK_SECONDS: [number, number] = [4, 10];
+const COOK_SECONDS: [number, number] = [6, 15]; // bếp trưởng (tay nghề cao nhất) nấu mất chừng này giây thực; bếp phó, bếp phụ chậm hơn theo `StaffDef.speed`
 const HEAD_CHEF_SPEED = 1.6;
-const MINUTES_PER_SECOND = 960 / 1320; // = balance.minutesPerSecond (1 ngày 07:00–23:00 = 22 phút thực)
+const MINUTES_PER_SECOND = 1080 / 1800; // = balance.minutesPerSecond (1 giờ game = 100 giây thực, 1 ngày 05:00–23:00 = 30 phút thực)
 function cookMinutes(difficulty: number): number {
   const k = Math.max(0, Math.min(1, (difficulty - COOK_EASY) / (COOK_HARD - COOK_EASY)));
   const seconds = COOK_SECONDS[0] + k * (COOK_SECONDS[1] - COOK_SECONDS[0]);
-  return Math.round(seconds * MINUTES_PER_SECOND * HEAD_CHEF_SPEED * 10) / 10;
+  return Math.round(seconds * MINUTES_PER_SECOND * HEAD_CHEF_SPEED * 100) / 100;
 }
 
 function dish(cuisine: CuisineId, id: string, name: string, icon: string, ingredients: string, cookTime: number, price: number, level: number, cost: number, popularity?: number): RecipeDef {

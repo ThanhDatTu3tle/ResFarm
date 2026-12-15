@@ -17,7 +17,7 @@ export const GUIDE: GuidePage[] = [
     title: 'Chào mừng tới Quán Nhà Vườn',
     points: [
       'Bạn là **chủ quán kiêm bồi bàn**: đón khách, bưng món, trồng rau nuôi gà, đi chợ.',
-      'Một ngày từ 07:00 tới 23:00, chừng **22 phút** chơi. Quán mở 3 ca: **08:00–12:00**, **14:00–17:00** và **19:00–22:00**.',
+      'Một ngày từ 05:00 tới 23:00, chừng **30 phút** chơi. Quán mở 3 ca: **06:00–12:00**, **14:00–18:00** và **19:00–21:00**.',
       'Khách vui thì trả tiền + tip, quán lên **uy tín ⭐** và **cấp**, mở được món mới, nâng hạng quán, nâng hạng bếp.',
       'Thẻ **nhiệm vụ** cạnh số tiền dẫn bạn đi từng bước - làm theo là quen tay.',
     ],

@@ -2,7 +2,7 @@ import { itemIcon } from './three/itemicons';
 import { seasons, weekdays } from '../data/calendar';
 import { partyColor, TAKEOUT_COLOR } from './colors';
 import { defOf } from '../sim/systems/events';
-import { canAfford, craftableCount } from '../sim/helpers';
+import { canAfford, craftableCount, starProgress } from '../sim/helpers';
 import type { RecipeDef } from '../data';
 import { calendarOf } from '../sim/calendar';
 import { readyOrders } from '../sim/systems/service';
@@ -90,7 +90,7 @@ export function hudHtml(game: Game, ui: UiState, moneyShown: number): string {
       : lunch
         ? `<span class="tag closed" title="Giờ nghỉ: đi chợ, ra nông trại; mở lại lúc ${clockText(nextShift.from)}">Nghỉ trưa</span>`
         : `<span class="tag closed" title="${nextShift ? `Quán mở cửa lúc ${clockText(nextShift.from)}` : 'Quán đã đóng cửa'}">Đóng cửa</span>`;
-  // Sau 22:00 (quán đã đóng, cả đội ở chợ): cho kết thúc ngày sớm
+  // Sau 21:00 (quán đã đóng, cả đội ở chợ): cho kết thúc ngày sớm
   const endDay =
     open && state.clock.minute >= b.crew.endDayAfter
       ? `<button class="end-day"${cmd({ type: 'day/end' })} title="Đi ngủ sớm, sang màn tổng kết ngày">🌙 Kết thúc ngày</button>`
@@ -103,7 +103,7 @@ export function hudHtml(game: Game, ui: UiState, moneyShown: number): string {
           ${levelBadge(state.level, state.xp / xpForLevel(state.level))}
           <div class="hud-stack">
             <span class="stat money" data-key="money"><span class="num">${moneyText(moneyShown)}</span>${COIN}</span>
-            <span class="stat rep" title="Uy tín của quán">⭐ ${state.reputation.toFixed(1)}</span>
+            <span class="stat rep" title="${esc(repTitle(game))}">⭐ ${state.reputation.toFixed(1)}</span>
           </div>
           ${trophyButton(game, ui)}
         </div>
@@ -163,7 +163,7 @@ export function moneyText(amount: number): string {
 /** Bảng mở bằng nút tròn dọc bên phải dưới bánh răng (chỉ icon); các bảng còn lại nằm ở thanh dưới. */
 export const SIDE_PANELS = ['farm', 'farmhands', 'restaurant', 'crew'];
 /** Bảng không có nút trên thanh dưới: Thành tựu (nút 🏆 cạnh tiền / uy tín), Chợ (bấm sạp ngoài chợ mới mở). */
-export const OFF_BAR = [...SIDE_PANELS, 'achievements', 'market', 'lot', 'umbrella'];
+export const OFF_BAR = [...SIDE_PANELS, 'achievements', 'market', 'lot', 'umbrella', 'cart', 'lamp'];
 
 /** Nút 🏆 Thành tựu nằm chung cụm cấp + tiền + uy tín (góc trái trên). */
 function trophyButton(game: Game, ui: UiState): string {
@@ -350,7 +350,7 @@ const GUIDE: [string, string][] = [
   ['⚡', 'Mỗi người trong đội có 30 năng lượng, làm việc là tốn; cạn là xỉu. Giờ nghỉ trưa và tối cả đội ra chợ ăn hàng rong (tự chọn món), ăn xong bạn thanh toán hoá đơn. Lúc đó quán / nông trại tạm nghỉ. Xem bảng Nhân viên.'],
   ['📖', 'Thực đơn: bật món còn đủ nguyên liệu. Hết nguyên liệu khách sẽ bỏ về.'],
   ['🛒', 'Siêu thị: đổi sàn, sơn tường, bàn ghế, mua trang thiết bị và sắp xếp lại bàn.'],
-  ['🌙', 'Ngày chạy 07:00–23:00. Quán mở 3 ca: 08:00–12:00, 14:00–17:00 và 19:00–22:00. Sau 22:00 có nút "Kết thúc ngày" để đi ngủ sớm. Hết ngày xem tổng kết; ban đêm cây vẫn lớn.'],
+  ['🌙', 'Ngày chạy 05:00–23:00. Quán mở 3 ca: 06:00–12:00, 14:00–18:00 và 19:00–21:00. Sau 21:00 có nút "Kết thúc ngày" để đi ngủ sớm. Hết ngày xem tổng kết; ban đêm cây vẫn lớn.'],
 ];
 
 export function settingsHtml(ui: UiState, prefs: { music: boolean; sfx: boolean }, cuisine?: string): string {
@@ -613,4 +613,12 @@ function eventTag(game: Game): string {
   if (e.status === 'scheduled') return def.announce ? `<div class="event-tag" title="${esc(def.name)}">${def.icon} ${esc(def.name)} ~${clockText(e.at)}</div>` : '';
   const left = def.kind === 'modifier' ? ` · còn ${Math.ceil(e.minutesLeft)}'` : ' đang ở quán';
   return `<div class="event-tag active" title="${esc(def.start)}">${def.icon} ${esc(def.name)}${left}</div>`;
+}
+
+/** Chú thích ô uy tín: sao hiện tại, điểm tới sao kế tiếp và điều kiện kèm còn thiếu. */
+function repTitle(game: Game): string {
+  const p = starProgress(game.ctx);
+  if (p.star >= 5) return 'Uy tín tối đa 5★';
+  const line = `Uy tín ${p.star}★ - ${p.have}/${p.need} điểm lên ${p.star + 1}★. Khách hài lòng cộng điểm, khách bỏ về trừ nhiều hơn.`;
+  return p.block ? `${line} ${p.block} mới lên được.` : line;
 }

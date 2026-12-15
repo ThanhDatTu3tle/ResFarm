@@ -2,6 +2,7 @@ import type { EventBus } from '../core/events';
 import type { Content, SlotType, MillType } from '../data';
 import type { DayStats, GameState, FarmerTaskKind, HelperJob } from './state';
 import type { GardenerJob } from '../data/farmhands';
+import type { CartSlot, CartStyle } from '../data/cartstyle';
 
 /** Ngữ cảnh truyền cho mọi system / handler. */
 export interface SimContext {
@@ -28,6 +29,7 @@ export type Command =
   | { type: 'quest/claim' }
   | { type: 'profile/rename'; name: string }
   | { type: 'profile/renameOwner'; name: string }
+  | { type: 'cart/buy'; picks: CartStyle }
   | { type: 'pet/adopt'; petId: string }
   | { type: 'pet/set'; petId: string; out: boolean }
   | { type: 'prop/buy'; propId: string }
@@ -65,6 +67,7 @@ export type Command =
   | { type: 'service/mop'; stainId: number }
   /** Dù che mưa (quán lề đường): mua thêm 1 cây · bồi bàn đẩy dù ra bàn / thu dù về. */
   | { type: 'umbrella/buy' }
+  | { type: 'lamp/buy' }
   | { type: 'umbrella/open'; tableId: string }
   | { type: 'umbrella/close'; tableId: string }
   | { type: 'contract/deliver'; contractId: number }
@@ -184,6 +187,9 @@ export interface SimEvents {
   'lot/cleared': { lot: number };
   /** Bếp lên hạng / thuê / cho nghỉ đầu bếp: cảnh quán cần dựng lại gian bếp. */
   'kitchen/changed': { tier: number; chefs: number };
+  /** Người chơi đổi màu xe đẩy: cảnh quán cần dựng lại xe. */
+  'cart/styled': { slot: CartSlot };
+  'lamp/bought': { count: number };
   /** Đơn đặt hàng vừa giao xong / hết hạn. */
   'contract/done': { id: number; reward: number };
   'shipper/left': { id: number; until: number };

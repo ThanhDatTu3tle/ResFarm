@@ -32,14 +32,14 @@ import { billHtml, buyHtml, dayEndHtml, lowStock, mealHtml, moneyText, renameHtm
 import { memberOf, reviveCostOf } from '../sim/systems/crew';
 import { farmUnlocked } from '../sim/helpers';
 import { farmerBlocked } from '../sim/systems/farmer';
-import { autoServeCommands, needOf } from '../sim/systems/service';
+import { autoServeCommands, cleanNeed, needOf } from '../sim/systems/service';
 import { resale } from '../sim/systems/home';
 import { bump, Counter, floatText, flyIcon, fxLayer } from './juice';
 import { panels, type UiState } from './panels';
 import { FarmArea } from './three/areas/farm';
 import { GreenhouseArea } from './three/areas/greenhouse';
 import { MarketArea } from './three/areas/market';
-import { RestaurantArea } from './three/areas/restaurant';
+import { RestaurantArea, setCartPreviewStyle } from './three/areas/restaurant';
 import { StallArea } from './three/areas/stall';
 import { Stage, type Area, type Pick } from './three/stage';
 import { portraitHtml } from './three/portraits';
@@ -146,7 +146,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     }
   } else if (preview || visit) {
     // Xem trước / thăm quán (F2): tua tới giữa ca sáng, bồi bàn tự phục vụ để quán có khách đang ngồi ăn
-    for (let m = 0; m < 110; m++) {
+    for (let m = 0; m < content.balance.shifts[0].from - content.balance.openMinute + 110; m++) {
       previewAuto(game);
       game.tick(1);
     }
@@ -565,13 +565,37 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     if (e.heartUp || e.gift) sound.play('levelup');
   });
   // Quán lên hạng: phòng to hơn nên dựng lại cả khu quán
-  const rebuildRestaurant = () => {
+  const rebuildRestaurant = (keepView = false) => {
     const next = new RestaurantArea(game);
     next.onPaid = restaurant.onPaid;
     restaurant.dispose();
-    stage.replaceArea(restaurant, next);
+    stage.replaceArea(restaurant, next, keepView);
     restaurant = next;
   };
+  // Camera khi bấm xe: nhìn từ trước, đủ cao + xa để thấy trọn mái bạt; điểm nhìn lệch sang phải xe vì bảng bên phải che một phần
+  const CART_VIEW: [number, number, number] = [0.4, 3.0, 6.3];
+  const CART_LOOK: [number, number] = [0.7, 0.4];
+  // Sạp ốc cao 4,8 m và rộng hơn xe đẩy nên lùi xa + nhìn cao hơn mới thấy trọn mái
+  const focusCart = (c: { x: number; z: number }) => {
+    const oc = game.content.lines.get(game.state.line).cart.kind === 'oc';
+    if (oc) stage.focusAt(c.x + 0.8, c.z + 0.2, [0.4, 4.4, 10.8], false, 2.4);
+    else stage.focusAt(c.x + CART_LOOK[0], c.z + CART_LOOK[1], CART_VIEW, false, 1.3);
+  };
+  // Chỉ bản dev: ?cartprev=awning:5,cloth:1 (kèm ?tab=cart) mở sẵn bảng tuỳ chỉnh xe với màu xem thử, camera đã lại gần xe
+  if (import.meta.env.DEV && params.has('tab') && params.get('tab') === 'cart') {
+    const pv: Record<string, number> = {};
+    for (const part of (params.get('cartprev') ?? '').split(',')) {
+      const [k, v] = part.split(':');
+      if (k && v !== undefined) pv[k] = Number(v);
+    }
+    if (Object.keys(pv).length) {
+      ui.cartPreview = pv;
+      setCartPreviewStyle(pv);
+      rebuildRestaurant();
+    }
+    const c = restaurant.cartCenter();
+    if (c) setTimeout(() => focusCart(c), 1200);
+  }
   // Xem trước: chỉ chiếu lại một đoạn ~1,5 giờ của ca sáng (08:50 → 10:20) rồi tua về đầu - không bao giờ tới giờ đội ra chợ / gọi món
   // Thăm quán (F2) cũng chiếu lại như vậy: quán bạn có khách ra vào, nhân viên đi lại - chỉ là hoạt cảnh, không lưu
   const previewLoop = preview || visit ? { snap: structuredClone(game.state), from: game.state.clock.minute } : null;
@@ -631,6 +655,12 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
   });
   // Bếp lên hạng / thuê thêm đầu bếp: dựng lại gian bếp + quầy line
   let lastKitchen = { tier: game.state.restaurant.kitchenTier, chefs: game.state.restaurant.staff.length };
+  game.bus.on('lamp/bought', () => rebuildRestaurant(true));
+  game.bus.on('cart/styled', () => {
+    ui.cartPreview = null;
+    setCartPreviewStyle(null);
+    rebuildRestaurant(true);
+  });
   game.bus.on('kitchen/changed', (e) => {
     rebuildRestaurant();
     if (e.tier > lastKitchen.tier) {
@@ -715,6 +745,15 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     // Đóng bảng Chợ thì camera lướt về toàn cảnh chợ
     if (lastDrawer === 'market' && ui.drawer !== 'market' && ui.area === 'market') stage.unfocus();
     // Đóng bảng nhỏ "Mở rộng quán" thì camera lùi về toàn cảnh quán (trừ lúc đang chuyển cảnh lên hạng - tự lo camera)
+    // Đóng bảng tuỳ chỉnh xe: bỏ màu xem thử (chưa mua thì xe về màu cũ), camera lùi ra
+    if (lastDrawer === 'cart' && ui.drawer !== 'cart') {
+      if (ui.cartPreview) {
+        ui.cartPreview = null;
+        setCartPreviewStyle(null);
+        rebuildRestaurant();
+      }
+      if (ui.area === 'restaurant') stage.unfocus();
+    }
     if (lastDrawer === 'lot' && ui.drawer !== 'lot') restaurant.stopLotFlash();
     if (lastDrawer === 'lot' && ui.drawer !== 'lot' && ui.area === 'restaurant' && !upgradeBusy) stage.unfocus();
     lastDrawer = ui.drawer;
@@ -957,6 +996,15 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       const c = restaurant.focusNextLot();
       if (c) stage.focusAt(c.x, c.z, LOT_VIEW);
       ui.drawer = 'lot';
+    } else if (pick.type === 'cart') {
+      // Bấm xe đẩy: camera lướt lại gần, mở bảng tuỳ chỉnh màu bên phải (xem thử rồi mới mua)
+      const c = restaurant.cartCenter();
+      if (c) focusCart(c);
+      ui.cartPreview = null;
+      ui.drawer = 'cart';
+    } else if (pick.type === 'lamp') {
+      // Bấm bóng đèn: mở bảng mua thêm bóng đèn (chiều tối khách ghé nhiều hơn)
+      ui.drawer = ui.drawer === 'lamp' ? null : 'lamp';
     } else if (pick.type === 'umbrella') {
       // Bấm chỗ cất dù: mở bảng nhỏ bên phải (mua dù / chọn bàn đẩy dù ra / thu dù)
       ui.drawer = ui.drawer === 'umbrella' ? null : 'umbrella';
@@ -1004,7 +1052,8 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       return;
     }
     const need = needOf(party);
-    if (need === 'menu') run({ type: 'service/menu', partyId });
+    if (cleanNeed(party) && party.tableId) run({ type: 'service/clean', tableId: party.tableId });
+    else if (need === 'menu') run({ type: 'service/menu', partyId });
     else if (need === 'order') run({ type: 'service/takeOrder', partyId });
     // Bàn đang chờ món, chưa cầm món: không nhắc nữa (đã có hướng dẫn chơi + ngày hướng dẫn)
   };
@@ -1078,7 +1127,23 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       // Bấm "Xem trước" thì mở màn xem toàn quán (như xem trước quán ở màn chính)
       ui.decorView = !!ui.decorPreview;
     } else if (action === 'decorView') ui.decorView = arg === 'on' && !!ui.decorPreview;
-    else if (action === 'shopTab') ui.shopTab = arg;
+    else if (action === 'cartPick') {
+      // Xem thử một màu của xe: dựng lại xe với màu đó (chưa tốn xu)
+      const [slot, idx] = arg.split(':');
+      const i = Number(idx);
+      if ((slot === 'awning' || slot === 'body' || slot === 'cloth') && Number.isInteger(i)) {
+        const applied = game.state.profile.cartStyle ?? {};
+        const next = { ...(ui.cartPreview ?? {}), [slot]: i };
+        if ((applied[slot] ?? 0) === i) delete next[slot];
+        ui.cartPreview = Object.keys(next).length ? next : null;
+        setCartPreviewStyle(ui.cartPreview);
+        rebuildRestaurant(true);
+      }
+    } else if (action === 'cartReset') {
+      ui.cartPreview = null;
+      setCartPreviewStyle(null);
+      rebuildRestaurant(true);
+    } else if (action === 'shopTab') ui.shopTab = arg;
     else if (action === 'invTab') ui.invTab = arg;
     else if (action === 'menuTab') {
       ui.menuTab = arg === 'learn' ? 'learn' : 'have';
@@ -1566,7 +1631,11 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
 
   // Tiện cho việc debug / để AI agent kiểm tra qua console.
   // window.stage: tự vẽ khung hình (stage.render(dt, 1)) khi preview bị bóp requestAnimationFrame.
-  if (import.meta.env.DEV) Object.assign(window as unknown as { game: Game; stage: Stage }, { game, stage });
+  if (import.meta.env.DEV) {
+    Object.assign(window as unknown as { game: Game; stage: Stage }, { game, stage });
+    // zfight(): tìm mặt trùng nhau gây nhấp nháy (xem src/dev/zfight.ts)
+    void import('../dev/zfight').then((m) => Object.assign(window, { zfight: (root = (stage as unknown as { scene: THREE.Object3D }).scene, tol?: number, top?: number) => m.findZFight(root, tol, 0.0004, top) }));
+  }
 }
 
 /** Save hợp lệ của phiên bản hiện tại, hoặc null (chưa có / hỏng / từ bản cũ trước khi có phong cách quán). */
