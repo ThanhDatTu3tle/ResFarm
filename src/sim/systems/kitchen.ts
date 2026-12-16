@@ -3,6 +3,7 @@ import type { StaffState } from '../state';
 import { fail, ok, type SimContext } from '../types';
 import type { System } from '../types';
 import { maxEnergyOf, tire } from './crew';
+import { stallRainedOut } from './umbrellas';
 
 /**
  * Bếp: mỗi đầu bếp nấu 1 đơn một lúc, lấy đơn cũ nhất còn chờ.
@@ -23,6 +24,8 @@ export const kitchenSystem: System = {
     const speedMul = modifier(ctx, 'cookSpeed');
     // Giờ nghỉ đội quán ra chợ: bếp tạm nghỉ
     if (state.crew.restaurantAway) return;
+    // Xe ốc dạo: quầy bếp dời ra ngoài mái sạp dù, trời mưa mà chưa dựng dù thì bếp ngừng nấu
+    if (stallRainedOut(ctx, 'kitchen')) return;
 
     // Quầy line đầy đĩa chưa bưng: bếp chờ, không nhận đơn mới
     let free = passSlots(ctx) - orders.filter((o) => o.status === 'ready').length - staff.filter((s) => s.orderId != null).length;

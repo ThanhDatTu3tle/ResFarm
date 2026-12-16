@@ -6,7 +6,7 @@ import { buildCrateSeat, buildDrumStool, buildDrumTable, buildWalnutGrill } from
 import { joinedTables, buildBambooStool, buildBambooTable, buildInoxTable, buildSlatChair, SLAT_CHAIR_COLOR } from './furnitureoc';
 import { buildRattanArmchair, buildSpindleChair, buildTurnedTable } from './furniturevn';
 import { buildSeat, counterExtras, seatStyle, tableExtras } from './cuisine';
-import { buildBarCounter, buildBarStool, buildChopstickSet, buildGrillInset, buildGrillTable, buildLeatherChair, buildOakChair, buildOakTable, buildPlasticChair, buildPlasticTable, buildWoodStool, buildWoodTable, woodMats } from './furniture';
+import { buildBarCounter, buildBarStool, buildChopstickSet, buildGrillInset, buildGrillTable, buildLeatherChair, buildOakChair, buildOakTable, buildPlasticChair, buildPlasticTable, PLASTIC_TABLE_SHRINK, buildWoodStool, buildWoodTable, woodMats } from './furniture';
 import { G, group, mesh, toon } from './toon';
 
 /**
@@ -64,7 +64,7 @@ export function tableSet(c: CuisineId, kind: 'pair' | 'four' | 'six' | 'counter'
   else if (wood && c === 'jp') buildOakTable(g, w, d, top, wood, kind === 'pair' ? 3 : 5);
   else if (wood && (style === 'oak_vn' || style === 'luxury_vn')) buildTurnedTable(g, w, d, top, wood, style, kind === 'pair' ? 3 : 5);
   else if (wood) buildWoodTable(g, w, d, top, wood, kind === 'pair' ? 3 : 5);
-  else if (c === 'oc') joinedTables(g, w, d, kind === 'pair' ? 2 : kind === 'six' ? 6 : 4, 3, (sub, sw, sd, s) => buildPlasticTable(sub, sw, sd, top, mats, s));
+  else if (c === 'oc') joinedTables(g, w, d, kind === 'pair' ? 2 : kind === 'six' ? 6 : 4, 3, (sub, sw, sd, s) => buildPlasticTable(sub, sw, sd, top, mats, s), PLASTIC_TABLE_SHRINK);
   else {
     mesh(g, G.box(w, 0.1, d), mats.top, { p: [0, top - 0.05, 0] });
     mesh(g, G.box(w - 0.15, 0.06, d - 0.15), mats.base, { p: [0, top - 0.13, 0] });

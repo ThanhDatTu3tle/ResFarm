@@ -53,7 +53,7 @@ export const balance: Balance = {
   xpPerCoin: 0.5,
   reputation: { paid: 0.015, paidBonus: 0.03, timeout: -0.11, noFood: -0.11, angry: -0.03, pointsPerUnit: 25, starCost: 50, trafficPerStar: 1.4, requires: { 4: { lamps: 2 }, 5: { kitchen: 2 } } }, // G10: uy tín lên chậm hơn (~0.4 sao/ngày khi phục vụ tốt) để khách quen mở dần
   service: {
-    waiterSpeed: V(240), // người chơi đi thong thả hơn (trước 300)
+    waiterSpeed: V(120), // người chơi đi thong thả (trước 300, rồi 240)
     carryMax: 2,
     mopTime: T(3), // đứng lau vết bẩn ~2 giây thực
     partyColors: 8, // băng qua quán mất ~6 giây thực (đi thong thả cho dễ theo dõi)
@@ -111,8 +111,12 @@ export const balance: Balance = {
   arrival: { walk: T(2), moto: T(4), car: T(4.5), bus: T(4), seatUnitsPerMinute: V(150) },
   takeaway: { chance: 0.3, pack: T(1) },
   umbrella: { price: 50 },
+  /** Di dời cột điện bên phải quán (chỉ để gọn mắt, không ảnh hưởng chơi): một lần là xong. */
+  pole: { cost: 400 },
+  /** Dây đèn treo của xe ốc dạo: mặc định không có, mua thêm một lần. */
+  stringLights: { cost: 350 },
   lamps: { base: 0, max: 5, prices: [150, 250, 400], eveningFrom: 18 * 60, bonus: 0.08, repBonus: 0.1 },
-  helpers: { hireCost: 300, names: ['Bé Mận', 'Anh Bin', 'Chị Hoa', 'Cu Tèo'], speedMul: 0.1, sickChance: 0.2 },
+  helpers: { hireCost: 300, names: ['Bé Mận', 'Anh Bin', 'Chị Hoa', 'Cu Tèo'], speedMul: 0.2, sickChance: 0.2 },
   // Người làm vườn: chậm hơn bác nông dân một chút; nghỉ cùng giờ với bác
   farmUnlock: { level: 20, tier: 3 },
   gardeners: { hireCost: 350, levels: [2, 4, 6], names: ['Cô Lài', 'Chú Tư', 'Anh Sáu'], speed: V(3.0), workTime: T(1.4), homes: [{ x: 0.2, z: 5.4 }, { x: 2.3, z: 5.4 }, { x: 1.25, z: 6.4 }] },

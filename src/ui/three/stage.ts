@@ -41,7 +41,8 @@ export type Pick =
   | { type: 'umbrella'; id: string }
   | { type: 'clutter'; id: string }
   | { type: 'bench'; id: string }
-  | { type: 'lamp'; id: string };
+  | { type: 'lamp'; id: string }
+  | { type: 'pole'; id: string };
 
 /** Môi trường chung cho mọi khu, tính lại mỗi khung hình từ state (giờ + thời tiết). Mọi giá trị 0..1 trừ `t`. */
 export interface Env {
@@ -112,7 +113,7 @@ const SKY_DUSK = new THREE.Color(0xf7a86b);
 const SKY_NIGHT = new THREE.Color(0x18213f);
 const SUN_DAY = new THREE.Color(0xfff2d6);
 const SUN_NIGHT = new THREE.Color(0x8fa8ff);
-const RAIN_DROPS = 1100;
+const RAIN_DROPS = 1700;
 const FLAKES = 700;
 /** Tâm nhìn được trôi xa nhất bao nhiêu mét khỏi tâm mặc định của khu khi zoom sát vào (zoom theo con trỏ). */
 const TARGET_ROAM = 24;

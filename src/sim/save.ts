@@ -173,6 +173,8 @@ export function deserialize(raw: string | null, content: Content): GameState | n
 /** Dọn các tham chiếu tới nội dung đã bị xoá/đổi tên để save cũ không làm vỡ game. */
 function reconcile(state: GameState, content: Content): GameState {
   for (const id of Object.keys(state.inventory)) if (!content.items.has(id)) delete state.inventory[id];
+  // Ván cũ của Quán Ốc (phong cách riêng đã bỏ) chuyển thành xe ốc dạo của quán Việt
+  if ((state.cuisine as string) === 'oc') Object.assign(state, { cuisine: 'vn', line: 'vn_oc', stage: 'cart' });
   if (!content.cuisines.has(state.cuisine)) state.cuisine = 'vn';
   // Ván cũ đang bán xe ốc dạo (khi đó lên Quán Ốc): giờ dòng này lên Quán Việt - theo phong cách quán mới của dòng
   if (state.stage === 'cart' && content.lines.has(state.line)) state.cuisine = content.lines.get(state.line).shop.cuisine;
@@ -227,7 +229,7 @@ function reconcile(state: GameState, content: Content): GameState {
     if (t.kind === 'clean') return tableIds.has(t.tableId);
     if (t.kind === 'mop') return r.stains.some((s) => s.id === t.stainId);
     if (t.kind === 'pickup') return true;
-    if (t.kind === 'umbrella') return tableIds.has(t.tableId);
+    if (t.kind === 'umbrella') return tableIds.has(t.tableId) || t.tableId.startsWith('stall:');
     if (t.kind === 'handoff') {
       t.orderIds = t.orderIds.filter((id) => r.orders.some((o) => o.id === id));
       return t.orderIds.length > 0;

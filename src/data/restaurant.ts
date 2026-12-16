@@ -40,7 +40,9 @@ export const room: RoomDef = {
       // Quán ốc vỉa hè (và xe đẩy lề đường): nông hơn quán trong nhà 145 (bề ngang giữ nguyên); quầy line lùi vào ngang hàng bàn ốc / bếp nướng.
       // Dãy bàn sát quầy bếp, mép trước sát vỉa hè (y2 chừa đúng lối vào 48 trước bàn đôi)
       height: 335,
-      dining: { x1: 15, y1: 160, x2: 605, y2: 320 },
+      // Sàn bê tông kéo tới y = 357 (height + 0,4 m): bàn đặt được tới sát mép sàn; lối vào chỉ là dải vỉa hè phía trước (khách chờ ở ghế đá)
+      dining: { x1: 15, y1: 160, x2: 605, y2: 357 },
+      entranceY: 357,
       pass: { x: 510, y: 80 },
       passStand: { x: 510, y: 128 },
       waiterHome: { x: 510, y: 180 },

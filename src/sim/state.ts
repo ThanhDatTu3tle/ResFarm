@@ -334,8 +334,8 @@ export type WaiterTask =
   | { kind: 'deliver'; orderIds: number[]; partyId: number }
   /** Mang các món đơn giao tận nơi đang cầm tới quầy cashier (đóng gói chờ shipper). */
   | { kind: 'handoff'; orderIds: number[] }
-  /** Dọn chén dĩa dơ ở bàn. */
-  | { kind: 'clean'; tableId: string }
+  /** Dọn chén dĩa dơ ở bàn; quán có góc chất đồ (xe đẩy) thì bưng chén dĩa dơ tới đó (`got`: đã nhận chén dĩa, đang đi cất). */
+  | { kind: 'clean'; tableId: string; got?: boolean }
   /** Lau một vết bẩn trên sàn. */
   | { kind: 'mop'; stainId: number }
   /** Đẩy dù từ chỗ cất ra bàn rồi bung (open) / thu dù ở bàn rồi đẩy về chỗ cất. `got`: đã lấy được dù (đang đẩy đi). */
@@ -398,8 +398,10 @@ export interface RestaurantState {
   cartPlace?: { x: number; y: number; rot: number };
   /** Góc chất đồ sau xe (chồng bàn ghế, chén dĩa chưa rửa, chỗ cất dù): tâm khối (toạ độ 2D). Không có = chỗ mặc định (CURB_CART.clutter). */
   clutterPlace?: { x: number; y: number };
+  /** Xe ốc dạo: chỗ người chơi đặt quầy bếp (bàn ốc + bếp nướng + đầu bếp) và quầy line - tâm khối (toạ độ 2D); không có = chỗ mặc định. */
+  stallPlace?: { kitchen?: { x: number; y: number }; line?: { x: number; y: number; rot?: number } };
   /** Ghế đá cho khách chờ bàn (quán lề đường): tâm ghế (toạ độ 2D). Không có = chỗ mặc định trên bãi cỏ sát mép trái quán. */
-  benchPlace?: { x: number; y: number };
+  benchPlace?: { x: number; y: number; rot?: number };
   /** Bàn lẻ mua thêm (id bàn, loại TableKindDef). */
   extraTables: { id: string; kind: string }[];
   /** Bàn gốc bị công an khu vực thu (quán ốc lấn chiếm lề đường) - không còn trong quán. */
@@ -419,6 +421,10 @@ export interface RestaurantState {
   umbrellas?: { owned: number; open: string[] };
   /** Số bóng đèn đang sáng ở quán (bóng đèn treo tường / trần). Thiếu = `balance.lamps.base`; mua thêm bằng `lamp/buy`, mỗi bóng thêm tăng khách buổi tối. */
   lamps?: number;
+  /** Đã trả tiền di dời cột điện cạnh quán (mặc định chưa). */
+  poleMoved?: boolean;
+  /** Xe ốc dạo: đã mua dây đèn treo (mặc định chưa). */
+  stringLights?: boolean;
   /** Chén dĩa dơ khách để lại: tableId -> các ghế còn dơ. Ghế dơ không xếp khách được tới khi dọn. */
   dirty: Record<string, number[]>;
   /** Vết bẩn trên sàn (toạ độ mặt bằng), level 1..maxLevel. */
@@ -597,6 +603,11 @@ export function createSlot(type: SlotType, index: number): FarmSlot {
  * (chỉ khi dòng đó đã có cảnh xe đẩy) - thực đơn chỉ gồm món của xe, hàng có sẵn theo xe.
  */
 export function createInitialState(content: Content, seed: number, cuisine: CuisineId = 'vn', owner: Partial<OwnerProfile> = DEFAULT_OWNER, start: { line?: string; cart?: boolean } = {}): GameState {
+  // Quán Ốc cũ (phong cách riêng, sạp ốc + dãy nhà phố phía sau) đã bỏ: bắt đầu 'oc' = xe ốc dạo của quán Việt
+  if (cuisine === 'oc') {
+    cuisine = 'vn';
+    start = { line: start.line ?? 'vn_oc', cart: true };
+  }
   const b = content.balance;
   const line = start.line && content.lines.has(start.line) && content.lines.get(start.line).shop.cuisine === cuisine ? content.lines.get(start.line) : content.lines.get(DEFAULT_LINE[cuisine]);
   const cart = !!start.cart && !!line.cart.ready;

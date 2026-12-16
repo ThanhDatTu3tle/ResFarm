@@ -163,7 +163,7 @@ export function moneyText(amount: number): string {
 /** Bảng mở bằng nút tròn dọc bên phải dưới bánh răng (chỉ icon); các bảng còn lại nằm ở thanh dưới. */
 export const SIDE_PANELS = ['farm', 'farmhands', 'restaurant', 'crew'];
 /** Bảng không có nút trên thanh dưới: Thành tựu (nút 🏆 cạnh tiền / uy tín), Chợ (bấm sạp ngoài chợ mới mở). */
-export const OFF_BAR = [...SIDE_PANELS, 'achievements', 'market', 'lot', 'umbrella', 'cart', 'lamp'];
+export const OFF_BAR = [...SIDE_PANELS, 'achievements', 'market', 'lot', 'umbrella', 'cart', 'lamp', 'pole'];
 
 /** Nút 🏆 Thành tựu nằm chung cụm cấp + tiền + uy tín (góc trái trên). */
 function trophyButton(game: Game, ui: UiState): string {

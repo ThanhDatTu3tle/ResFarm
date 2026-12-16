@@ -3,9 +3,9 @@ import { createContent, type CuisineId } from '../src/data';
 import { Game } from '../src/sim/game';
 import { lampFactor, lampsOf, modifier } from '../src/sim/helpers';
 import { deserialize, readSnapshot, serialize } from '../src/sim/save';
-import { canPlaceTable, tableById, benchBlocker, benchDefaultCenter, benchRectOf, cartBlocker, cartPlaceOf, fixedPoles, cartSnap, clutterBlocker, clutterRectOf, LAYOUT_GRID, roomOf, seatSpots, serviceSpot, tablePos, takeawayStands } from '../src/sim/layout';
+import { canPlaceTable, tableById, benchBlocker, benchDefaultCenter, benchRectOf, benchRotOf, stallBlocker, stallDefaultCenter, stallEnabled, stallRectOf, stallSnap, cartBlocker, cartPlaceOf, fixedPoles, cartSnap, clutterBlocker, clutterRectOf, LAYOUT_GRID, roomOf, seatSpots, serviceSpot, tablePos, takeawayStands } from '../src/sim/layout';
 import { activeTables, findSeats, spawnParty } from '../src/sim/systems/customers';
-import { umbrellaStash } from '../src/sim/systems/umbrellas';
+import { canopyRect, maxUmbrellas, roofed, stallRainedOut, umbrellaStash, umbrellasOf } from '../src/sim/systems/umbrellas';
 import { priceOf, shopRank, stallItems } from '../src/sim/systems/market';
 import { calendarOf, festivalOf, seasonalPrice } from '../src/sim/calendar';
 import { DAYS_PER_SEASON } from '../src/data/calendar';
@@ -809,7 +809,7 @@ describe('bác nông dân đi theo lối', () => {
 });
 
 describe('phong cách quán (Nhật / Hàn / Việt / Ốc)', () => {
-  for (const cuisine of ['jp', 'kr', 'vn', 'oc'] as const) {
+  for (const cuisine of ['jp', 'kr', 'vn'] as const) {
     it(`quán ${cuisine}: chỉ có món của quán mình, nội thất riêng, nấu được món khởi đầu và chạy trọn ngày`, () => {
       const game = new Game(content, { seed: 11, cuisine });
       const { state } = game;
@@ -831,6 +831,21 @@ describe('phong cách quán (Nhật / Hàn / Việt / Ốc)', () => {
       expect(game.state.stats.total.dishes).toBeGreaterThan(0);
     });
   }
+
+  it('Quán Ốc cũ đã bỏ: bắt đầu \'oc\' = xe ốc dạo của quán Việt; save cũ của Quán Ốc chuyển sang xe ốc dạo', () => {
+    const game = new Game(content, { seed: 11, cuisine: 'oc' });
+    expect(game.state.cuisine).toBe('vn');
+    expect(game.state.line).toBe('vn_oc');
+    expect(game.state.stage).toBe('cart');
+    const old = JSON.parse(serialize(game.state));
+    Object.assign(old, { cuisine: 'oc', stage: 'shop' });
+    const loaded = deserialize(JSON.stringify(old), content)!;
+    expect(loaded.cuisine).toBe('vn');
+    expect(loaded.line).toBe('vn_oc');
+    expect(loaded.stage).toBe('cart');
+    runDay(game);
+    expect(game.state.stats.total.dishes).toBeGreaterThan(0);
+  });
 
   it('không mở được món / mua được nội thất của quán khác', () => {
     const game = new Game(content, { seed: 3, cuisine: 'jp' });
@@ -857,7 +872,7 @@ describe('phong cách quán (Nhật / Hàn / Việt / Ốc)', () => {
       expect(game.dispatch({ type: 'decor/buy', decorId: 'furn_oak_vn' }).ok).toBe(cuisine === 'vn');
       expect(game.dispatch({ type: 'decor/buy', decorId: 'furn_oak' }).ok).toBe(false);
       for (const id of ['furn_inox_oc', 'furn_bamboo_oc', 'furn_wood_oc']) expect(game.dispatch({ type: 'decor/buy', decorId: id }).ok).toBe(false); // bỏ bán ở lề đường
-      for (const id of ['floor_street_gach_do', 'furn_oc_white']) expect(game.dispatch({ type: 'decor/buy', decorId: id }).ok).toBe(cuisine === 'oc'); // gạch vỉa hè + bàn nhựa chỉ ở lề đường
+      for (const id of ['furn_oc_white']) expect(game.dispatch({ type: 'decor/buy', decorId: id }).ok).toBe(cuisine === 'oc'); // bàn nhựa chỉ ở lề đường
     }
     const game = new Game(content, { seed: 3, cuisine: 'vn' });
     const raw = JSON.parse(serialize(game.state));
@@ -998,11 +1013,11 @@ describe('ao nhiều loại', () => {
 
   it('quốc gia + dòng quán: ván mới có dòng quán theo phong cách quán; save cũ (v28) tự gán dòng quán, ở giai đoạn quán', async () => {
     const { countryOf, lineOf } = await import('../src/sim/helpers');
-    const expectCountry = { vn: 'vn', oc: 'vn', jp: 'jp', kr: 'kr' } as const;
-    for (const c of ['vn', 'oc', 'jp', 'kr'] as const) {
+    const expectCountry = { vn: 'vn', jp: 'jp', kr: 'kr' } as const;
+    for (const c of ['vn', 'jp', 'kr'] as const) {
       const game = newGame(42, c);
       expect(game.state.stage).toBe('shop');
-      expect(lineOf(game.ctx).shop.cuisine).toBe(c === 'oc' ? 'vn' : c); // xe ốc dạo giờ lên Quán Việt; ván Quán Ốc cũ vẫn chơi tiếp
+      expect(lineOf(game.ctx).shop.cuisine).toBe(c);
       expect(countryOf(game.ctx)).toBe(expectCountry[c]);
       const old = JSON.parse(serialize(game.state));
       old.version = 28;
@@ -3538,5 +3553,168 @@ describe('xe bánh mì không đè cột đèn (kể cả chỗ vỉ nướng sa
     expect(cartBlocker(game.ctx, { ...near, rot: 0 })).toMatch(/cột đèn/);
     expect(game.dispatch({ type: 'cart/place', x: def.x - 40, y: def.y, rot: 0 }).ok).toBe(false);
     expect(fixedPoles(game.ctx).length).toBeGreaterThan(0);
+  });
+});
+
+describe('dọn bàn bưng chén dĩa dơ tới đống chén cần rửa (xe đẩy)', () => {
+  it('bồi bàn gom chén dơ ở bàn (bàn sạch ngay) rồi đi tới chỗ góc chất đồ mới xong việc', () => {
+    const game = new Game(content, { seed: 7, cuisine: 'vn', line: 'vn_banhmi', cart: true });
+    const r = game.state.restaurant;
+    r.dirty.pair = [0, 1];
+    expect(game.dispatch({ type: 'service/clean', tableId: 'pair' }).ok).toBe(true);
+    let carried = false;
+    for (let i = 0; i < 400 && r.waiter.tasks.length; i++) {
+      game.tick(0.1);
+      const t = r.waiter.tasks[0];
+      if (t?.kind === 'clean' && t.got) {
+        carried = true;
+        expect(r.dirty.pair).toBeUndefined(); // đã gom khỏi bàn
+      }
+    }
+    expect(carried).toBe(true);
+    expect(r.waiter.tasks).toHaveLength(0);
+    const stash = umbrellaStash(game.ctx);
+    expect(Math.hypot(r.waiter.x - stash.x, r.waiter.y - stash.y)).toBeLessThan(40); // tới đống chén
+  });
+});
+
+describe('xoay ghế đá chờ', () => {
+  it('xoay từng 90° quanh tâm: khối chiếm chỗ đổi chiều, lưu hướng; đủ 4 lần thì về hướng ban đầu', () => {
+    const game = new Game(content, { seed: 7, cuisine: 'vn', line: 'vn_banhmi', cart: true });
+    const r0 = benchRectOf(game.ctx)!;
+    expect(benchRotOf(game.ctx)).toBe(0);
+    const at = { x: (r0.x1 + r0.x2) / 2, y: (r0.y1 + r0.y2) / 2 };
+    expect(game.dispatch({ type: 'bench/place', x: at.x, y: at.y, rot: 1 }).ok).toBe(true);
+    const r1 = benchRectOf(game.ctx)!;
+    expect(benchRotOf(game.ctx)).toBe(1);
+    expect(r1.y2 - r1.y1).toBeCloseTo(r0.x2 - r0.x1, 0); // dài theo chiều dọc
+    for (let i = 2; i <= 4; i++) {
+      const c = benchRectOf(game.ctx)!;
+      expect(game.dispatch({ type: 'bench/place', x: (c.x1 + c.x2) / 2, y: (c.y1 + c.y2) / 2, rot: benchRotOf(game.ctx) + 1 }).ok).toBe(true);
+    }
+    expect(benchRotOf(game.ctx)).toBe(0);
+  });
+});
+
+describe('xe ốc dạo: dời quầy bếp và quầy line', () => {
+  const newOc = () => new Game(content, { seed: 7, cuisine: 'vn', line: 'vn_oc', cart: true });
+
+  it('quán ngoài trời: bàn đặt được ngoài khu ăn uống (tới hết mặt bằng), vẫn không đè quầy', () => {
+    const game = newOc();
+    const room = roomOf(game.ctx);
+    expect(canPlaceTable(game.ctx, 'pair2', 300, room.dining.y1 - 40)).toBeNull();
+    expect(canPlaceTable(game.ctx, 'pair2', room.width + 200, 250)).not.toBeNull();
+    const k = stallRectOf(game.ctx, 'kitchen')!;
+    expect(canPlaceTable(game.ctx, 'pair2', (k.x1 + k.x2) / 2, (k.y1 + k.y2) / 2)).not.toBeNull();
+  });
+
+  it('xoay quầy line từng 45°: giữ tâm, chỗ bồi bàn đứng xoay theo, quay đủ vòng về 0', () => {
+    const game = newOc();
+    const c0 = stallDefaultCenter(game.ctx, 'line');
+    const r0 = stallRectOf(game.ctx, 'line')!;
+    expect(game.dispatch({ type: 'stall/place', unit: 'line', x: c0.x, y: c0.y, rot: 1 }).ok).toBe(true);
+    const p = game.state.restaurant.stallPlace!.line!;
+    // Hình bao to ra có thể vướng: tâm được nhích tới chỗ trống gần nhất (không quá 2 ô lưới)
+    expect(p.rot).toBe(1);
+    expect(Math.hypot(p.x - c0.x, p.y - c0.y)).toBeLessThan(2.5 * LAYOUT_GRID);
+    const r1 = stallRectOf(game.ctx, 'line')!;
+    expect(r1.x2 - r1.x1).not.toBe(r0.x2 - r0.x1); // hình bao đổi theo góc
+    const stand = roomOf(game.ctx).passStand!;
+    expect(stand.x).toBeCloseTo(p.x + 48 * Math.SQRT1_2, 3);
+    expect(stand.y).toBeCloseTo(p.y + 48 * Math.SQRT1_2, 3);
+    // Xoay ngược lại 1 bước: về hướng 0, không còn lưu rot
+    const back = game.state.restaurant.stallPlace!.line!;
+    expect(game.dispatch({ type: 'stall/place', unit: 'line', x: back.x, y: back.y, rot: 0 }).ok).toBe(true);
+    expect(game.state.restaurant.stallPlace!.line!.rot).toBeUndefined();
+  });
+
+  it('chỗ mặc định hợp lệ; dời quầy line xuống thì quầy lấy món + chỗ bồi bàn đứng đi theo, bàn không đè được lên quầy', () => {
+    const game = newOc();
+    expect(stallEnabled(game.ctx)).toBe(true);
+    for (const u of ['kitchen', 'line'] as const) {
+      const d = stallDefaultCenter(game.ctx, u);
+      expect(stallBlocker(game.ctx, u, d.x, d.y)).toBeNull();
+    }
+    const before = roomOf(game.ctx);
+    const d = stallDefaultCenter(game.ctx, 'line');
+    // Dời xuống 2 ô lưới (còn trống)
+    const to = stallSnap(game.ctx, 'line', d.x, d.y + 2 * LAYOUT_GRID);
+    const why = stallBlocker(game.ctx, 'line', to.x, to.y);
+    expect(why).toBeNull();
+    expect(game.dispatch({ type: 'stall/place', unit: 'line', x: to.x, y: to.y }).ok).toBe(true);
+    const after = roomOf(game.ctx);
+    expect(after.pass).toEqual({ x: to.x, y: to.y });
+    expect(after.passStand!.y).toBe(to.y + 48);
+    expect(after.pass.y).toBeGreaterThan(before.pass.y);
+    expect(after.walls).toContainEqual(stallRectOf(game.ctx, 'line')!);
+    // Bàn không đặt đè lên quầy line mới
+    const r = stallRectOf(game.ctx, 'line')!;
+    expect(canPlaceTable(game.ctx, 'pair', (r.x1 + r.x2) / 2, (r.y1 + r.y2) / 2)).not.toBeNull();
+    // Hai quầy không đè nhau
+    const k = stallRectOf(game.ctx, 'kitchen')!;
+    expect(stallBlocker(game.ctx, 'line', (k.x1 + k.x2) / 2, (k.y1 + k.y2) / 2)).not.toBeNull();
+    // Về mặc định
+    expect(game.dispatch({ type: 'layout/reset' }).ok).toBe(true);
+    expect(game.state.restaurant.stallPlace).toBeUndefined();
+  });
+
+  it('chỉ xe ốc dạo mới có: xe hủ tiếu không có quầy dời được; đang trong ca thì từ chối', () => {
+    const hu = new Game(content, { seed: 7, cuisine: 'vn', line: 'vn_pho', cart: true });
+    expect(stallEnabled(hu.ctx)).toBe(false);
+    const game = newOc();
+    const d = stallDefaultCenter(game.ctx, 'kitchen');
+    game.state.clock.phase = 'open';
+    game.state.clock.minute = 600;
+    const out = game.dispatch({ type: 'stall/place', unit: 'kitchen', x: d.x + LAYOUT_GRID, y: d.y });
+    expect(out.ok).toBe(false);
+  });
+});
+
+describe('xe ốc dạo: mái sạp dù và dù che mưa', () => {
+  const rain = (game: Game) => {
+    game.state.weather.id = 'rain';
+  };
+  const newOc = () => new Game(content, { seed: 7, cuisine: 'vn', line: 'vn_oc', cart: true });
+
+  it('bàn dưới mái sạp dù không cần dù; bàn ngoài mái thì cần; dù mua tối đa 4 cây', () => {
+    const game = newOc();
+    rain(game);
+    const tables = activeTables(game.ctx).filter((t) => !t.takeaway);
+    const under = tables.find((t) => roofed(game.ctx, t.id));
+    const out = tables.find((t) => !roofed(game.ctx, t.id));
+    expect(canopyRect(game.ctx)).not.toBeNull();
+    expect(out).toBeTruthy();
+    expect(game.dispatch({ type: 'umbrella/open', tableId: out!.id }).ok).toBe(false); // chưa mua dù
+    game.state.money = 9999;
+    for (let i = 0; i < 4; i++) expect(game.dispatch({ type: 'umbrella/buy' }).ok).toBe(true);
+    expect(game.dispatch({ type: 'umbrella/buy' }).ok).toBe(false);
+    expect(maxUmbrellas(game.ctx)).toBe(4);
+    if (under) expect(game.dispatch({ type: 'umbrella/open', tableId: under.id }).ok).toBe(false);
+    expect(game.dispatch({ type: 'umbrella/open', tableId: out!.id }).ok).toBe(true);
+  });
+
+  it('quầy bếp dời ra ngoài mái: trời mưa mà chưa có dù thì bếp ngừng nấu, quầy line dầm mưa không lấy món được; dựng dù là nấu lại', () => {
+    const game = newOc();
+    game.state.money = 9999;
+    game.dispatch({ type: 'umbrella/buy' });
+    // Dời quầy bếp ra ngoài mái (xuống sâu hơn)
+    let moved = false;
+    for (let y = 160; y <= 330 && !moved; y += LAYOUT_GRID) {
+      for (let x = 160; x <= 460 && !moved; x += LAYOUT_GRID) {
+        const to = stallSnap(game.ctx, 'kitchen', x, y);
+        if (!stallBlocker(game.ctx, 'kitchen', to.x, to.y) && to.y > 140) moved = game.dispatch({ type: 'stall/place', unit: 'kitchen', x: to.x, y: to.y }).ok;
+      }
+    }
+    expect(moved).toBe(true);
+    expect(roofed(game.ctx, 'stall:kitchen')).toBe(false);
+    expect(stallRainedOut(game.ctx, 'kitchen')).toBe(false); // chưa mưa
+    rain(game);
+    expect(stallRainedOut(game.ctx, 'kitchen')).toBe(true);
+    expect(stallRainedOut(game.ctx, 'line')).toBe(false); // quầy line còn dưới mái
+    expect(game.dispatch({ type: 'umbrella/open', tableId: 'stall:line' }).ok).toBe(false); // dưới mái: không cần
+    // Dựng dù cho quầy bếp (đặt thẳng, bỏ qua bồi bàn)
+    umbrellasOf(game.state.restaurant).open.push('stall:kitchen');
+    expect(stallRainedOut(game.ctx, 'kitchen')).toBe(false);
+    expect(game.dispatch({ type: 'umbrella/close', tableId: 'stall:kitchen' }).ok).toBe(false); // đang mưa
   });
 });

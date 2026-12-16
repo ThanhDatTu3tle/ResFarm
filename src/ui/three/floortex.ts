@@ -147,6 +147,7 @@ export function encausticTexture(bg: number, ink: number): THREE.Texture {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 8;
+  tex.repeat.setScalar(FLOOR_TILE); // một viên = 1 m (UV của sàn tính theo FLOOR_TILE)
   encausticCache.set(key, tex);
   return tex;
 }
@@ -228,7 +229,7 @@ export function ngocdoTexture(): THREE.Texture {
   const green = '#2f6b4f';
   const mustard = '#d6a24e';
   const white = '#f3efe6';
-  ngocdoTex = crayonCanvas(S, 1.6, 4242, (c, rnd) => {
+  ngocdoTex = crayonCanvas(S, 2, 4242, (c, rnd) => {
     for (let ty = 0; ty < 2; ty++)
       for (let tx = 0; tx < 2; tx++) {
         const x0 = tx * T;
@@ -313,7 +314,7 @@ export function terracottaTexture(): THREE.Texture {
   const S = 512;
   const N = 4;
   const T = S / N;
-  terracottaTex = crayonCanvas(S, 1.6, 7777, (c, rnd) => {
+  terracottaTex = crayonCanvas(S, 4, 7777, (c, rnd) => {
     c.fillStyle = '#8a7a6a'; // vữa
     c.fillRect(0, 0, S, S);
     const tones = ['#c2643a', '#b85a34', '#cf7446', '#a9502e', '#c86a40'];
@@ -407,7 +408,7 @@ function checkerTexture(a: number, b: number): THREE.Texture {
   let tex = checkerCache.get(key);
   if (tex) return tex;
   const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
-  tex = crayonCanvas(256, 0.6, 77, (c) => {
+  tex = crayonCanvas(256, 2, 77, (c) => {
     c.fillStyle = '#9a9a96';
     c.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
@@ -436,6 +437,67 @@ export function terrazzoSidewalk(parent: THREE.Object3D, len: number, width: num
   const uv = geo.attributes.uv as THREE.BufferAttribute;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * len) / FLOOR_TILE, (uv.getY(i) * width) / FLOOR_TILE);
   const m = new THREE.Mesh(geo, toon(0xffffff, { map: terrazzoTexture() }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(0, y, z);
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+let hexTex: THREE.Texture | null = null;
+
+/** Gạch lục giác bê tông xám (vỉa hè phố Việt): viên rộng ~30 cm, ron sẫm, mỗi viên một sắc xám hơi khác, vết ố / lá rụng thưa. */
+function hexTexture(): THREE.Texture {
+  if (hexTex) return hexTex;
+  const S = 512;
+  const cols = 7; // 7 viên ngang × 8 hàng: √3·7 ≈ 8 nên lặp ô khớp (lệch ~1%)
+  const rows = 8;
+  const w = S / cols;
+  const rs = S / rows;
+  hexTex = crayonCanvas(S, 2.1, 4242, (c, rnd) => {
+    c.fillStyle = '#6f6e6a'; // ron
+    c.fillRect(0, 0, S, S);
+    const tones = ['#a7a6a1', '#9c9b96', '#b0aea8', '#a1a09b', '#aaa8a2', '#96958f'];
+    for (let r = -1; r <= rows; r++) {
+      const off = r % 2 ? w / 2 : 0;
+      for (let k = -1; k <= cols; k++) {
+        const cx = k * w + off + w / 2;
+        const cy = r * rs + rs / 2;
+        const R = (rs * 2) / 3 - 1.8; // bán kính ngoại tiếp (đỉnh trên / dưới)
+        const hx = w / 2 - 1.8;
+        c.beginPath();
+        c.moveTo(cx, cy - R);
+        for (const [dx, dy] of [[hx, -R / 2], [hx, R / 2], [0, R], [-hx, R / 2], [-hx, -R / 2]]) c.lineTo(cx + dx, cy + dy);
+        c.closePath();
+        c.fillStyle = tones[Math.floor(rnd() * tones.length)];
+        c.fill();
+        c.strokeStyle = 'rgba(255,255,255,0.16)'; // mép sáng trên-trái
+        c.lineWidth = 2;
+        c.stroke();
+      }
+    }
+    for (let j = 0; j < 40; j++) { // vết ố sẫm
+      c.fillStyle = 'rgba(50,45,40,0.12)';
+      c.beginPath();
+      c.ellipse(rnd() * S, rnd() * S, 6 + rnd() * 16, 4 + rnd() * 10, rnd() * 3, 0, 6.28);
+      c.fill();
+    }
+    for (let j = 0; j < 5; j++) { // lá rụng
+      c.fillStyle = rnd() < 0.5 ? '#c9a24a' : '#9a6a2c';
+      c.beginPath();
+      c.ellipse(rnd() * S, rnd() * S, 6 + rnd() * 3, 3 + rnd() * 1.5, rnd() * 3, 0, 6.28);
+      c.fill();
+    }
+  });
+  return hexTex;
+}
+
+/** Vỉa hè lát gạch lục giác bê tông xám (quán / xe hàng rong Việt): dài `len` m, rộng `width` m, tâm (0, y, z). */
+export function hexSidewalk(parent: THREE.Object3D, len: number, width: number, z: number, y = 0.003): THREE.Mesh {
+  const geo = new THREE.PlaneGeometry(len, width);
+  const uv = geo.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * len) / FLOOR_TILE, (uv.getY(i) * width) / FLOOR_TILE);
+  const m = new THREE.Mesh(geo, toon(0xffffff, { map: hexTexture() }));
   m.rotation.x = -Math.PI / 2;
   m.position.set(0, y, z);
   m.receiveShadow = true;

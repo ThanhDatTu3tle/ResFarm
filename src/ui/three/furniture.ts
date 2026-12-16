@@ -266,7 +266,14 @@ const plasticTableCache = new Map<string, { top: THREE.BufferGeometry; base: THR
  * chạy quanh mép (như bàn nhựa đúc thật), diềm dưới mặt, bốn chân lục giác thuôn choãi nhẹ ra ngoài, chân đệm nâu sẫm.
  * Gộp sẵn: `mats.top` 1 mesh (mặt + gờ + diềm + chân), `mats.base` 1 mesh (lòng dưới mặt + đệm chân).
  */
+/** Bàn / ghế nhựa quán Việt thu nhỏ so với bản đầu (người chơi thấy to quá). */
+export const PLASTIC_TABLE_SHRINK = 0.88;
+const PLASTIC_CHAIR_SHRINK = 0.86;
+
 export function buildPlasticTable(g: THREE.Object3D, w: number, d: number, top: number, mats: { top: THREE.Material; base: THREE.Material }, seed = 1): void {
+  // Thu nhỏ mặt bàn cho vừa cỡ người (kích thước chiếm chỗ trong sim giữ nguyên); chiều cao giữ để đồ trên bàn không lơ lửng
+  w *= PLASTIC_TABLE_SHRINK;
+  d *= PLASTIC_TABLE_SHRINK;
   const rnd = seeded(seed * 3301 + 17);
   const t = group(g, { r: [0, (rnd() * 2 - 1) * 0.03, 0] });
   const key = `${w.toFixed(3)},${d.toFixed(3)},${top.toFixed(3)}`;
@@ -338,6 +345,7 @@ export function buildPlasticChair(chair: THREE.Object3D, mat: THREE.Material, se
   const rnd = seeded(seed * 7121 + 3);
   const jit = (a: number) => (rnd() * 2 - 1) * a;
   const c = group(chair, { p: [jit(0.03), 0, jit(0.03)], r: [0, jit(0.12), 0] });
+  c.scale.set(PLASTIC_CHAIR_SHRINK, 0.93, PLASTIC_CHAIR_SHRINK);
   shadedMesh(c, plasticChairGeometry(), mat);
 }
 

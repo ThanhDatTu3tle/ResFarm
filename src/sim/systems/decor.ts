@@ -1,7 +1,7 @@
 import { decorAllowed, siteCuisine, stateCountry, type DecorDef, type UpgradeDef } from '../../data';
 import type { GameState } from '../state';
 import { spend } from '../helpers';
-import { canPlaceTable, benchBlocker, cartBlocker, cartSnap, clutterBlocker, clutterSnap, benchSnap, tableSnap } from '../layout';
+import { canPlaceTable, benchBlocker, cartBlocker, cartSnap, clutterBlocker, clutterSnap, stallBlocker, stallSnap, benchSnap, benchRotOf, lineRotOf, nearestPlaceable, tableSnap } from '../layout';
 import { resolveOverlaps } from './home';
 import { furnitureLocked } from './customers';
 import { fail, ok, type System } from '../types';
@@ -82,10 +82,36 @@ export const decorSystem: System = {
     'bench/place'(ctx, cmd) {
       const locked = furnitureLocked(ctx);
       if (locked) return fail(locked);
-      const { x, y } = benchSnap(ctx, cmd.x, cmd.y);
-      const problem = benchBlocker(ctx, x, y);
+      const turned = cmd.rot != null;
+      const rot = (((Math.round(cmd.rot ?? benchRotOf(ctx))) % 4) + 4) % 4;
+      let { x, y } = benchSnap(ctx, cmd.x, cmd.y, rot);
+      let problem = benchBlocker(ctx, x, y, rot);
+      if (problem && turned) {
+        // Xoay tại chỗ bị vướng: dịch sang chỗ trống gần nhất
+        const fit = nearestPlaceable((px, py) => benchBlocker(ctx, px, py, rot), x, y);
+        if (fit) ({ x, y } = fit), (problem = null);
+      }
       if (problem) return fail(problem);
-      ctx.state.restaurant.benchPlace = { x, y };
+      ctx.state.restaurant.benchPlace = rot ? { x, y, rot } : { x, y };
+      return ok();
+    },
+    'stall/place'(ctx, cmd) {
+      const locked = furnitureLocked(ctx);
+      if (locked) return fail(locked);
+      const line = cmd.unit === 'line';
+      const turned = line && cmd.rot != null;
+      const rot = line ? (((Math.round(cmd.rot ?? lineRotOf(ctx))) % 8) + 8) % 8 : 0;
+      // Xoay tại chỗ: giữ nguyên tâm (không hít lưới lại, tránh quầy nhích khi xoay)
+      let { x, y } = turned ? { x: cmd.x, y: cmd.y } : stallSnap(ctx, cmd.unit, cmd.x, cmd.y, rot);
+      let problem = stallBlocker(ctx, cmd.unit, x, y, rot);
+      if (problem && turned) {
+        // Xoay tại chỗ bị vướng: dịch sang chỗ trống gần nhất
+        const fit = nearestPlaceable((px, py) => stallBlocker(ctx, cmd.unit, px, py, rot), x, y);
+        if (fit) ({ x, y } = fit), (problem = null);
+      }
+      if (problem) return fail(problem);
+      const r = ctx.state.restaurant;
+      r.stallPlace = { ...(r.stallPlace ?? {}), [cmd.unit]: line && rot ? { x, y, rot } : { x, y } };
       return ok();
     },
     'layout/reset'(ctx) {
@@ -96,6 +122,7 @@ export const decorSystem: System = {
       delete r.cartPlace;
       delete r.clutterPlace;
       delete r.benchPlace;
+      delete r.stallPlace;
       resolveOverlaps(ctx);
       return ok();
     },

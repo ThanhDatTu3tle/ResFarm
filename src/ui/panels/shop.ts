@@ -3,8 +3,8 @@ import { decorModel } from '../three/showcase';
 import { makeProp } from '../three/props';
 import { makePet } from '../three/people';
 import { lockReason } from '../../sim/systems/decor';
-import { activeTables } from '../../sim/systems/customers';
-import { umbrellasOf } from '../../sim/systems/umbrellas';
+import { stallEnabled } from '../../sim/layout';
+import { maxUmbrellas, umbrellasOf } from '../../sim/systems/umbrellas';
 import { decorFor, siteCuisine, stateCountry, type DecorDef, type DecorSlot, type ModifierKey } from '../../data';
 import { decorSlotNames } from '../../data/decor';
 import type { Game } from '../../sim/game';
@@ -107,7 +107,7 @@ export const shopPanel: Panel = {
     // Quán lề đường: chỉ có dù che mưa (mặc định có sẵn trong Trang thiết bị), các món khác chờ lên hạng Quán ăn
     const umbrellaCard = (() => {
       const have = umbrellasOf(state.restaurant).owned;
-      const max = activeTables(game.ctx).filter((t) => !t.takeaway).length;
+      const max = maxUmbrellas(game.ctx);
       const price = content.balance.umbrella.price;
       const canBuy = have < max;
       return shopCard({
@@ -117,8 +117,8 @@ export const shopPanel: Panel = {
         name: 'Dù che mưa',
         price: canBuy ? coins(price) : '',
         side: `<span class="pill">Có ${have}/${max}</span>`,
-        info: 'Trời mưa khách chỉ ngồi bàn có dù. Mỗi bàn một cây; nhân viên đẩy dù ra bàn và thu về khi tạnh.',
-        btns: `<button${cmd({ type: 'umbrella/buy' })}${canBuy && state.money >= price ? '' : ' disabled'}>${canBuy ? 'Mua' : '✔ Đủ cho mọi bàn'}</button>`,
+        info: stallEnabled(game.ctx) ? 'Bàn ngoài mái sạp dù cần dù khi mưa; quầy bếp / quầy line dời ra ngoài mái cũng phải dựng dù, không thì bếp ngừng nấu. Tối đa 4 cây.' : 'Trời mưa khách chỉ ngồi bàn có dù. Mỗi bàn một cây; nhân viên đẩy dù ra bàn và thu về khi tạnh.',
+        btns: `<button${cmd({ type: 'umbrella/buy' })}${canBuy && state.money >= price ? '' : ' disabled'}>${canBuy ? 'Mua' : stallEnabled(game.ctx) ? '✔ Đủ 4 cây' : '✔ Đủ cho mọi bàn'}</button>`,
       });
     })();
     const streetEquipment = umbrellaCard + lockedTab('Các trang thiết bị khác');
