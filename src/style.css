@@ -5501,3 +5501,26 @@ button.cart-tile.sel { border-color: #c77d36 !important; background: #fff0d2 !im
 .lamp-row { display: flex; gap: 10px; justify-content: center; margin: 10px 0; }
 .lamp-bulb { width: 26px; height: 26px; border-radius: 50%; background: #d8cfbd; border: 2px solid #b9ad94; }
 .lamp-bulb.on { background: #ffd24a; border-color: #e0a820; box-shadow: 0 0 10px 2px rgba(255, 200, 80, .7); }
+
+/* Thanh chế độ sắp xếp: một hàng gọn sát mép trên, giữa hai cụm HUD */
+#areabar {
+  top: var(--pad-t, 8px);
+  bottom: auto;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 10px;
+  padding: 4px 12px;
+  max-width: min(640px, calc(100% - 520px));
+}
+#areabar b {
+  font-size: 14px;
+}
+#areabar span {
+  display: none;
+}
+#areabar .btns {
+  margin-top: 0;
+}
+
+button.mini.cant { opacity: 0.5; filter: grayscale(0.6); cursor: not-allowed; }

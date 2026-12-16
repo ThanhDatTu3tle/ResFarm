@@ -50,8 +50,19 @@ export const props: PropDef[] = [
 
 /** Thú cưng của quán (F5): nuôi 1 con một lúc, đổi qua lại giữa các con đã nhận nuôi miễn phí. */
 export const pets: PetDef[] = [
+  // ---- Mèo ----
   { id: 'cat', name: 'Mèo mướp Mướp', icon: '🐈', cost: 500, level: 2, desc: 'Lim dim cạnh bàn, khách vuốt ve nên kiên nhẫn hơn.', modifiers: { patience: 1.06 } },
+  { id: 'cat_tuxedo', name: 'Mèo tuxedo Bi', icon: '🐈‍⬛', cost: 650, level: 3, desc: 'Đen trắng như mặc vest, khách thấy cưng nên boa nhiều hơn chút.', modifiers: { tip: 1.05 } },
+  { id: 'cat_calico', name: 'Mèo tam thể Hoa', icon: '🐱', cost: 800, level: 4, desc: 'Ba màu may mắn, ai vuốt cũng thấy dễ chịu: khách kiên nhẫn và boa nhỉnh hơn.', modifiers: { patience: 1.03, tip: 1.03 } },
+  { id: 'cat_british', name: 'Mèo Anh lông ngắn Xám', icon: '😺', cost: 1200, level: 6, desc: 'Mập mạp, mặt tròn như bánh bao. Ngồi cạnh bàn là khách quên cả giục món.', modifiers: { patience: 1.08 } },
+  { id: 'cat_siamese', name: 'Mèo Xiêm Kem', icon: '😻', cost: 1500, level: 8, desc: 'Mắt xanh, dáng sang. Khách thích chụp ảnh với bé nên boa hậu hĩnh.', modifiers: { tip: 1.08 } },
+  // ---- Chó ----
   { id: 'dog', name: 'Cún vàng Lu', icon: '🐕', cost: 600, level: 3, desc: 'Vẫy đuôi đón khách, người qua đường ghé vào nhiều hơn.', modifiers: { spawnRate: 1.06 } },
+  { id: 'dog_shiba', name: 'Cún Shiba Mochi', icon: '🐕‍🦺', cost: 900, level: 4, desc: 'Cười toe, đuôi cuộn tròn. Ai đi ngang cũng ngoái lại ghé vào.', modifiers: { spawnRate: 1.07 } },
+  { id: 'dog_pug', name: 'Cún Pug Mập', icon: '🐶', cost: 1000, level: 5, desc: 'Mặt nhăn, ngủ khò khò cạnh bàn: khách bật cười nên kiên nhẫn hơn.', modifiers: { patience: 1.05 } },
+  { id: 'dog_corgi', name: 'Cún Corgi Bơ', icon: '🦮', cost: 1100, level: 5, desc: 'Chân ngắn mông tròn, chạy lạch bạch làm khách mê tít, boa thêm.', modifiers: { tip: 1.06 } },
+  { id: 'dog_poodle', name: 'Cún Poodle Bông', icon: '🐩', cost: 1400, level: 7, desc: 'Lông xù như cục bông, làm quán trông sang hơn: món bán giá nhỉnh hơn một chút.', modifiers: { dishPrice: 1.03 } },
+  { id: 'dog_husky', name: 'Cún Husky Tuyết', icon: '🐺', cost: 1800, level: 9, desc: 'Mắt xanh băng, to khoẻ, ai thấy cũng muốn ghé: khách đông hơn hẳn.', modifiers: { spawnRate: 1.1 } },
 ];
 
 /** Bàn lẻ mua thêm ở Siêu thị (B7). Mua được nhiều lần, miễn khu ăn uống còn chỗ. */

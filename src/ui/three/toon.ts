@@ -244,6 +244,7 @@ export function bubbleSprite(icons: string[], size = 0.62, bg?: string | null): 
   sprite.center.set(0.5, 0);
   sprite.scale.set((size * w) / 168, size, 1);
   sprite.renderOrder = 20;
+  sprite.userData.isBubble = true; // chế độ sắp xếp quán ẩn mọi bong bóng
   return sprite;
 }
 
@@ -294,6 +295,7 @@ export function speechSprite(text: string, size = 0.22): THREE.Sprite {
   sprite.center.set(0.5, 0);
   sprite.scale.set((size * t.w) / 46, (size * t.h) / 46, 1);
   sprite.renderOrder = 20;
+  sprite.userData.isBubble = true;
   return sprite;
 }
 

@@ -364,6 +364,10 @@ export interface RoomDef {
   pass: { x: number; y: number };
   /** Chỗ bồi bàn đứng chờ khi rảnh. */
   waiterHome: { x: number; y: number };
+  /** Mép trên lối ra vào trước cửa (mặc định = mép dưới khu ăn − 48); xe đẩy mở rộng khu ăn nên giữ riêng chỗ này. */
+  entranceY?: number;
+  /** Mép phải lối ra vào (mặc định = giữa quán + 240). Xe đẩy: ngắn lại để bàn bốn hàng trước (mặc định) không đè lên. */
+  entranceX2?: number;
   /** Các hạng quán; hạng 1 = kích thước gốc (height). */
   tiers: TierDef[];
   /**
@@ -625,6 +629,8 @@ export interface Balance {
   takeaway: { chance: number; pack: number };
   /** Dù che mưa của quán lề đường: giá mỗi cây (xu). */
   umbrella: { price: number };
+  pole: { cost: number };
+  stringLights: { cost: number };
   /** Bóng đèn quán: mặc định `base` bóng, mua thêm tới `max` (giá bóng thứ base+1.. theo `prices`); từ phút `eveningFrom` mỗi bóng thêm cộng `bonus` (0.08 = +8%) vào lượng khách. */
   lamps: { base: number; max: number; prices: number[]; eveningFrom: number; bonus: number; repBonus: number };
   helpers: { hireCost: number; names: string[]; speedMul: number; sickChance: number };

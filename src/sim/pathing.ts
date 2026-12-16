@@ -1,4 +1,4 @@
-import { activeTables, footprint, placedProps, propRect, roomOf, tablePos, takeawayStands, type Point, type Rect } from './layout';
+import { activeTables, benchRectOf, footprint, placedProps, propRect, roomOf, tablePos, takeawayStands, type Point, type Rect } from './layout';
 import type { SimContext } from './types';
 import { siteCuisine } from '../data';
 
@@ -30,7 +30,10 @@ function bodiesOf(ctx: SimContext): Rect[] {
   const rects = [...activeTables(ctx), ...takeawayStands(ctx)].map((t) => footprint(t, tablePos(ctx, t)));
   // Khối bếp / quầy cố định (quầy chữ L quán Nhật, bếp sát cửa quán Việt)
   const room = roomOf(ctx);
-  rects.push(...(room.walls ?? []).map((w) => ({ x1: w.x1 - WALL_PAD, y1: w.y1 - WALL_PAD, x2: w.x2 + WALL_PAD, y2: w.y2 + WALL_PAD }))); // nới khối cố định: người đi vòng không lướt sát góc quầy / xe
+  // Ghế đá chờ không là vật cản đi đường: khách ngồi / đứng ở đó phải tìm được đường ra (nó nằm ngoài lưới, nếu coi là tường thì khách bị "nhốt" và đi thẳng xuyên xe)
+  const bench = benchRectOf(ctx);
+  const isBench = (w: Rect) => !!bench && w.x1 === bench.x1 && w.y1 === bench.y1 && w.x2 === bench.x2 && w.y2 === bench.y2;
+  rects.push(...(room.walls ?? []).filter((w) => !isBench(w)).map((w) => ({ x1: w.x1 - WALL_PAD, y1: w.y1 - WALL_PAD, x2: w.x2 + WALL_PAD, y2: w.y2 + WALL_PAD }))); // nới khối cố định: người đi vòng không lướt sát góc quầy / xe
   // Tường trước hai bên cửa (quán trong nhà): không đi tắt ra ngoài rồi vòng vào - vd vào ghế chờ sau quầy cashier sát tường
   if (siteCuisine(ctx.state) !== 'oc') {
     const door = room.width / 2;
@@ -96,6 +99,12 @@ function clear(g: Grid, a: Point, b: Point): boolean {
     if (inside(a, r) || inside(b, r)) return inside(a, body) || inside(b, body) || !segmentHits(a, b, body);
     return !segmentHits(a, b, r);
   });
+}
+
+/** Điểm p (đơn vị 2D) có đứng được không: không nằm trong bàn / ghế / đồ / khối bếp (nới `CLEAR` + `pad`). Thú cưng dùng để khỏi chui gầm bàn. */
+export function walkable(ctx: SimContext, p: Point, pad = 0): boolean {
+  const g = gridOf(ctx);
+  return !g.bodies.some((r) => p.x > r.x1 - CLEAR - pad && p.x < r.x2 + CLEAR + pad && p.y > r.y1 - CLEAR - pad && p.y < r.y2 + CLEAR + pad);
 }
 
 /** Điểm kế tiếp phải đi tới trên đường từ `from` tới `to`; trả đúng `to` khi đi thẳng được. */

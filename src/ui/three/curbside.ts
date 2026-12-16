@@ -5,10 +5,12 @@ import { adultShape, animatePerson, LOOKS, makePerson } from './models';
 import { signText } from './cuisine';
 import { Chatter } from './chatter';
 import { ROAD_MID, SIDEWALK } from './street';
-import { slabSidewalk, terrazzoSidewalk } from './floortex';
+import type { Pick } from './stage';
+import { hexSidewalk, slabSidewalk } from './floortex';
 import { arrivalMode } from '../../sim/systems/customers';
 import { emojiSprite, G, group, mesh } from './toon';
 import { mergeAdded } from './merge';
+import { makeStreetCorner } from './streetcorner';
 
 /**
  * TRƯỚC CỬA QUÁN (giai đoạn 15) - dùng chung cho cả 4 phong cách quán:
@@ -74,6 +76,10 @@ export interface CurbDims {
   vietPoles?: boolean;
   /** Đỉnh cột điện cạnh xe hủ tiếu: kéo dây điện võng nối sang 2 cột ngoài đường gần nhất. */
   feed?: [number, number, number];
+  /** Đã trả tiền dời cột điện bên phải quán: bỏ cột đó (và dây nối), không dán tờ giấy nữa. */
+  poleMoved?: boolean;
+  /** Giá dời cột điện (xu) ghi trên tờ giấy dán cột. */
+  poleCost?: number;
   /** Ghế đá khách chờ trên bãi cỏ (tâm, mét): bỏ các chỗ đậu xe máy đè lên ghế. */
   benchAt?: { x: number; z: number };
 }
@@ -91,6 +97,8 @@ export class Curbside {
   /** Bác bảo vệ nhắc khách lúc có xe máy vào bãi. */
   private guardTalk: Chatter | null = null;
   private lanes: [number, number];
+  /** Đèn đường chiếu sáng vỉa hè + lòng đường ban đêm (quán và sân cỏ tối, phải đầu tư đèn mới sáng). */
+  private streetLights: THREE.PointLight[] = [];
   private motoSlots: P[] = [];
   /** Hộp (toạ độ cảnh) đang có ghế đá chờ: chỗ đậu xe nằm trong hộp thì khách không đậu vào. */
   blocked: { x1: number; z1: number; x2: number; z2: number } | null = null;
@@ -119,6 +127,15 @@ export class Curbside {
     if (this.guard) this.guardTalk = new Chatter(this.guard, ['Gửi xe bên này nha!', 'Vô từ từ thôi nha!', 'Dắt xe vô trong nè!', 'Nhớ lấy vé xe nha!'], 1.95, 3, 0.2);
     this.buildThrough();
     if (d.vietPoles) this.buildVietPoles();
+    {
+      const edge = d.frontZ + SIDEWALK - 0.35;
+      for (const x of [-d.halfW - 12, -d.halfW - 2.5, d.halfW + 2.5, d.halfW + 12]) {
+        const l = new THREE.PointLight(0xffd9a0, 0, 12, 1.3);
+        l.position.set(x, 5.2, edge + 1.5);
+        this.streetLights.push(l);
+        this.root.add(l);
+      }
+    }
     // (chỉ bản dev) ?fullpark: lấp kín hai bãi bằng xe đậu sẵn để xem bãi đầy trông ra sao
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('fullpark')) this.fillLots();
   }
@@ -148,7 +165,7 @@ export class Curbside {
     const { frontZ } = this.d;
     mesh(r, G.box(70, 0.2, SIDEWALK), 0xcfcbc2, { p: [0, -0.1, frontZ + SIDEWALK / 2], cast: false });
     // Quán Việt: vỉa hè lát gạch terrazzo rãnh cong (floortex.ts)
-    if (this.d.terrazzo) terrazzoSidewalk(r, 70, SIDEWALK - 0.12, frontZ + SIDEWALK / 2 - 0.06);
+    if (this.d.terrazzo) hexSidewalk(r, 70, SIDEWALK - 0.12, frontZ + SIDEWALK / 2 - 0.06);
     if (this.d.japan) {
       slabSidewalk(r, 70, SIDEWALK - 0.12, frontZ + SIDEWALK / 2 - 0.06);
       this.buildJapanStreet();
@@ -238,6 +255,20 @@ export class Curbside {
    * hộp công tơ xám, cuộn dây đen quấn quanh cột, đèn đường cần cong; dây điện chằng chịt võng nhiều độ cao
    * chạy qua trước quán, vài sợi buông thõng.
    */
+  /** Tờ giấy dán trên cột điện: "Di dời cột điện - giá"; bấm vào cột mở bảng di dời. */
+  private notice(pole: THREE.Group): void {
+    const paper = group(pole, { p: [0.02, 0.95, 0.16], r: [0, 0, 0.03] });
+    mesh(paper, G.box(0.62, 0.5, 0.02), 0xf6efc8, { cast: false });
+    mesh(paper, G.box(0.62, 0.07, 0.02), 0xe2574c, { p: [0, 0.215, 0.012], cast: false });
+    const t1 = signText('DỜI CỘT ĐIỆN', '#3a2a1e', 0.54, 0.13);
+    t1.position.set(0, 0.04, 0.03);
+    paper.add(t1);
+    const t2 = signText(`${this.d.poleCost ?? 0} xu`, '#b5301f', 0.4, 0.14);
+    t2.position.set(0, -0.13, 0.03);
+    paper.add(t2);
+    pole.userData.pick = { type: 'pole', id: 'power' } satisfies Pick;
+  }
+
   private buildVietPoles(): void {
     const r = this.root;
     const { halfW, frontZ } = this.d;
@@ -245,7 +276,17 @@ export class Curbside {
     const xs = [-halfW - 2.5, -halfW - 12, halfW + 2.5, halfW + 12];
     const tops: THREE.Vector3[] = [];
     for (const [i, x] of xs.entries()) {
+      // Cột gần quán nhất bên trái: thay bằng góc phố (cây trong bồn, thùng rác, biển cấm bán hàng rong) - không còn dây điện nối vào
+      if (i === 0) {
+        const corner = makeStreetCorner();
+        corner.position.set(x, 0, edge - 0.45);
+        r.add(corner);
+        continue;
+      }
+      // Cột bên phải quán (hay nằm trước bãi đất hoang mở rộng): trả tiền thì dời đi
+      if (i === 2 && this.d.poleMoved) continue;
       const pole = makeVietPole(i);
+      if (i === 2) this.notice(pole);
       pole.scale.setScalar(VIET_POLE_SCALE); // cột cao ~12.5 m
       pole.position.set(x, 0, edge);
       r.add(pole);
@@ -622,6 +663,7 @@ export class Curbside {
       if (v.rider) animatePerson(v.rider, t, { sit: true, ride: true });
     }
     setVehicleLights(night);
+    for (const l of this.streetLights) l.intensity = night * 14;
     // Bác bảo vệ: xe máy đang vào bãi thì quay ra vẫy tay chỉ chỗ; rảnh thì đứng ngó đường
     const busy = [...this.rides.values()].some((r) => r.mode === 'moto' && r.phase !== 'parked');
     const face = busy ? 1.2 : 0.4 + Math.sin(t * 0.3) * 0.5;

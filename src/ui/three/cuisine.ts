@@ -219,6 +219,8 @@ export interface InteriorDims {
   /** Số bóng đèn quán đang sáng / tối đa (bóng đèn treo nhiều kiểu: chỉ hiện phần tương ứng, thiếu = hiện hết). */
   lamps?: number;
   lampMax?: number;
+  /** Xe ốc dạo chưa mua dây đèn: bỏ cột + dây đèn vàng + đèn hắt (false). Thiếu = có. */
+  stringLights?: boolean;
   /** Xe đẩy của dòng Nhật: dây đèn lồng giấy thay dây bóng đèn vàng. */
   japan?: boolean;
   /** Xe đẩy của dòng Hàn: hai cột sắt giăng dây bóng đèn tròn ngang khu bàn + két soju ở góc trước. */
@@ -249,7 +251,8 @@ export function decorateInterior(cuisine: CuisineId, r: THREE.Object3D, d: Inter
     const x = d.halfW + 0.15;
     const zb = d.kitchenZ + 0.6;
     const zf = d.frontZ + 0.2;
-    if (!d.curb) {
+    const strings = d.stringLights !== false;
+    if (!d.curb && strings) {
       for (const px of [-x, x]) for (const pz of [zb, zf]) mesh(r, G.cyl(0.05, 0.06, 4.5, 8), 0x5a5f66, { p: [px, 2.25, pz] });
       const h = 4.4;
       stringLights(r, [-x, h, zb], [-x, h, zf], bulb);
@@ -286,7 +289,7 @@ export function decorateInterior(cuisine: CuisineId, r: THREE.Object3D, d: Inter
       }
     }
     // Ánh đèn vàng hắt xuống sân (rực như đèn nông trại): 3 x 2 nguồn sáng ấm dưới dây đèn, chỉ bật khi trời tối
-    for (const px of [-d.halfW * 0.6, 0, d.halfW * 0.6]) {
+    for (const px of strings ? [-d.halfW * 0.6, 0, d.halfW * 0.6] : []) {
       for (const pz of [zb + (zf - zb) * 0.3, zb + (zf - zb) * 0.8]) {
         const l = new THREE.PointLight(0xffb85a, 0, 9, 1.6);
         l.position.set(px, 3.6, pz);

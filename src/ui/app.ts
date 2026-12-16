@@ -43,7 +43,7 @@ import { RestaurantArea, setCartPreviewStyle } from './three/areas/restaurant';
 import { StallArea } from './three/areas/stall';
 import { Stage, type Area, type Pick } from './three/stage';
 import { portraitHtml } from './three/portraits';
-import { benchRectOf, cartPlaceOf, clutterRectOf, tableById } from '../sim/layout';
+import { benchRectOf, benchRotOf, cartPlaceOf, clutterRectOf, lineRotOf, stallEnabled, stallRectOf, tableById } from '../sim/layout';
 import { look, setLook } from './three/crayon';
 import { hoodsEnabled, setHoods } from './three/hoods';
 import { decorModel } from './three/showcase';
@@ -342,6 +342,12 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     if (!result.ok) {
       toast(result.reason, 'bad');
       sound.play('error');
+    } else if (command.type.startsWith('umbrella/') && ui.speed === 0 && !ui.editLayout) {
+      // Đẩy / thu dù lúc đang tạm dừng: bồi bàn đứng yên nên nhìn như hỏng - cho chạy tiếp luôn
+      ui.speed = 1;
+      toast('▶ Game chạy tiếp để bồi bàn mang dù ra');
+    } else if (command.type.startsWith('umbrella/') && ui.editLayout) {
+      toast('⏸ Đang ở chế độ sắp xếp quán nên game tạm dừng - bấm "Xong" để bồi bàn đi đẩy dù');
     } else if (ui.speed === 0 && /^(farmer|service)\//.test(command.type) && performance.now() - pauseHintAt > 4000) {
       // Giao việc lúc đang tạm dừng: nhân vật nhận việc nhưng đứng yên tới khi chạy tiếp - nhắc kẻo tưởng hỏng
       pauseHintAt = performance.now();
@@ -662,6 +668,16 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     setCartPreviewStyle(null);
     rebuildRestaurant(true);
   });
+  game.bus.on('lights/bought', () => {
+    rebuildRestaurant(true);
+    toast('💡 Đã giăng dây đèn cho xe ốc!', 'good', '', 3200);
+    sound.play('pop');
+  });
+  game.bus.on('pole/moved', () => {
+    rebuildRestaurant(true);
+    toast('⚡ Điện lực đã dời cột điện đi chỗ khác.', 'good', '', 3200);
+    sound.play('pop');
+  });
   game.bus.on('kitchen/changed', (e) => {
     rebuildRestaurant();
     if (e.tier > lastKitchen.tier) {
@@ -847,13 +863,24 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
   const editBarInner = (): string => {
     const { state, ctx } = game;
     const sel = ui.editSelected;
-    if (sel === 'bench' && benchRectOf(ctx)) {
-      return `<b data-key="edit">🪑 Ghế đá chờ</b><span>Kéo để dời ghế khách ngồi đợi bàn (4 chỗ). Khách thừa đứng ngay phía trước ghế.</span>
-        <div class="btns"><button class="mini"${uiAttr('editSel:')}>Bỏ chọn</button><button class="mini on"${uiAttr('edit')}>✔ Xong</button></div>`;
+    const benchRect = sel === 'bench' ? benchRectOf(ctx) : null;
+    if (benchRect) {
+      const mid = { x: (benchRect.x1 + benchRect.x2) / 2, y: (benchRect.y1 + benchRect.y2) / 2 };
+      const turn = (d: number) => cmd({ type: 'bench/place', x: mid.x, y: mid.y, rot: benchRotOf(ctx) + d });
+      return `<b data-key="edit">🪑 Ghế đá chờ</b><span>Kéo để dời, xoay từng 90°. Khách thừa đứng ngay phía trước ghế.</span>
+        <div class="btns"><button class="mini"${turn(-1)}>⟲ Xoay 90°</button><button class="mini"${turn(1)}>⟳ Xoay 90°</button><button class="mini"${uiAttr('editSel:')}>Bỏ chọn</button><button class="mini on"${uiAttr('edit')}>✔ Xong</button></div>`;
     }
     if (sel === 'clutter' && clutterRectOf(ctx)) {
       return `<b data-key="edit">📦 Góc chất đồ</b><span>Kéo để dời chồng bàn ghế, chén dĩa và chỗ cất dù. Bồi bàn lấy dù ở ngay phía trước chỗ này.</span>
         <div class="btns"><button class="mini"${uiAttr('editSel:')}>Bỏ chọn</button><button class="mini on"${uiAttr('edit')}>✔ Xong</button></div>`;
+    }
+    if ((sel === 'kitchen' || sel === 'line') && stallEnabled(ctx)) {
+      const kitchen = sel === 'kitchen';
+      const lr = kitchen ? null : stallRectOf(ctx, 'line');
+      const turnLine = (d: number) => (lr ? cmd({ type: 'stall/place', unit: 'line', x: (lr.x1 + lr.x2) / 2, y: (lr.y1 + lr.y2) / 2, rot: lineRotOf(ctx) + d }) : '');
+      const rotBtns = kitchen ? '' : `<button class="mini"${turnLine(-1)}>⟲ Xoay 45°</button><button class="mini"${turnLine(1)}>⟳ Xoay 45°</button>`;
+      return `<b data-key="edit">${kitchen ? '🍳 Quầy bếp' : '🛎️ Quầy line'}</b><span>${kitchen ? 'Kéo để dời bàn ốc, bếp nướng và chỗ đầu bếp đứng (không xoay).' : 'Kéo để dời quầy ra món, xoay từng 45°. Bồi bàn đứng lấy món ngay phía trước quầy.'}</span>
+        <div class="btns">${rotBtns}<button class="mini"${uiAttr('editSel:')}>Bỏ chọn</button><button class="mini on"${uiAttr('edit')}>✔ Xong</button></div>`;
     }
     const cartAt = sel === 'cart' ? cartPlaceOf(ctx) : null;
     if (cartAt) {
@@ -1022,6 +1049,9 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       if (c) focusCart(c);
       ui.cartPreview = null;
       ui.drawer = 'cart';
+    } else if (pick.type === 'pole') {
+      // Bấm cột điện có dán giấy: mở bảng di dời cột
+      ui.drawer = ui.drawer === 'pole' ? null : 'pole';
     } else if (pick.type === 'lamp') {
       // Bấm bóng đèn: mở bảng mua thêm bóng đèn (chiều tối khách ghé nhiều hơn)
       ui.drawer = ui.drawer === 'lamp' ? null : 'lamp';
@@ -1030,6 +1060,9 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     } else if ((pick.type === 'clutter' || pick.type === 'umbrella') && ui.editLayout) {
       // Chế độ sắp xếp: bấm góc chất đồ / chỗ cất dù = chọn cả khối (không mở bảng Dù che mưa)
       if (clutterRectOf(game.ctx)) ui.editSelected = ui.editSelected === 'clutter' ? null : 'clutter';
+    } else if (pick.type === 'umbrella' && pick.id !== 'stash') {
+      // Bấm bong bóng dù trên quầy bếp / quầy line / bàn dầm mưa: bồi bàn tự mang dù tới dựng luôn
+      if (run({ type: 'umbrella/open', tableId: pick.id })) sound.play('pop');
     } else if (pick.type === 'umbrella') {
       // Bấm chỗ cất dù: mở bảng nhỏ bên phải (mua dù / chọn bàn đẩy dù ra / thu dù)
       ui.drawer = ui.drawer === 'umbrella' ? null : 'umbrella';
@@ -1040,6 +1073,10 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       if (carryingTakeout) {
         if (run({ type: 'service/handoff' })) sound.play('pop');
       } else ui.drawer = 'contracts';
+    } else if ((pick.type === 'cart' || pick.type === 'pass') && ui.editLayout && stallEnabled(game.ctx)) {
+      // Xe ốc dạo: bấm bàn ốc / bếp nướng = chọn quầy bếp, bấm quầy ra món = chọn quầy line
+      const want = pick.type === 'cart' ? 'kitchen' : 'line';
+      ui.editSelected = ui.editSelected === want ? null : want;
     } else if ((pick.type === 'cart' || pick.type === 'pass') && ui.editLayout) {
       // Chế độ sắp xếp: bấm xe / quầy line = chọn cả khối xe (xe + đầu bếp + quầy line + chỗ khách mua mang về)
       if (cartPlaceOf(game.ctx)) ui.editSelected = ui.editSelected === 'cart' ? null : 'cart';
@@ -1088,7 +1125,7 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
 
   // Kéo bàn khi đang ở chế độ sắp xếp
   // Kéo bàn / đồ trang trí khi đang ở chế độ sắp xếp; thả ra thì chọn luôn món đó (hiện nút xoay / cất / bán)
-  stage.dragFilter = (pick) => ui.editLayout && !ui.editPreview && ((pick.type === 'helper' && !visit) || ((pick.type === 'table' && !tableById(game.ctx, pick.id)?.fixed && !furnitureLocked(game.ctx)) || pick.type === 'prop' || (pick.type === 'bench' && !!benchRectOf(game.ctx) && !furnitureLocked(game.ctx)) || (((pick.type === 'clutter' || pick.type === 'umbrella') && !!clutterRectOf(game.ctx) && !furnitureLocked(game.ctx))) || ((pick.type === 'cart' || pick.type === 'pass') && !!cartPlaceOf(game.ctx) && !furnitureLocked(game.ctx))));
+  stage.dragFilter = (pick) => ui.editLayout && !ui.editPreview && ((pick.type === 'helper' && !visit) || ((pick.type === 'table' && !tableById(game.ctx, pick.id)?.fixed && !furnitureLocked(game.ctx)) || pick.type === 'prop' || (pick.type === 'bench' && !!benchRectOf(game.ctx) && !furnitureLocked(game.ctx)) || (((pick.type === 'clutter' || pick.type === 'umbrella') && !!clutterRectOf(game.ctx) && !furnitureLocked(game.ctx))) || ((pick.type === 'cart' || pick.type === 'pass') && (!!cartPlaceOf(game.ctx) || stallEnabled(game.ctx)) && !furnitureLocked(game.ctx))));
   stage.onDrag = (pick, x, z, end) => {
     // Kéo nhân viên thuê: đặt khu phục vụ (vòng 2,5 m), thả ở khu quá 6 bàn thì báo lỗi, giữ khu cũ
     if (pick.type === 'helper') {
@@ -1098,13 +1135,14 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
       renderDom();
       return;
     }
-    const itemKind = pick.type === 'prop' ? 'prop' : pick.type === 'cart' || pick.type === 'pass' ? 'cart' : pick.type === 'clutter' || pick.type === 'umbrella' ? 'clutter' : pick.type === 'bench' ? 'bench' : 'table';
-    if (!end) return restaurant.dragItem(itemKind, itemKind === 'cart' || itemKind === 'clutter' || itemKind === 'bench' ? itemKind : pick.id, x, z);
+    const itemKind = pick.type === 'prop' ? 'prop' : pick.type === 'cart' || pick.type === 'pass' ? (stallEnabled(game.ctx) ? (pick.type === 'cart' ? 'kitchen' : 'line') : 'cart') : pick.type === 'clutter' || pick.type === 'umbrella' ? 'clutter' : pick.type === 'bench' ? 'bench' : 'table';
+    if (!end) return restaurant.dragItem(itemKind, itemKind === 'cart' || itemKind === 'clutter' || itemKind === 'bench' || itemKind === 'kitchen' || itemKind === 'line' ? itemKind : pick.id, x, z);
     const drop = restaurant.endDrag();
     if (!drop) return;
     ui.editSelected = drop.id;
     if (drop.kind === 'table') run({ type: 'layout/moveTable', tableId: drop.id, x: drop.x, y: drop.y });
     else if (drop.kind === 'bench') run({ type: 'bench/place', x: drop.x, y: drop.y });
+    else if (drop.kind === 'kitchen' || drop.kind === 'line') run({ type: 'stall/place', unit: drop.kind, x: drop.x, y: drop.y, ...(drop.kind === 'line' ? { rot: lineRotOf(game.ctx) } : {}) });
     else if (drop.kind === 'clutter') run({ type: 'clutter/place', x: drop.x, y: drop.y });
     else if (drop.kind === 'cart') run({ type: 'cart/place', x: drop.x, y: drop.y, rot: cartPlaceOf(game.ctx)?.rot ?? 0 });
     else run({ type: 'prop/move', uid: drop.id, x: drop.x, y: drop.y });
@@ -1315,12 +1353,20 @@ export function startApp(root: HTMLElement, opts: { cuisine?: CuisineId; owner?:
     } else if (action === 'tipTry') {
       // Thẻ mẹo: đánh dấu đã xem rồi bật luôn chế độ sắp xếp để người chơi kéo thử
       run({ type: 'tip/seen', id: arg });
+      if (furnitureLocked(game.ctx)) {
+        toast('Chỉ sắp xếp quán ngoài giờ làm việc (giữa các ca, khi quán hết khách).', 'bad');
+        return;
+      }
       setArea('restaurant');
       ui.editLayout = true;
       ui.editSelected = null;
       ui.drawer = null;
     } else if (action === 'edit') {
       const on = !ui.editLayout;
+      if (on && furnitureLocked(game.ctx)) {
+        toast('Chỉ sắp xếp quán ngoài giờ làm việc (giữa các ca, khi quán hết khách).', 'bad');
+        return;
+      }
       setArea('restaurant');
       ui.editLayout = on;
       ui.editPreview = false;

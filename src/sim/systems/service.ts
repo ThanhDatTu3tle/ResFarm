@@ -1,14 +1,14 @@
 import { randInt } from '../../core/rng';
 import { siteCuisine } from '../../data';
 import { hasAll } from '../helpers';
-import { nextWaypoint } from '../pathing';
-import { activeTables, footprint, roomOf, serviceSpot, tableById, tablePos, type Point } from '../layout';
+import { nextWaypoint, walkable } from '../pathing';
+import { activeTables, clutterRectOf, footprint, roomOf, stallEnabled, stallRectOf, serviceSpot, tableById, tablePos, type Point } from '../layout';
 import type { HelperState, Order, Party, WaiterState, WaiterTask } from '../state';
 import { fail, ok, type Command, type SimContext, type System } from '../types';
 import { awayReason, dropWork, tire } from './crew';
 import { clearDirty, placeOrders, startBrowsing } from './customers';
 import { checkPacked } from './takeout';
-import { hasUmbrella, isOpenAir, needsUmbrella, umbrellaStash, umbrellasOf } from './umbrellas';
+import { hasUmbrella, isOpenAir, maxUmbrellas, needsUmbrella, roofed, stallOfUmbrellaId, stallRainedOut, umbrellaSpot, umbrellaStash, umbrellasOf } from './umbrellas';
 import { spend } from '../helpers';
 
 /**
@@ -97,6 +97,39 @@ export function passSpot(ctx: SimContext): Point {
   return room.passStand ?? { x: room.pass.x, y: room.pass.y + 30 };
 }
 
+/** Điểm đứng được gần `p` nhất (xoắn ra dần): chỗ đích nằm trong bàn / quầy thì người phục vụ không bao giờ "tới nơi" và đứng kẹt mãi. */
+function nearWalkable(ctx: SimContext, p: Point): Point {
+  if (walkable(ctx, p, 2)) return p;
+  const room = roomOf(ctx);
+  for (let r = 12; r <= 150; r += 12) {
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const q = { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r };
+      if (q.x > 10 && q.x < room.width - 10 && q.y > 10 && q.y < room.height - 10 && walkable(ctx, q, 2)) return q;
+    }
+  }
+  return p;
+}
+
+/** Chỗ bồi bàn đứng dựng dù cho một quầy: thử phía trước, hai bên, phía sau, xa dần - lấy chỗ đầu tiên đi tới được (không nằm trong bàn / quầy khác). */
+function stallStandSpot(ctx: SimContext, r: { x1: number; y1: number; x2: number; y2: number }): Point {
+  const cx = (r.x1 + r.x2) / 2;
+  const cy = (r.y1 + r.y2) / 2;
+  const room = roomOf(ctx);
+  for (const gap of [26, 45, 70]) {
+    const cands: Point[] = [
+      { x: cx, y: r.y2 + gap },
+      { x: r.x1 - gap, y: cy },
+      { x: r.x2 + gap, y: cy },
+      { x: r.x1 - gap, y: r.y2 + gap },
+      { x: r.x2 + gap, y: r.y2 + gap },
+      { x: cx, y: r.y1 - gap },
+    ];
+    for (const p of cands) if (p.x > 10 && p.x < room.width - 10 && p.y > 10 && p.y < room.height - 10 && walkable(ctx, p, 4)) return p;
+  }
+  return nearWalkable(ctx, { x: cx, y: r.y2 + 26 });
+}
+
 function targetOf(ctx: SimContext, task: WaiterTask, w: WaiterState): Point | null {
   const r = ctx.state.restaurant;
   if (task.kind === 'pickup') return passSpot(ctx);
@@ -107,12 +140,19 @@ function targetOf(ctx: SimContext, task: WaiterTask, w: WaiterState): Point | nu
   }
   if (task.kind === 'umbrella') {
     // Dựng dù: lấy ở chỗ cất rồi đẩy tới bàn; thu dù: tới bàn gấp lại rồi đẩy về chỗ cất
-    const t = tableById(ctx, task.tableId);
-    if (!t) return null;
     const atTable = task.open === !!task.got;
-    return atTable ? serviceSpot(t, tablePos(ctx, t), [0]) : umbrellaStash(ctx);
+    if (!atTable) return nearWalkable(ctx, umbrellaStash(ctx));
+    const unit = stallOfUmbrellaId(task.tableId);
+    if (unit) {
+      // Quầy bếp / quầy line: bồi bàn đứng phía trước quầy
+      const r = stallRectOf(ctx, unit);
+      return r ? stallStandSpot(ctx, r) : null;
+    }
+    const t = tableById(ctx, task.tableId);
+    return t ? serviceSpot(t, tablePos(ctx, t), [0]) : null;
   }
   if (task.kind === 'clean') {
+    if (task.got) return nearWalkable(ctx, umbrellaStash(ctx)); // đang bưng chén dĩa dơ tới đống chén cần rửa
     const t = tableById(ctx, task.tableId);
     return t && r.dirty[t.id]?.length ? serviceSpot(t, tablePos(ctx, t), r.dirty[t.id]) : null;
   }
@@ -143,7 +183,14 @@ function act(ctx: SimContext, task: WaiterTask, w: WaiterState): boolean {
     return true;
   }
   if (task.kind === 'clean') {
-    clearDirty(ctx, task.tableId);
+    if (!task.got) {
+      // Tới bàn: gom chén dĩa dơ (bàn sạch ngay, khách ngồi đó được mang menu); có đống chén cần rửa thì bưng tới đó
+      clearDirty(ctx, task.tableId);
+      if (clutterRectOf(ctx)) {
+        task.got = true;
+        return false;
+      }
+    }
     bus.emit('waiter/done', { kind: 'clean', partyId: null });
     return true;
   }
@@ -257,6 +304,7 @@ function dropOrphans(ctx: SimContext): void {
 
 /** Món đang chờ ở quầy line chưa ai nhận, xếp theo lúc ra quầy (sớm trước). */
 export function passQueue(ctx: SimContext): Order[] {
+  if (stallRainedOut(ctx, 'line')) return []; // quầy line dầm mưa: món không lấy ra được
   return readyOrders(ctx).sort((a, b) => (a.readyAt ?? 0) - (b.readyAt ?? 0) || a.id - b.id);
 }
 
@@ -311,6 +359,7 @@ export const serviceSystem: System = {
       const max = ctx.content.balance.service.carryMax;
       if (w.tasks.some((t) => t.kind === 'pickup')) return fail('Đang ra quầy lấy món rồi.');
       if (w.carrying.length >= max) return fail(`Đang cầm ${max} món rồi - bấm bàn cùng màu để giao.`);
+      if (stallRainedOut(ctx, 'line')) return fail('Quầy line đang dầm mưa - dựng dù che quầy line trước (bảng ⛱️ Dù che mưa).');
       if (!passQueue(ctx).length) return fail('Quầy line chưa có món nào nấu xong.');
       w.tasks.push({ kind: 'pickup' });
       return ok();
@@ -389,7 +438,7 @@ export const serviceSystem: System = {
       const r = ctx.state.restaurant;
       if (!isOpenAir(ctx)) return fail('Quán có mái che rồi, không cần dù.');
       const u = umbrellasOf(r);
-      if (u.owned >= activeTables(ctx).length) return fail('Mỗi bàn một cây dù là đủ rồi.');
+      if (u.owned >= maxUmbrellas(ctx)) return fail(stallEnabled(ctx) ? 'Xe ốc chỉ mua tối đa 4 cây dù.' : 'Mỗi bàn một cây dù là đủ rồi.');
       const price = ctx.content.balance.umbrella.price;
       if (!spend(ctx, price)) return fail(`Chưa đủ ${price} xu mua dù.`);
       u.owned++;
@@ -402,7 +451,8 @@ export const serviceSystem: System = {
       const u = umbrellasOf(r);
       if (!isOpenAir(ctx)) return fail('Quán có mái che rồi, không cần dù.');
       if (!needsUmbrella(ctx)) return fail('Trời không mưa, cứ để dù cất gọn nhé.');
-      if (!tableById(ctx, cmd.tableId) || tableById(ctx, cmd.tableId)!.takeaway) return fail('Không có bàn này.');
+      if (!umbrellaSpot(ctx, cmd.tableId)) return fail('Không có chỗ này để dựng dù.');
+      if (roofed(ctx, cmd.tableId)) return fail('Chỗ này nằm dưới mái sạp dù rồi, không cần dựng dù.');
       if (hasUmbrella(ctx, cmd.tableId) || taskTaken(ctx, (t) => t.kind === 'umbrella' && t.tableId === cmd.tableId)) return fail('Bàn này có dù rồi.');
       const queued = r.waiter.tasks.filter((t) => t.kind === 'umbrella' && t.open).length;
       if (u.open.length + queued >= u.owned) return fail(u.owned ? 'Dù đã đem ra hết rồi - mua thêm dù nếu cần.' : 'Quán chưa có cây dù nào - mua dù trước nhé (50 xu / cây).');
@@ -415,6 +465,7 @@ export const serviceSystem: System = {
       const r = ctx.state.restaurant;
       if (!hasUmbrella(ctx, cmd.tableId)) return fail('Bàn này chưa dựng dù.');
       if (needsUmbrella(ctx) && r.parties.some((p) => p.tableId === cmd.tableId)) return fail('Bàn đang có khách ngồi dưới dù.');
+      if (needsUmbrella(ctx) && stallOfUmbrellaId(cmd.tableId)) return fail('Đang mưa, quầy cần dù che - đợi tạnh mưa rồi thu nhé.');
       if (taskTaken(ctx, (t) => t.kind === 'umbrella' && t.tableId === cmd.tableId)) return fail('Đang có người lo cây dù này rồi.');
       r.waiter.tasks.push({ kind: 'umbrella', tableId: cmd.tableId, open: false });
       return ok();

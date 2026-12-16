@@ -1,4 +1,4 @@
-import { activeTables, occupiedSeats } from '../../sim/systems/customers';
+import { activeTables, furnitureLocked, occupiedSeats } from '../../sim/systems/customers';
 import { FULL_KIT_DISCOUNT, fullKitPlan, lotsCleared, type FullKitPlan } from '../../sim/systems/home';
 import type { Game } from '../../sim/game';
 import { kitchenTierOf, passSlots } from '../../sim/systems/kitchen';
@@ -68,7 +68,7 @@ export const restaurantPanel: Panel = {
           <div class="rp-id">
             <div class="grow"><b class="shop-name">${esc(state.profile.name)}</b><div class="muted">${cartDef ? esc(cartDef.name) : `Hạng: ${esc(tier.name)}`}${pets.map((p) => ` · ${p.icon} ${esc(p.name)}`).join('')}</div></div>
             <button class="mini rp-photo"${ui('photo')} title="Chụp ảnh quán" aria-label="Chụp ảnh quán">${CAMERA_SVG}</button></div>
-          <div class="rp-actions"><button class="mini"${ui('rename')}>Đổi tên quán</button><button class="mini"${ui('edit')}>Sắp xếp quán</button></div>
+          <div class="rp-actions"><button class="mini"${ui('rename')}>Đổi tên quán</button><button class="mini${furnitureLocked(game.ctx) ? ' cant' : ''}"${ui('edit')}${furnitureLocked(game.ctx) ? ' title="Chỉ sắp xếp quán ngoài giờ làm việc"' : ''}>Sắp xếp quán</button></div>
         </div>
         <div class="rp-box" data-key="today"><h4 class="rp-tape">Hôm nay</h4>
           <div class="rp-stats">

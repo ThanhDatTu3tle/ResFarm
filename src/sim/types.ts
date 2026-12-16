@@ -46,6 +46,8 @@ export type Command =
   | { type: 'restaurant/upgrade' }
   /** Thuê đội dọn lô đất hoang kế tiếp (TierDef.clear). */
   | { type: 'lot/clear' }
+  | { type: 'pole/move' }
+  | { type: 'lights/buy' }
   /** Nâng hạng quán + mua đủ số bàn tối đa của hạng mới trong một lần, giảm FULL_KIT_DISCOUNT. */
   | { type: 'restaurant/upgradeFull' }
   | { type: 'farm/plant'; slotId: string; producerId: string }
@@ -61,7 +63,8 @@ export type Command =
   | { type: 'layout/moveTable'; tableId: string; x: number; y: number }
   | { type: 'cart/place'; x: number; y: number; rot: number }
   | { type: 'clutter/place'; x: number; y: number }
-  | { type: 'bench/place'; x: number; y: number }
+  | { type: 'bench/place'; x: number; y: number; rot?: number }
+  | { type: 'stall/place'; unit: 'kitchen' | 'line'; x: number; y: number; rot?: number }
   | { type: 'layout/reset' }
   | { type: 'service/menu'; partyId: number }
   | { type: 'service/takeOrder'; partyId: number }
@@ -193,6 +196,8 @@ export interface SimEvents {
   /** Người chơi đổi màu xe đẩy: cảnh quán cần dựng lại xe. */
   'cart/styled': { slot: CartSlot };
   'lamp/bought': { count: number };
+  'pole/moved': Record<string, never>;
+  'lights/bought': Record<string, never>;
   /** Đơn đặt hàng vừa giao xong / hết hạn. */
   'contract/done': { id: number; reward: number };
   'shipper/left': { id: number; until: number };

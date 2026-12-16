@@ -179,13 +179,15 @@ export function buildBambooStool(chair: THREE.Object3D, seed = 1): void {
  * bàn 6 = 3 bàn đôi, xếp thành hàng theo chiều dài (x). Mỗi bàn con lệch / xoay chút xíu cho giống kéo tay.
  * `build(g, w, d, seed)` dựng một bàn con (gốc ở tâm).
  */
-export function joinedTables(g: THREE.Object3D, w: number, d: number, seats: number, seed: number, build: (g: THREE.Object3D, w: number, d: number, seed: number) => void): void {
+export function joinedTables(g: THREE.Object3D, w: number, d: number, seats: number, seed: number, build: (g: THREE.Object3D, w: number, d: number, seed: number) => void, scale = 1): void {
+  // scale: hàm build tự thu nhỏ bề ngang theo hệ số này (bàn nhựa) - dải ghép thu theo, bàn con bù lại cỡ để sát nhau, không hở rãnh
+  w *= scale;
   const n = seats >= 6 ? 3 : seats >= 4 ? 2 : 1;
   if (n === 1) return build(g, w, d, seed);
   const rnd = seeded(seed * 1777 + 3);
   const sw = w / n;
   for (let i = 0; i < n; i++) {
     const sub = group(g, { p: [-w / 2 + sw * (i + 0.5), 0, (rnd() - 0.5) * 0.04], r: [0, (rnd() - 0.5) * 0.03, 0] });
-    build(sub, sw - 0.012, d, seed + i * 7);
+    build(sub, sw / scale + 0.02, d, seed + i * 7);
   }
 }

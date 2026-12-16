@@ -24,9 +24,7 @@ export const decor: DecorDef[] = [
   { id: 'floor_checker', name: 'Gạch caro đen trắng', icon: '🏁', slot: 'floor', cost: 0, level: 1, isDefault: true, cuisine: 'kr', pattern: 'checker', colors: { a: 0xf4f4f4, b: 0x2e2e33 } },
   // Quán Ốc ngoài trời: nền bê tông, nâng cấp là gạch hoa lề đường (ô vuông xen hai màu)
   { id: 'floor_street', name: 'Nền bê tông vỉa hè', icon: '⬛', slot: 'floor', cost: 0, level: 1, isDefault: true, cuisine: 'oc', colors: { a: 0xaeaca6, b: 0xa29f99 } },
-  // Xe đẩy lề đường (hạng quán 1, `siteCuisine` = 'oc'): nền xi măng mặc định → gạch lát vỉa hè ô vuông (chỉ bán ở lề đường, lên quán thì đổi sang nội thất quán)
-  { id: 'floor_street_gach_do', name: 'Gạch vỉa hè ô đỏ', icon: '🟥', slot: 'floor', cost: 200, level: 2, cuisine: 'oc', excludeCountries: ['jp'], pattern: 'checker', colors: { a: 0xe9dcc4, b: 0xc0553f }, modifiers: { patience: 1.03 } },
-  { id: 'floor_street_gach_xanh', name: 'Gạch vỉa hè ô xanh xám', icon: '🟦', slot: 'floor', cost: 350, level: 3, cuisine: 'oc', excludeCountries: ['jp'], pattern: 'checker', colors: { a: 0xdfe4e6, b: 0x6f8f9c }, modifiers: { patience: 1.05 } },
+  // Xe đẩy lề đường (hạng quán 1, `siteCuisine` = 'oc'): chỉ có nền xi măng mặc định (2 gạch vỉa hè ô đỏ / xanh xám đã xoá - save cũ được trả về nền mặc định)
   // Quán Ốc dùng chung nền gạch với quán Việt (giai đoạn 20): 2 nền lề đường riêng ngừng bán (save cũ được trả tiền)
   { id: 'floor_gach_do', name: 'Gạch lề đường đỏ', icon: '🟥', slot: 'floor', cost: 300, level: 2, cuisine: 'oc', exclude: ['oc'], colors: { a: 0xc95f4c, b: 0xe2b8a0 }, modifiers: { patience: 1.03 } },
   { id: 'floor_gach_hoa', name: 'Gạch hoa lề đường', icon: '🌼', slot: 'floor', cost: 500, level: 3, cuisine: 'oc', exclude: ['oc'], colors: { a: 0xe9e1cf, b: 0x5f9a8f }, modifiers: { patience: 1.05 } },

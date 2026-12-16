@@ -1,7 +1,7 @@
 import { lampsOf, spend } from '../helpers';
 import { cartSlotsOf, cartSwatchesOf, cartCost, cartMarkOwned, type CartSlot } from '../../data/cartstyle';
 import { decorFor, defaultDecor, lineRecipes, siteCuisine, stateCountry } from '../../data';
-import { activeTables, canPlaceProp, canPlaceTable, findFreeSpot, footprint, freeArtSlot, hasWalls, homeSpot, propSnap, occupiedSeats, propRect, roomOf, tableById, withRotation } from '../layout';
+import { activeTables, stallEnabled, canPlaceProp, canPlaceTable, findFreeSpot, footprint, freeArtSlot, hasWalls, homeSpot, propSnap, occupiedSeats, propRect, roomOf, tableById, withRotation } from '../layout';
 import { TABLE_CAPS, TABLE_EXTRA_BY_TIER } from './helpers';
 import { OWNER_NAME_MAX, type GameState, type PropState } from '../state';
 import { fail, ok, type SimContext, type System } from '../types';
@@ -50,6 +50,25 @@ export const homeSystem: System = {
       if (ctx.state.money < price || !spend(ctx, price)) return fail(`Chưa đủ ${price} xu mua bóng đèn.`);
       r.lamps = have + 1;
       ctx.bus.emit('lamp/bought', { count: r.lamps });
+      return ok();
+    },
+    'lights/buy'(ctx) {
+      const r = ctx.state.restaurant;
+      if (!stallEnabled(ctx)) return fail('Chỉ xe ốc dạo mới cần mua dây đèn.');
+      if (r.stringLights) return fail('Đã có dây đèn rồi.');
+      const price = ctx.content.balance.stringLights.cost;
+      if (ctx.state.money < price || !spend(ctx, price)) return fail(`Chưa đủ ${price} xu mua dây đèn.`);
+      r.stringLights = true;
+      ctx.bus.emit('lights/bought', {});
+      return ok();
+    },
+    'pole/move'(ctx) {
+      const r = ctx.state.restaurant;
+      if (r.poleMoved) return fail('Cột điện đã được dời rồi.');
+      const price = ctx.content.balance.pole.cost;
+      if (ctx.state.money < price || !spend(ctx, price)) return fail(`Chưa đủ ${price} xu để thuê điện lực dời cột.`);
+      r.poleMoved = true;
+      ctx.bus.emit('pole/moved', {});
       return ok();
     },
     'cart/buy'(ctx, cmd) {

@@ -244,7 +244,7 @@ export function crayonize<M extends THREE.Material>(mat: M, key = '', extra?: (s
         if (protoK > 0.0) {
           // Bản vẽ nháp: nhạt + ngả xanh nhạt, trừ vùng vật đang chọn
           vec2 pd = abs(vCrWorld.xz - protoBox.xy) - protoBox.zw;
-          float pIn = 1.0 - smoothstep(0.0, 0.2, max(pd.x, pd.y));
+          float pIn = 1.0 - smoothstep(0.0, 0.03, max(pd.x, pd.y));
           float pLum = dot(outgoingLight, vec3(0.299, 0.587, 0.114));
           vec3 pWash = mix(vec3(pLum), vec3(0.84, 0.9, 0.96), 0.62);
           outgoingLight = mix(outgoingLight, pWash, protoK * 0.82 * (1.0 - pIn));

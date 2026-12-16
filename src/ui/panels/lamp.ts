@@ -1,4 +1,5 @@
 import { lampsOf } from '../../sim/helpers';
+import { stallEnabled } from '../../sim/layout';
 import { cmd } from '../dom';
 import { coins } from '../format';
 import type { Panel } from './types';
@@ -18,7 +19,11 @@ export const lampPanel: Panel = {
     const next = Math.round(b.bonus * (have + 1 - b.base) * 100);
     const from = `${Math.floor(b.eveningFrom / 60)}:00`;
     const bulbs = Array.from({ length: b.max }, (_, i) => `<span class="lamp-bulb${i < have ? ' on' : ''}"></span>`).join('');
-    return `<div class="lot-panel">
+    const lightsPrice = content.balance.stringLights.cost;
+    const strings = !stallEnabled(ctx) ? '' : state.restaurant.stringLights
+      ? '<div class="card" data-key="lights"><div class="muted">🏮 Dây đèn treo đã giăng quanh sân.</div></div>'
+      : `<div class="card" data-key="lights"><div class="muted">Xe ốc chưa có dây đèn treo. Giăng dây đèn vàng cho sân ăn rực rỡ buổi tối (chỉ để đẹp, không đổi số khách).</div><button${cmd({ type: 'lights/buy' })}${state.money >= lightsPrice ? '' : ' disabled'}>🏮 Giăng dây đèn · ${coins(lightsPrice)}</button></div>`;
+    return `<div class="lot-panel">${strings}
       <div class="card" data-key="lamp-head">
         <div class="muted">Đèn sáng thì buổi tối khách dễ thấy quán mà ghé hơn. Từ ${from} chiều, mỗi bóng mua thêm cộng +${Math.round(b.bonus * 100)}% khách và +${Math.round(b.repBonus * 100)}% điểm uy tín từ khách ăn tối. Lên 4★ cần ít nhất ${content.balance.reputation.requires[4]?.lamps ?? 0} bóng.</div>
         <div class="lamp-row" data-key="lamp-row">${bulbs}</div>

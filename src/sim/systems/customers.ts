@@ -5,7 +5,7 @@ import { tutorialHoldsGuests, tutorialLunch } from './tutorial';
 import { rand, randInt, randRange, weightedIndex } from '../../core/rng';
 import { addReputation, addXp, earn, hasAll, lampFactor, lampRepFactor, modifier, removeAll } from '../helpers';
 import { activeTables, occupiedSeats, roomOf, tableById, tablePos, takeawayStands } from '../layout';
-import { canAcceptGuests, hasUmbrella, needsUmbrella } from './umbrellas';
+import { canAcceptGuests, hasUmbrella, needsUmbrella, roofed } from './umbrellas';
 import type { Party } from '../state';
 import { favoriteOf, pickRegular, regularPaid, regularTipBonus } from './regulars';
 
@@ -200,7 +200,7 @@ export function findSeats(ctx: SimContext, size: number): { tableId: string; sea
   const rainy = needsUmbrella(ctx);
   for (const t of activeTables(ctx)) {
     if (size > (t.maxParty ?? (t.shared ? 1 : t.seats))) continue;
-    if (rainy && !hasUmbrella(ctx, t.id)) continue; // trời mưa: chỉ ngồi bàn có dù
+    if (rainy && !hasUmbrella(ctx, t.id) && !roofed(ctx, t.id)) continue; // trời mưa: chỉ ngồi bàn có dù
     const taken = occupiedSeats(ctx, t.id);
     if (!t.shared && taken.length > 0) continue;
     const free = Array.from({ length: t.seats }, (_, i) => i).filter((i) => !taken.includes(i));

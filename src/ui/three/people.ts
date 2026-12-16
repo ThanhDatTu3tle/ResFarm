@@ -175,28 +175,176 @@ export function makeHelperPerson(look: number, manager: boolean, adultShape: (se
 
 // ---------- Thú cưng ----------
 
-/** Mèo hoặc chó nhỏ kiểu chibi; `userData.tail`, `userData.eyes`, `userData.legs` để cử động. */
+/** Kiểu dáng + màu của một giống chó / mèo (low-poly chibi). Màu viết dạng 0xRRGGBB. */
+interface PetLook {
+  dog: boolean;
+  fur: number;
+  /** Bụng + ngực (mặc định = fur). */
+  belly?: number;
+  /** Đầu (mặc định = fur). */
+  head?: number;
+  /** Mõm. */
+  muzzle?: number;
+  /** Tai, chân (tất), chóp đuôi (mặc định = fur). */
+  ear?: number;
+  socks?: number;
+  tailTip?: number;
+  /** Mảng mặt phủ phía trước đầu (mèo Xiêm, pug, husky). */
+  mask?: number;
+  /** Mũ phủ đỉnh đầu lệch một bên (mèo tam thể). */
+  cap?: number;
+  eye?: number;
+  ears: 'tri' | 'point' | 'floppy' | 'fold' | 'poof';
+  tail: 'up' | 'sweep' | 'curl' | 'puff' | 'stub';
+  size?: number;
+  legH?: number;
+  /** Độ dài / độ béo của thân, độ to của đầu. */
+  len?: number;
+  fat?: number;
+  headK?: number;
+  /** Mõm ngắn (pug) / dài (poodle). */
+  snout?: number;
+  stripes?: number;
+  patches?: [number, number, number, number][];
+  collar?: number;
+  cheeks?: number;
+  fluff?: boolean;
+}
+
+const PET_LOOKS: Record<string, PetLook> = {
+  // ---- Mèo ----
+  cat: { dog: false, fur: 0xf0a650, belly: 0xfff0d8, muzzle: 0xfff0d8, ear: 0xe8963c, ears: 'tri', tail: 'up', stripes: 0xc9762c, tailTip: 0xc9762c, eye: 0x7fb85a },
+  cat_tuxedo: { dog: false, fur: 0x2e2a33, belly: 0xffffff, muzzle: 0xffffff, socks: 0xffffff, ears: 'tri', tail: 'up', eye: 0xe6c84a, size: 0.95 },
+  cat_british: { dog: false, fur: 0x8f9ba8, belly: 0xa9b4bf, ear: 0x7e8a97, ears: 'tri', tail: 'up', eye: 0xf0a030, fat: 1.18, headK: 1.12, cheeks: 0x9aa6b3, size: 0.95, legH: 0.12 },
+  cat_siamese: { dog: false, fur: 0xf3e6cb, belly: 0xfbf2de, ear: 0x6d4c3a, socks: 0x6d4c3a, tailTip: 0x6d4c3a, mask: 0x6d4c3a, ears: 'tri', tail: 'up', eye: 0x5aa8e8, len: 1.08 },
+  cat_calico: { dog: false, fur: 0xffffff, belly: 0xffffff, cap: 0xe0872e, ear: 0x2e2a33, tailTip: 0xe0872e, ears: 'tri', tail: 'up', eye: 0x6fae5a, patches: [[0.05, -0.05, 0.085, 0xe0872e], [-0.06, 0.12, 0.07, 0x2e2a33], [0.07, 0.2, 0.05, 0xe0872e]] },
+  // ---- Chó ----
+  dog: { dog: true, fur: 0xe0b064, belly: 0xf3d79a, muzzle: 0xf3d79a, ear: 0xb98340, ears: 'floppy', tail: 'sweep', collar: 0xe2574c, size: 1.1 },
+  dog_shiba: { dog: true, fur: 0xe08a3c, belly: 0xfff0dc, muzzle: 0xfff0dc, cheeks: 0xfff0dc, ear: 0xe08a3c, ears: 'point', tail: 'curl', collar: 0x3f8fd2 },
+  dog_corgi: { dog: true, fur: 0xe9a04a, belly: 0xffffff, muzzle: 0xffffff, socks: 0xffffff, cheeks: 0xffffff, ear: 0xe9a04a, ears: 'point', tail: 'stub', legH: 0.06, len: 1.22, collar: 0x5fae57, size: 0.98 },
+  dog_husky: { dog: true, fur: 0x7c8794, belly: 0xffffff, muzzle: 0xffffff, mask: 0xffffff, ear: 0x6b7683, socks: 0xffffff, ears: 'point', tail: 'curl', eye: 0x8fd0ff, collar: 0xe2574c, size: 1.2, len: 1.1 },
+  dog_pug: { dog: true, fur: 0xeacb98, belly: 0xf2dcb4, muzzle: 0x3b2e2a, mask: 0x4a3a33, ear: 0x3b2e2a, ears: 'fold', tail: 'curl', snout: 0.55, fat: 1.2, headK: 1.15, legH: 0.09, collar: 0xe2574c, size: 0.88 },
+  dog_poodle: { dog: true, fur: 0xf6ecd8, muzzle: 0xf6ecd8, ear: 0xf6ecd8, ears: 'poof', tail: 'puff', snout: 1.15, fluff: true, collar: 0xe86aa0, size: 1.0, legH: 0.17 },
+};
+
+/** Mèo hoặc chó nhỏ kiểu chibi low-poly (`kind` = id thú cưng); `userData.tail`, `eyes`, `legs`, `head` để cử động. */
 export function makePet(kind: string): THREE.Group {
+  const L = PET_LOOKS[kind] ?? (kind.startsWith('cat') ? PET_LOOKS.cat : PET_LOOKS.dog);
   const g = group(null);
-  const dog = kind === 'dog';
-  const fur = dog ? 0xe0b064 : 0xf0a650;
-  const dark = dog ? 0xb98340 : 0xc9762c;
-  mesh(g, G.sphere(0.2), fur, { p: [0, 0.24, 0], s: [0.85, 0.8, 1.3] });
-  if (!dog) for (const z of [-0.12, 0, 0.12]) mesh(g, G.box(0.3, 0.03, 0.04), dark, { p: [0, 0.39, z], cast: false }); // sọc mèo mướp
-  const head = group(g, { p: [0, 0.4, 0.24] });
-  mesh(head, G.sphere(0.16), fur);
-  mesh(head, G.sphere(0.08, 10, 8), 0xfff3e0, { p: [0, -0.04, 0.12], s: [1.2, 0.8, 0.8] });
-  mesh(head, G.sphere(0.025, 6, 5), 0x3a2a1e, { p: [0, -0.01, 0.19], cast: false });
-  g.userData.eyes = [-1, 1].map((side) => mesh(head, G.sphere(0.03, 8, 6), 0x2a1f1a, { p: [side * 0.065, 0.04, 0.14], cast: false }));
-  for (const side of [-1, 1]) {
-    if (dog) mesh(head, G.sphere(0.07, 8, 6), dark, { p: [side * 0.14, 0.02, -0.01], s: [0.6, 1.4, 0.9] }); // tai cụp
-    else mesh(head, G.cone(0.06, 0.11, 4), fur, { p: [side * 0.09, 0.15, 0], r: [0, 0, side * -0.3] }); // tai nhọn
+  const dog = L.dog;
+  const fat = L.fat ?? 1;
+  const len = L.len ?? 1.15;
+  const legH = L.legH ?? 0.14;
+  const hk = L.headK ?? 1;
+  const snout = L.snout ?? 1;
+  const fur = L.fur;
+  const belly = L.belly ?? fur;
+  const bodyY = legH + 0.13 * fat;
+  const bz = 0.2 * len * 1.1; // nửa dài thân
+  const ry = 0.156 * fat; // nửa cao thân
+
+  // Thân + bụng / ngực sáng màu
+  mesh(g, G.ico(0.2, 1), fur, { p: [0, bodyY, 0], s: [0.85 * fat, 0.78 * fat, len * 1.1] });
+  if (belly !== fur) {
+    mesh(g, G.ico(0.18, 1), belly, { p: [0, bodyY - 0.05 * fat, 0.02], s: [0.74 * fat, 0.6 * fat, len * 1.05] });
+    mesh(g, G.ico(0.11, 1), belly, { p: [0, bodyY + 0.005, bz - 0.04], s: [0.95 * fat, 1.15, 0.85] });
   }
+  if (L.fluff) for (const [x, z, k] of [[0, 0.13, 1], [0, -0.1, 1], [-0.1, 0.0, 0.8], [0.1, 0.0, 0.8]]) mesh(g, G.ico(0.095 * k, 1), fur, { p: [x * fat, bodyY + (x ? 0.06 : 0.1) * fat, z] });
+  // Hoa văn trên lưng: sọc mèo mướp + mảng màu
+  const topY = (x: number, z: number) => bodyY + ry * Math.sqrt(Math.max(0, 1 - (x / (0.17 * fat)) ** 2 - (z / bz) ** 2)) - 0.006;
+  if (L.stripes) for (const z of [-0.14, -0.04, 0.06, 0.16]) mesh(g, G.ico(0.05, 0), L.stripes, { p: [0, topY(0, z), z], s: [2.6, 0.4, 0.6], cast: false });
+  for (const [x, z, r, c] of L.patches ?? []) mesh(g, G.ico(r, 1), c, { p: [x, topY(x, z) + 0.004, z], s: [1, 0.4, 1], cast: false });
+
+  // Chân: nhóm xoay ở hông để bước đi, kèm bàn chân (tất)
   const legs: THREE.Object3D[] = [];
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) legs.push(mesh(g, G.cyl(0.04, 0.04, 0.16, 6), fur, { p: [sx * 0.09, 0.08, sz * 0.14] }));
-  const tail = group(g, { p: [0, 0.3, -0.25] });
-  mesh(tail, G.capsule(0.03, dog ? 0.12 : 0.24), dog ? fur : dark, { p: [0, dog ? 0.07 : 0.13, -0.03], r: [-0.5, 0, 0] });
-  if (dog) mesh(g, G.torus(0.1, 0.02, 5, 12), 0xe2574c, { p: [0, 0.33, 0.2], r: [Math.PI / 2 - 0.4, 0, 0] }); // vòng cổ
+  const socks = L.socks ?? fur;
+  const hipY = legH + 0.03;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const leg = group(g, { p: [sx * 0.085 * fat, hipY, sz * bz * (sz > 0 ? 0.62 : 0.66)] });
+      mesh(leg, G.cyl(0.045, 0.038, hipY, 6), fur, { p: [0, -hipY / 2, 0] });
+      mesh(leg, G.ico(0.052, 0), socks, { p: [0, -hipY + 0.012, 0.014], s: [1, 0.6, 1.35] });
+      if (L.fluff) mesh(leg, G.ico(0.065, 1), fur, { p: [0, -hipY + 0.045, 0] });
+      legs.push(leg);
+    }
+  }
+
+  // Đầu
+  const head = group(g, { p: [0, bodyY + 0.1 * fat + 0.03, bz - 0.01 + (hk - 1) * 0.04] });
+  const headC = L.head ?? fur;
+  mesh(head, G.ico(0.16 * hk, 1), headC, { s: [1.06 * (dog ? 1 : 1.04), 0.95, 0.98] });
+  if (L.cheeks !== undefined) for (const s of [-1, 1]) mesh(head, G.ico(0.075 * hk, 1), L.cheeks, { p: [s * 0.095 * hk, -0.055, 0.075 * hk], s: [0.9, 0.85, 1] });
+  if (L.mask !== undefined) mesh(head, G.ico(0.13 * hk, 1), L.mask, { p: [0, -0.012, 0.115 * hk], s: [0.88, 0.82, 0.48], cast: false });
+  if (L.cap !== undefined) mesh(head, G.ico(0.155 * hk, 1), L.cap, { p: [0.045, 0.075 * hk, -0.01], s: [1.02, 0.55, 1.0], cast: false });
+  if (L.fluff) mesh(head, G.ico(0.115, 1), fur, { p: [0, 0.14, -0.005] }); // chỏm lông xù
+  // Mõm + mũi
+  const mz = (dog ? 0.14 : 0.13) * hk;
+  if (dog) {
+    mesh(head, G.ico(0.075 * hk, 1), L.muzzle ?? fur, { p: [0, -0.055, mz], s: [1, 0.8, 1.25 * snout] });
+    mesh(head, G.ico(0.026, 0), 0x2b2020, { p: [0, -0.03, mz + 0.088 * hk * 1.25 * snout], s: [1.3, 1, 1] });
+  } else {
+    mesh(head, G.ico(0.055 * hk, 1), L.muzzle ?? headC, { p: [0, -0.052, mz], s: [1.15, 0.75, 1] });
+    mesh(head, G.ico(0.02, 0), 0xe88a8a, { p: [0, -0.035, mz + 0.05 * hk] });
+    for (const s of [-1, 1]) for (const k of [-1, 0, 1]) mesh(head, G.box(0.17, 0.004, 0.004), 0xffffff, { p: [s * 0.17, -0.05 + k * 0.025, mz + 0.03], r: [0, s * -0.25, k * -0.18], cast: false }); // ria
+  }
+  // Mắt: tròng + đồng tử đen + điểm sáng
+  const eyes: THREE.Object3D[] = [];
+  for (const s of [-1, 1]) {
+    const ex = s * 0.065 * hk;
+    if (L.eye !== undefined) {
+      eyes.push(mesh(head, G.ico(0.034, 1), L.eye, { p: [ex, 0.035, 0.145 * hk], cast: false }));
+      eyes.push(mesh(head, G.ico(0.02, 0), 0x1e1612, { p: [ex, 0.035, 0.165 * hk], s: dog ? 1 : [0.6, 1.3, 1], cast: false }));
+    } else {
+      eyes.push(mesh(head, G.ico(0.032, 1), 0x1e1612, { p: [ex, 0.035, 0.148 * hk], cast: false }));
+    }
+    mesh(head, G.ico(0.01, 0), 0xffffff, { p: [ex - s * 0.008, 0.05, 0.176 * hk], cast: false });
+  }
+  if (kind === 'dog_shiba' || kind === 'dog_husky') for (const s of [-1, 1]) mesh(head, G.ico(0.016, 0), kind === 'dog_shiba' ? 0xfff0dc : 0x4a4f58, { p: [s * 0.065 * hk, 0.085, 0.13 * hk], s: [1.2, 0.8, 1], cast: false }); // chấm "lông mày"
+  if (kind === 'cat') for (const x of [-0.035, 0, 0.035]) mesh(head, G.box(0.014, 0.008, 0.06), L.stripes!, { p: [x, 0.158, 0.04], r: [0.3, 0, 0], cast: false }); // sọc trán
+  // Tai
+  const ec = L.ear ?? fur;
+  for (const s of [-1, 1]) {
+    if (L.ears === 'tri') {
+      mesh(head, G.cone(0.07 * hk, 0.13, 4), ec, { p: [s * 0.095 * hk, 0.14, -0.01], r: [0, Math.PI / 4, s * -0.28] });
+      mesh(head, G.cone(0.042 * hk, 0.085, 4), 0xf3b3b3, { p: [s * 0.093 * hk, 0.132, 0.012], r: [0, Math.PI / 4, s * -0.28], cast: false });
+    } else if (L.ears === 'point') {
+      mesh(head, G.cone(0.075 * hk, 0.17, 4), ec, { p: [s * 0.095 * hk, 0.15, -0.02], r: [0, Math.PI / 4, s * -0.2] });
+      mesh(head, G.cone(0.045 * hk, 0.1, 4), 0xf0b8a8, { p: [s * 0.093 * hk, 0.14, 0.004], r: [0, Math.PI / 4, s * -0.2], cast: false });
+    } else if (L.ears === 'floppy') {
+      mesh(head, G.ico(0.075, 1), ec, { p: [s * 0.15, -0.015, -0.015], r: [0, 0, s * 0.25], s: [0.5, 1.35, 0.85] });
+    } else if (L.ears === 'fold') {
+      mesh(head, G.ico(0.07, 1), ec, { p: [s * 0.115 * hk, 0.075, 0.015], r: [0.2, 0, s * 0.7], s: [0.6, 0.95, 0.5] });
+    } else {
+      mesh(head, G.ico(0.1, 1), ec, { p: [s * 0.16, -0.03, 0], s: [0.6, 1.25, 0.95] });
+    }
+  }
+
+  // Đuôi (nhóm quanh gốc đuôi để vẫy)
+  const tc = L.tailTip ?? fur;
+  const tail = group(g, { p: [0, bodyY + 0.03 * fat, -bz + 0.025] });
+  if (L.tail === 'up') {
+    mesh(tail, G.cyl(0.032, 0.026, 0.3, 6), L.stripes ? fur : fur, { p: [0, 0.16, -0.045], r: [-0.3, 0, 0] });
+    mesh(tail, G.ico(0.032, 0), tc, { p: [0, 0.31, -0.09] });
+    if (L.stripes) for (const y of [0.1, 0.19]) mesh(tail, G.cyl(0.034, 0.034, 0.03, 6), L.stripes, { p: [0, y, -0.03 - (y - 0.1) * 0.3], r: [-0.3, 0, 0], cast: false });
+  } else if (L.tail === 'sweep') {
+    mesh(tail, G.cone(0.045, 0.26, 6), fur, { p: [0, 0.059, -0.116], r: [-1.1, 0, 0] });
+  } else if (L.tail === 'curl') {
+    mesh(tail, G.torus(0.07, 0.032, 5, 8), fur, { p: [0, 0.09, -0.035], r: [0, Math.PI / 2, 0] });
+  } else if (L.tail === 'puff') {
+    mesh(tail, G.cyl(0.02, 0.022, 0.14, 6), fur, { p: [0, 0.07, -0.03], r: [-0.3, 0, 0] });
+    mesh(tail, G.ico(0.07, 1), fur, { p: [0, 0.17, -0.06] });
+  } else {
+    mesh(tail, G.ico(0.05, 1), fur, { p: [0, 0.015, -0.02] });
+  }
+
+  // Vòng cổ + thẻ tên
+  if (L.collar !== undefined) {
+    mesh(g, G.torus(0.105 * fat, 0.018, 5, 10), L.collar, { p: [0, bodyY + 0.05 * fat, bz - 0.055], r: [Math.PI / 2 - 0.35, 0, 0] });
+    mesh(g, G.ico(0.024, 0), 0xf2c14e, { p: [0, bodyY - 0.035 * fat, bz + 0.03], s: [1, 1, 0.5], cast: false });
+  }
+
+  g.scale.setScalar(L.size ?? 1);
+  g.userData.eyes = eyes;
   g.userData.tail = tail;
   g.userData.legs = legs;
   g.userData.head = head;
