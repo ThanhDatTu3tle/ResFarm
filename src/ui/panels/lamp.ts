@@ -19,6 +19,7 @@ export const lampPanel: Panel = {
     const next = Math.round(b.bonus * (have + 1 - b.base) * 100);
     const from = `${Math.floor(b.eveningFrom / 60)}:00`;
     const bulbs = Array.from({ length: b.max }, (_, i) => `<span class="lamp-bulb${i < have ? ' on' : ''}"></span>`).join('');
+    if (stallEnabled(ctx)) return '<div class="lot-panel"><div class="card" data-key="lamp-shop"><b>💡 Đèn quán</b><div class="muted">Chọn 1 trong 2: 3 đèn treo tường hoặc dây đèn giăng sân. Mua ở Siêu thị → tab Đèn.</div></div></div>';
     const lightsPrice = content.balance.stringLights.cost;
     const strings = !stallEnabled(ctx) ? '' : state.restaurant.stringLights
       ? '<div class="card" data-key="lights"><div class="muted">🏮 Dây đèn treo đã giăng quanh sân.</div></div>'

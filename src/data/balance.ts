@@ -112,9 +112,11 @@ export const balance: Balance = {
   takeaway: { chance: 0.3, pack: T(1) },
   umbrella: { price: 50 },
   /** Di dời cột điện bên phải quán (chỉ để gọn mắt, không ảnh hưởng chơi): một lần là xong. */
-  pole: { cost: 400 },
+  pole: { cost: 3000 },
   /** Dây đèn treo của xe ốc dạo: mặc định không có, mua thêm một lần. */
-  stringLights: { cost: 350 },
+  stringLights: { cost: 300 },
+  /** Xe ốc dạo: chọn 1 trong 2 (3 đèn treo tường HOẶC dây đèn giăng sân), cùng giá. */
+  wallLampPack: { cost: 300, count: 3 },
   lamps: { base: 0, max: 5, prices: [150, 250, 400], eveningFrom: 18 * 60, bonus: 0.08, repBonus: 0.1 },
   helpers: { hireCost: 300, names: ['Bé Mận', 'Anh Bin', 'Chị Hoa', 'Cu Tèo'], speedMul: 0.2, sickChance: 0.2 },
   // Người làm vườn: chậm hơn bác nông dân một chút; nghỉ cùng giờ với bác

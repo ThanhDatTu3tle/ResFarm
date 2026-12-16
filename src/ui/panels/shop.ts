@@ -4,6 +4,7 @@ import { makeProp } from '../three/props';
 import { makePet } from '../three/people';
 import { lockReason } from '../../sim/systems/decor';
 import { stallEnabled } from '../../sim/layout';
+import { lampsOf } from '../../sim/helpers';
 import { maxUmbrellas, umbrellasOf } from '../../sim/systems/umbrellas';
 import { decorFor, siteCuisine, stateCountry, type DecorDef, type DecorSlot, type ModifierKey } from '../../data';
 import { decorSlotNames } from '../../data/decor';
@@ -123,6 +124,61 @@ export const shopPanel: Panel = {
     })();
     const streetEquipment = umbrellaCard + lockedTab('Các trang thiết bị khác');
 
+    // Tab Đèn: bóng treo (tường / trần) tăng khách buổi tối + dây đèn giăng sân (xe ốc dạo)
+    const lights = (() => {
+      const lb = content.balance.lamps;
+      const have = lampsOf(game.ctx);
+      const full = have >= lb.max;
+      const price = lb.prices[have - lb.base] ?? lb.prices[lb.prices.length - 1];
+      const from = `${Math.floor(lb.eveningFrom / 60)}:00`;
+      const wallVisible = !street || (state.stage === 'cart' && stateCountry(content, state) === 'vn');
+      const onWall = street;
+      const stall = stallEnabled(game.ctx);
+      const pack = content.balance.wallLampPack;
+      const hasStrings = !!state.restaurant.stringLights;
+      const wallOwned = (state.restaurant.lamps ?? 0) > 0;
+      const lampCard = stall
+        ? shopCard({
+            key: 'lamp',
+            cls: wallOwned ? 'owned' : '',
+            pic: '<div class="dc-pic"><span class="dc-emoji">💡</span></div>',
+            name: `${pack.count} đèn treo tường`,
+            price: wallOwned ? '' : coins(pack.cost),
+            side: wallOwned ? '<span class="pill">Đã gắn</span>' : '<span class="pill">Chọn 1 trong 2</span>',
+            info: `Ba cần sắt gắn lên bức tường cuối quán, chụp tôn hắt ánh vàng xuống dãy bàn. Từ ${from} chiều cộng +${Math.round(lb.bonus * pack.count * 100)}% khách và +${Math.round(lb.repBonus * pack.count * 100)}% điểm uy tín từ khách ăn tối. Chọn đèn treo tường thì không giăng dây đèn (và ngược lại).`,
+            btns: `<button${cmd({ type: 'lamp/buy' })}${!wallOwned && !hasStrings && state.money >= pack.cost ? '' : ' disabled'}>${wallOwned ? '✔ Đã gắn' : hasStrings ? 'Đã chọn dây đèn' : 'Mua'}</button>`,
+          })
+        : wallVisible
+        ? shopCard({
+            key: 'lamp',
+            cls: full ? 'owned' : '',
+            pic: '<div class="dc-pic"><span class="dc-emoji">💡</span></div>',
+            name: onWall ? 'Đèn treo tường' : 'Bóng đèn quán',
+            price: full ? '' : coins(price),
+            side: `<span class="pill">Có ${have}/${lb.max}</span>`,
+            info: `${onWall ? 'Cần sắt gắn lên bức tường cuối quán, chụp tôn hắt ánh vàng xuống dãy bàn. ' : 'Bóng đèn treo trần, mỗi bóng thêm là một đèn sáng trong quán. '}Từ ${from} chiều, mỗi bóng cộng +${Math.round(lb.bonus * 100)}% khách và +${Math.round(lb.repBonus * 100)}% điểm uy tín từ khách ăn tối. Lên 4★ cần ${content.balance.reputation.requires[4]?.lamps ?? 0} bóng.`,
+            btns: `<button${cmd({ type: 'lamp/buy' })}${!full && state.money >= price ? '' : ' disabled'}>${full ? '✔ Đủ đèn' : 'Mua'}</button>`,
+          })
+        : `<div class="card" data-key="lamp-none"><b>💡 Quán này đã có đèn riêng</b><div class="muted">Đèn lồng / đèn trang trí của quán sáng theo giờ, không cần mua thêm bóng.</div></div>`;
+      const stringCard = stallEnabled(game.ctx)
+        ? (() => {
+            const own = !!state.restaurant.stringLights;
+            const sp = content.balance.stringLights.cost;
+            return shopCard({
+              key: 'stringlights',
+              cls: own ? 'owned' : '',
+              pic: '<div class="dc-pic"><span class="dc-emoji">🏮</span></div>',
+              name: 'Dây đèn giăng sân',
+              price: own ? '' : coins(sp),
+              side: own ? '<span class="pill">Đã giăng</span>' : '<span class="pill">Chọn 1 trong 2</span>',
+              info: `Bốn cột sắt giăng dây bóng vàng quanh sân ăn như quán ốc xưa, tối hắt ánh ấm xuống bàn. Từ ${from} chiều cộng +${Math.round(lb.bonus * pack.count * 100)}% khách và +${Math.round(lb.repBonus * pack.count * 100)}% điểm uy tín từ khách ăn tối, y như đèn treo tường. Chọn dây đèn thì không gắn đèn treo tường (và ngược lại).`,
+              btns: `<button${cmd({ type: 'lights/buy' })}${!own && !wallOwned && state.money >= sp ? '' : ' disabled'}>${own ? '✔ Đã có' : wallOwned ? 'Đã chọn đèn treo tường' : 'Mua'}</button>`,
+            });
+          })()
+        : '';
+      return lampCard + stringCard;
+    })();
+
     // Đồ trang trí đặt tự do (F4): mua là tự bày vào chỗ trống
     const owned = (id: string) => state.restaurant.props.filter((p) => p.def === id).length;
     const props = content.props
@@ -197,6 +253,7 @@ export const shopPanel: Panel = {
     const tabs = [
       { id: 'props', label: 'Đồ trang trí', html: street ? lockedTab('Đồ trang trí') : props },
       { id: 'pets', label: 'Thú cưng', html: pets },
+      { id: 'lights', label: 'Đèn', html: lights },
       { id: 'tables', label: 'Bàn thêm', html: tables },
       ...decorTabs,
       { id: 'equipment', label: 'Trang thiết bị', html: street ? streetEquipment : equipment },

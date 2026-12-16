@@ -45,6 +45,16 @@ export const homeSystem: System = {
       const b = ctx.content.balance.lamps;
       const r = ctx.state.restaurant;
       const have = lampsOf(ctx);
+      if (stallEnabled(ctx)) {
+        // Xe ốc dạo: gói 3 đèn treo tường, chọn 1 trong 2 với dây đèn
+        const pack = ctx.content.balance.wallLampPack;
+        if (r.stringLights) return fail('Đã chọn dây đèn giăng sân, không gắn thêm đèn treo tường.');
+        if (have >= pack.count) return fail('Đã gắn đèn treo tường rồi.');
+        if (ctx.state.money < pack.cost || !spend(ctx, pack.cost)) return fail(`Chưa đủ ${pack.cost} xu mua đèn treo tường.`);
+        r.lamps = pack.count;
+        ctx.bus.emit('lamp/bought', { count: r.lamps });
+        return ok();
+      }
       if (have >= b.max) return fail('Quán đủ đèn rồi.');
       const price = b.prices[have - b.base] ?? b.prices[b.prices.length - 1];
       if (ctx.state.money < price || !spend(ctx, price)) return fail(`Chưa đủ ${price} xu mua bóng đèn.`);
@@ -56,6 +66,7 @@ export const homeSystem: System = {
       const r = ctx.state.restaurant;
       if (!stallEnabled(ctx)) return fail('Chỉ xe ốc dạo mới cần mua dây đèn.');
       if (r.stringLights) return fail('Đã có dây đèn rồi.');
+      if ((r.lamps ?? 0) > 0) return fail('Đã chọn đèn treo tường, không giăng thêm dây đèn.');
       const price = ctx.content.balance.stringLights.cost;
       if (ctx.state.money < price || !spend(ctx, price)) return fail(`Chưa đủ ${price} xu mua dây đèn.`);
       r.stringLights = true;

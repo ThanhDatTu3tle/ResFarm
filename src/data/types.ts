@@ -631,6 +631,7 @@ export interface Balance {
   umbrella: { price: number };
   pole: { cost: number };
   stringLights: { cost: number };
+  wallLampPack: { cost: number; count: number };
   /** Bóng đèn quán: mặc định `base` bóng, mua thêm tới `max` (giá bóng thứ base+1.. theo `prices`); từ phút `eveningFrom` mỗi bóng thêm cộng `bonus` (0.08 = +8%) vào lượng khách. */
   lamps: { base: number; max: number; prices: number[]; eveningFrom: number; bonus: number; repBonus: number };
   helpers: { hireCost: number; names: string[]; speedMul: number; sickChance: number };

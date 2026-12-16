@@ -169,6 +169,8 @@ export function countryOf(ctx: SimContext): CountryId {
 /** Số bóng đèn quán đang có (chưa mua thêm = `balance.lamps.base`). */
 export function lampsOf(ctx: SimContext): number {
   const b = ctx.content.balance.lamps;
+  // Xe ốc dạo: dây đèn giăng sân cho hiệu ứng như gói đèn treo tường
+  if (ctx.state.restaurant.stringLights) return Math.min(b.max, ctx.content.balance.wallLampPack.count);
   return Math.max(b.base, Math.min(b.max, ctx.state.restaurant.lamps ?? b.base));
 }
 
