@@ -434,7 +434,7 @@ export class RestaurantArea implements Area {
       const oldWall = this.cart && countryOf(game.ctx) === 'vn';
       buildStreetGround(ground, this.dims(), this.mats, oldWall, this.jpCart, this.krCart, this.calmed(), this.cartKind() === 'hutieu'); // xe hủ tiếu: hàng rào sắt; xe đẩy Việt khác: bức tường cũ thay dãy nhà phố
       mergeStatic(ground, false);
-      if (oldWall) this.wallLamps = oldWallLamps(this.root, this.dims(), lampsOf(this.game.ctx));
+      if (oldWall) this.wallLamps = oldWallLamps(this.root, this.dims(), game.state.restaurant.stringLights ? 0 : lampsOf(this.game.ctx));
     const kind = curbCart(game.content, game.state);
     const dc = clutterDefaultCenter(game.ctx);
     const clutter = dc && (kind ? CURB_CART.clutter[kind] : { x1: dc.x - 1, y1: dc.y - 1, x2: dc.x + 1, y2: dc.y + 1 });
