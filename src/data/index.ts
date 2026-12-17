@@ -204,8 +204,8 @@ export function roomFor(c: Content, cuisine: CuisineId): RoomDef {
 }
 
 /** Nội thất bán cho quán phong cách này (món riêng của quán + món dùng chung). */
-export function decorFor(c: Content, cuisine: CuisineId, country?: CountryId): DecorDef[] {
-  return c.decor.all().filter((d) => decorAllowed(d, cuisine, country));
+export function decorFor(c: Content, cuisine: CuisineId, country?: CountryId, line?: string): DecorDef[] {
+  return c.decor.all().filter((d) => decorAllowed(d, cuisine, country, line));
 }
 
 /** Nước của ván (theo dòng quán đang chơi) - để lọc nội thất lề đường theo nước. */
@@ -214,7 +214,8 @@ export function stateCountry(c: Content, s: { line: string }): CountryId {
 }
 
 /** Món nội thất này có bán cho quán phong cách `cuisine` không (cuisine / cuisines / exclude). */
-export function decorAllowed(d: DecorDef, cuisine: CuisineId, country?: CountryId): boolean {
+export function decorAllowed(d: DecorDef, cuisine: CuisineId, country?: CountryId, line?: string): boolean {
+  if (d.lines && !(line && d.lines.includes(line))) return false;
   if (d.cuisine && d.cuisine !== cuisine) return false;
   if (country && d.countries && !d.countries.includes(country)) return false;
   if (country && d.excludeCountries?.includes(country)) return false;
@@ -223,8 +224,11 @@ export function decorAllowed(d: DecorDef, cuisine: CuisineId, country?: CountryI
 }
 
 /** Nội thất có sẵn từ đầu của quán phong cách này (mỗi slot một món). */
-export function defaultDecor(c: Content, cuisine: CuisineId, country?: CountryId): DecorDef[] {
-  return decorFor(c, cuisine, country).filter((d) => d.isDefault);
+export function defaultDecor(c: Content, cuisine: CuisineId, country?: CountryId, line?: string): DecorDef[] {
+  const all = decorFor(c, cuisine, country, line).filter((d) => d.isDefault);
+  // Món mặc định riêng của dòng quán thay món mặc định chung của cùng slot
+  const own = new Set(all.filter((d) => d.lines).map((d) => d.slot));
+  return all.filter((d) => d.lines || !own.has(d.slot));
 }
 
 /** Giống này trồng / nuôi được ở loại ô này không (ô chính hoặc alsoIn). */
@@ -243,7 +247,7 @@ export function recipesFor(c: Content, cuisine: CuisineId): RecipeDef[] {
 export function lineRecipes(c: Content, s: { cuisine: CuisineId; line: string }): RecipeDef[] {
   const cart = c.lines.has(s.line) ? c.lines.get(s.line).cart : null;
   const cartMenu = cart ? [...cart.menu, ...(cart.shopExtra ?? [])] : [];
-  return c.recipes.all().filter((r) => r.cuisine === s.cuisine || cartMenu.includes(r.id));
+  return c.recipes.all().filter((r) => (r.cuisine === s.cuisine && (!r.line || r.line === s.line)) || cartMenu.includes(r.id));
 }
 /**
  * Món thực đơn đang cho thấy / học: giai đoạn xe đẩy chỉ có món của xe (cart.menu), lên quán mới có cả thực đơn phong cách quán.

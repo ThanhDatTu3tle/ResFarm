@@ -219,6 +219,8 @@ export interface InteriorDims {
   /** Số bóng đèn quán đang sáng / tối đa (bóng đèn treo nhiều kiểu: chỉ hiện phần tương ứng, thiếu = hiện hết). */
   lamps?: number;
   lampMax?: number;
+  /** Dòng quán (state.line): tiệm hủ tiếu có bảng hiệu đỏ vàng + đèn lồng đỏ trong quán. */
+  line?: string;
   /** Xe ốc dạo chưa mua dây đèn: bỏ cột + dây đèn vàng + đèn hắt (false). Thiếu = có. */
   stringLights?: boolean;
   /** Xe đẩy của dòng Nhật: dây đèn lồng giấy thay dây bóng đèn vàng. */
@@ -234,6 +236,61 @@ export type InteriorAnimator = (env: Env, dt: number) => void;
  * Đồ trang trí đặc trưng của quán, dựng thêm vào phòng có sẵn (tường, sàn, bếp, quầy ra món do RestaurantArea dựng).
  * Không đặt đồ trong vùng ăn (bàn kéo thả được): chỉ treo tường, treo trần, góc phòng và trên bếp.
  */
+/** Quầy kính bày bánh mì + xôi, lò nướng bánh và xửng xôi hấp bốc khói (Tiệm Bánh Mì & Xôi), áp tường sau. */
+function banhMiCounter(r: THREE.Object3D, x: number, z: number, halfW: number): void {
+  const g = group(r, { p: [x, 0, z] });
+  mesh(g, G.box(3.0, 0.85, 0.8), 0x8b5a33, { p: [0, 0.425, 0] });
+  mesh(g, G.box(3.1, 0.08, 0.9), 0x5e3520, { p: [0, 0.89, 0] });
+  const glass = new THREE.MeshBasicMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.28, depthWrite: false });
+  mesh(g, G.box(2.9, 0.62, 0.7), glass, { p: [0, 1.24, 0], cast: false });
+  for (const sx of [-1.45, 1.45]) for (const sz of [-0.35, 0.35]) mesh(g, G.box(0.05, 0.64, 0.05), 0x5e3520, { p: [sx, 1.24, sz] });
+  mesh(g, G.box(3.0, 0.05, 0.8), 0x5e3520, { p: [0, 1.57, 0] });
+  // Khay bánh mì (ổ vàng nâu) + khay xôi + xíu mại trong tủ kính
+  for (let i = 0; i < 5; i++) {
+    mesh(g, G.box(0.46, 0.14, 0.2), 0xd89a4a, { p: [-1.2 + i * 0.3, 1.02, 0.12], r: [0, 0, 0.06 * (i % 2 ? 1 : -1)] });
+    mesh(g, G.box(0.4, 0.06, 0.16), 0xf6d58c, { p: [-1.2 + i * 0.3, 1.1, 0.12] });
+  }
+  for (const [i, c] of [[0, 0xf6efd8], [1, 0xf2c14e], [2, 0xf6efd8]] as const) {
+    mesh(g, G.box(0.42, 0.18, 0.42), 0xb4b2a9, { p: [0.38 + i * 0.5, 1.0, -0.05] });
+    mesh(g, G.cyl(0.18, 0.18, 0.05, 12), c, { p: [0.38 + i * 0.5, 1.12, -0.05] });
+  }
+  const t = signText('Bánh mì · Xôi · Bánh cuốn', '#633806', 2.4, 0.26);
+  t.position.set(0, 1.66, 0.43);
+  g.add(t);
+  // Lò nướng bánh mì (thân đen, cửa kính cam) + xửng xôi hấp (hơi nước nhả lên)
+  const ox = Math.min(x + 2.5, halfW - 1.2);
+  const oven = group(r, { p: [ox, 0, z] });
+  mesh(oven, G.box(1.0, 0.7, 0.8), 0x8b5a33, { p: [0, 0.35, 0] });
+  mesh(oven, G.box(1.0, 0.8, 0.8), 0x2c2c2a, { p: [0, 1.1, 0] });
+  mesh(oven, G.box(0.7, 0.5, 0.04), 0xef9f27, { p: [0, 1.08, 0.42], cast: false });
+  mesh(oven, G.box(0.76, 0.06, 0.06), 0x888780, { p: [0, 1.4, 0.43] });
+  const stm = group(r, { p: [Math.min(ox + 1.1, halfW - 0.6), 0, z] });
+  mesh(stm, G.box(0.8, 0.7, 0.7), 0x8b5a33, { p: [0, 0.35, 0] });
+  mesh(stm, G.cyl(0.36, 0.36, 0.4, 14), 0xb4b2a9, { p: [0, 0.9, 0] });
+  mesh(stm, G.cyl(0.3, 0.34, 0.3, 14), 0xd3d1c7, { p: [0, 1.25, 0] });
+  mesh(stm, G.cyl(0.32, 0.32, 0.05, 14), 0xb4b2a9, { p: [0, 1.43, 0] });
+}
+
+/** Bếp nồi nước lèo + tủ treo xá xíu (Tiệm Hủ Tiếu Nam Vang), áp tường sau. */
+function huTieuCounter(r: THREE.Object3D, x: number, z: number, halfW: number): void {
+  const g = group(r, { p: [x, 0, z] });
+  mesh(g, G.box(3.0, 0.85, 0.8), 0xb8261f, { p: [0, 0.425, 0] });
+  mesh(g, G.box(3.1, 0.08, 0.9), 0x2c2c2a, { p: [0, 0.89, 0] });
+  for (const [i, s] of [[-1, 0.42], [0, 0.5], [1, 0.42]] as const) {
+    mesh(g, G.cyl(s, s * 0.92, 0.5, 16), 0xb4b2a9, { p: [i * 0.95, 1.18, 0] });
+    mesh(g, G.cyl(s * 0.86, s * 0.86, 0.05, 16), 0xe8e6dc, { p: [i * 0.95, 1.45, 0], r: [0, 0, 0] });
+    mesh(g, G.box(0.18, 0.06, 0.06), 0x2c2c2a, { p: [i * 0.95 + s, 1.3, 0] });
+  }
+  // Tủ kính treo xá xíu / vịt quay bên phải
+  const ox = Math.min(x + 2.4, halfW - 1.0);
+  const cab = group(r, { p: [ox, 0, z] });
+  mesh(cab, G.box(1.1, 0.7, 0.7), 0xb8261f, { p: [0, 0.35, 0] });
+  mesh(cab, G.box(1.1, 0.9, 0.7), new THREE.MeshBasicMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.28, depthWrite: false }), { p: [0, 1.15, 0], cast: false });
+  for (const sx of [-0.5, 0.5]) mesh(cab, G.box(0.05, 0.9, 0.05), 0x2c2c2a, { p: [sx, 1.15, 0.3] });
+  for (let i = 0; i < 4; i++) mesh(cab, G.box(0.12, 0.42, 0.1), 0xa63a22, { p: [-0.38 + i * 0.25, 1.2, 0], r: [0, 0, 0.05] });
+  mesh(cab, G.box(1.15, 0.05, 0.75), 0x2c2c2a, { p: [0, 1.62, 0] });
+}
+
 export function decorateInterior(cuisine: CuisineId, r: THREE.Object3D, d: InteriorDims): InteriorAnimator {
   const glows: THREE.MeshToonMaterial[] = [];
   const nightLights: THREE.PointLight[] = [];
@@ -369,6 +426,32 @@ export function decorateInterior(cuisine: CuisineId, r: THREE.Object3D, d: Inter
     const nLamps = Math.max(3, Math.round((d.halfW * 2 - 1.8) / 2));
     for (let i = 0; i < nLamps; i++) swingers.push(coneLamp(r, -d.halfW + 1.3 + i * ((d.halfW * 2 - 2.6) / (nLamps - 1)), 4.6 + HANG_UP, d.kitchenZ + 0.3));
     for (const x of [-d.halfW * 0.3, d.halfW * 0.3]) spinners.push(ceilingFan(r, x, 4.5 + HANG_UP, -0.4));
+    if (d.line === 'vn_banhmi' && !d.curb) {
+      // Tiệm Bánh Mì & Xôi: bảng nâu viền vàng trên tường sau + hai đèn lồng vàng
+      const bx = -d.halfW * 0.12;
+      const board = group(r, { p: [bx, 2.9, back + 0.06] });
+      mesh(board, G.box(3.0, 0.8, 0.08), 0x6b3e1f);
+      mesh(board, G.box(3.14, 0.07, 0.1), 0xf2c14e, { p: [0, 0.4, 0] });
+      mesh(board, G.box(3.14, 0.07, 0.1), 0xf2c14e, { p: [0, -0.4, 0] });
+      const t = signText('BÁNH MÌ & XÔI', '#ffe7a3', 2.8, 0.5);
+      t.position.z = 0.05;
+      board.add(t);
+      for (const sx of [-1, 1]) swingers.push(hoiAnLantern(r, bx + sx * 2.3, 3.7, back + 0.5, 0xf2b23e, 0.7));
+      banhMiCounter(r, bx, back + 0.55, d.halfW);
+    }
+    if (d.line === 'vn_pho' && !d.curb) {
+      // Tiệm Hủ Tiếu Nam Vang: bảng hiệu đỏ viền vàng trên tường sau + hai đèn lồng đỏ hai bên
+      const bx = -d.halfW * 0.12;
+      const board = group(r, { p: [bx, 2.9, back + 0.06] });
+      mesh(board, G.box(3.0, 0.8, 0.08), 0xb8261f);
+      mesh(board, G.box(3.14, 0.07, 0.1), 0xf2c14e, { p: [0, 0.4, 0] });
+      mesh(board, G.box(3.14, 0.07, 0.1), 0xf2c14e, { p: [0, -0.4, 0] });
+      const t = signText('HỦ TIẾU NAM VANG', '#ffe08a', 2.8, 0.5);
+      t.position.z = 0.05;
+      board.add(t);
+      for (const sx of [-1, 1]) swingers.push(chochin(r, bx + sx * 2.3, 3.7, back + 0.5, 0.7, 0xd9433a));
+      huTieuCounter(r, bx, back + 0.55, d.halfW);
+    }
     for (const [x, z] of [[d.halfW - 0.7, d.frontZ - 0.8]]) {
       mesh(r, G.cyl(0.35, 0.28, 0.5), 0xc8623e, { p: [x, 0.25, z] });
       makeBush(r, { p: [x, 0.45, z], s: 1.1 }, 0x4f9e4a);

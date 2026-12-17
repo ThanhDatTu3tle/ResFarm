@@ -122,6 +122,8 @@ export interface RecipeDef {
   popularity?: number;
   /** Món thuộc thực đơn của quán nào. */
   cuisine: CuisineId;
+  /** Chỉ bán ở quán lên từ dòng này (vd tiệm hủ tiếu); thiếu = mọi dòng của quán đó. */
+  line?: string;
   /** Món hợp mùa (chỉ số mùa 0 Xuân … 3 Đông): đúng mùa thì giá bán × `balance.seasons.dishBonus`. */
   seasons?: number[];
 }
@@ -251,6 +253,10 @@ export interface StallDef {
   /** Hệ số giá của sạp so với basePrice. */
   markup: number;
   items: string[];
+  /** Hàng bày mặc định ở hạng lề đường (chợ cóc) của ván Việt - có ở sạp là bày luôn, không cần món đã học (ngoài ra vẫn bày thứ món của xe cần). */
+  cocItems?: string[];
+  /** Chia sạp thành các khu bên trong (mỗi lần xem một khu, bấm thẻ khu để đổi); id nguyên liệu không thuộc khu nào thì không bày. */
+  zones?: { id: string; name: string; icon: string; items: string[]; /** Số cột khay của khu khi bày (bỏ trống = tự tính). */ cols?: number }[];
   /** Bảng chân đứng nhỏ cạnh sạp (dòng chữ giới thiệu thêm), không có thì thôi. */
   standee?: string;
   /** Kiểu bày hàng bên trong sạp: 'trays' khay trên quầy gỗ (mặc định), 'tanks' bể nước cho hải sản bơi (người bán đứng giữa), 'butcher' bàn inox + giá treo thịt + thớt, cân. */
@@ -429,6 +435,8 @@ export interface DecorDef {
   cuisines?: CuisineId[];
   /** Không bán cho các quán này (món dùng chung nhưng không hợp chất quán, vd sàn gỗ óc chó ở quán Việt). */
   exclude?: CuisineId[];
+  /** Chỉ cho ván của các dòng quán này (vd tiệm hủ tiếu / tiệm bánh mì có sàn, tường, bàn ghế riêng); món isDefault kiểu này thay món mặc định chung của slot. */
+  lines?: string[];
   /** Chỉ bán cho ván của các nước này (xe đẩy lề đường mỗi nước một kiểu bàn ghế). Bỏ trống = nước nào cũng được. */
   countries?: CountryId[];
   /** Không bán cho ván của các nước này. */

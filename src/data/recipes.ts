@@ -69,8 +69,8 @@ export const recipes: RecipeDef[] = [
   dish('vn', 'braised_pork', 'Thịt kho trứng', '🥘', 'pork egg:2 fish_sauce', 30, 44, 2, 200),
   dish('vn', 'hu_tieu', 'Hủ tiếu Nam Vang', '🍜', 'hu_tieu_noodle pork shrimp bean_sprout water', 26, 50, 2, 250),
   dish('vn', 'flan', 'Bánh flan', '🍮', 'egg:2 milk:2', 20, 38, 3, 300, 0.7),
-  dish('vn', 'fruit_plate', 'Đĩa trái cây', '🍉', 'orange apple mango', 8, 34, 1, 60, 0.8),
-  dish('vn', 'che_chuoi', 'Chè chuối', '🍌', 'banana:2 milk', 14, 30, 2, 120, 0.7),
+  dish('vn', 'fruit_plate', 'Đĩa trái cây', '🍉', 'orange apple mango', 8, 34, 10, 600, 0.8),
+  dish('vn', 'che_chuoi', 'Chè chuối', '🍌', 'banana:2 milk', 14, 30, 11, 650, 0.7),
   dish('vn', 'fried_fish', 'Cá chiên sốt cà', '🐠', 'fish tomato:2 oil', 28, 50, 3, 350),
   dish('vn', 'pho', 'Phở bò', '🍜', 'noodle beef onion herbs water', 30, 58, 3, 400, 1.4),
   dish('vn', 'bun_bo', 'Bún bò Huế', '🌶️', 'rice_noodle beef pork chili herbs water', 32, 60, 3, 450, 1.2),
@@ -79,11 +79,62 @@ export const recipes: RecipeDef[] = [
   dish('vn', 'stir_squid', 'Mực xào sa tế', '🦑', 'squid:2 onion chili', 25, 68, 4, 600),
   dish('vn', 'chicken_curry', 'Cà ri gà', '🫕', 'chicken potato:2 carrot milk', 35, 72, 4, 650),
   dish('vn', 'shaking_beef', 'Bò lúc lắc', '🍖', 'beef:2 potato onion', 35, 96, 5, 1000),
+  // Món từ nguyên liệu sạp thịt mới (chỉ bán ở quán, không lên xe). Cấp mở ≥ 10 khi dùng nguyên liệu rank 2 (Quán ăn), ≥ 20 khi có rank 3 (Nhà hàng). Sơ đồ: notes/so-do-mo-khoa-thit.html
+  dish('vn', 'gio_ham_mang', 'Giò heo hầm măng', '🍖', 'pork_trotter:2 bamboo_shoot chili scallion water', 36, 82, 10, 1500),
+  dish('vn', 'thit_luoc', 'Thịt luộc chấm mắm tôm', '🥓', 'pork_shank:2 cucumber shrimp_paste', 28, 62, 11, 1600),
+  dish('vn', 'suon_xao_chua_ngot', 'Sườn xào chua ngọt', '🍖', 'pork_ribs:2 tomato scallion tapioca_starch', 32, 80, 12, 1800),
+  dish('vn', 'canh_suon_khoai', 'Canh sườn nấu khoai', '🍲', 'pork_ribs corn potato carrot scallion water', 34, 82, 13, 2000),
+  dish('vn', 'pho_nam_gau', 'Phở bò nạm gầu', '🍜', 'noodle beef_brisket:2 onion herbs scallion lime water', 34, 96, 14, 2200),
+  dish('vn', 'bun_bo_gio_heo', 'Bún bò giò heo', '🌶️', 'rice_noodle beef_brisket pork_trotter chili herbs water', 36, 110, 16, 2800),
+  dish('vn', 'thit_heo_quay', 'Thịt heo quay giòn bì', '🥓', 'pork_belly_low:2 cucumber herbs chili salt', 36, 82, 18, 3200),
+  // Tiệm Hủ Tiếu Nam Vang (xe hủ tiếu lên hạng quán ăn, line vn_pho): chỉ bán ở tiệm đó, dùng nguyên liệu sẵn có
+  ...[
+    dish('vn', 'hu_tieu_nv_db', 'Hủ tiếu Nam Vang đặc biệt', '🍜', 'hu_tieu_noodle pork shrimp quail_egg bean_sprout scallion fried_garlic water', 24, 88, 10, 1500, 1.3),
+    dish('vn', 'hu_tieu_bo_kho', 'Hủ tiếu bò kho', '🍲', 'hu_tieu_noodle beef_brisket:2 carrot herbs chili water', 30, 98, 10, 1600, 1.1),
+    dish('vn', 'hu_tieu_sa_te', 'Hủ tiếu sa tế tôm mực', '🌶️', 'hu_tieu_noodle shrimp:2 squid chili lime herbs water', 28, 104, 11, 1800, 1.0),
+    dish('vn', 'mi_xa_xiu', 'Mì xá xíu', '🍜', 'fresh_noodle pork_belly_low:2 bean_sprout scallion fried_shallot water', 24, 86, 11, 1800, 1.1),
+    dish('vn', 'banh_canh_gio_heo', 'Bánh canh giò heo', '🍥', 'fresh_noodle pork_trotter:2 scallion herbs fried_shallot water', 32, 100, 12, 2000, 1.0),
+    dish('vn', 'pha_lau', 'Phá lấu lòng heo', '🍢', 'pork_belly_low pork_trotter wood_ear chili lime', 30, 82, 12, 2000, 0.9),
+    dish('vn', 'chao_long', 'Cháo lòng', '🥣', 'rice pork_bone pork_belly_low scallion fried_shallot water', 26, 76, 13, 2200, 0.9),
+  ].map((r) => ({ ...r, line: 'vn_pho' })),
+  // Tiệm Bánh Mì & Xôi (xe bánh mì lên hạng quán ăn, line vn_banhmi)
+  ...[
+    dish('vn', 'banh_mi_op_la', 'Bánh mì ốp la', '🍳', 'bread egg:2 pate cucumber herbs', 14, 78, 10, 1500, 1.4),
+    dish('vn', 'banh_mi_xiu_mai', 'Bánh mì xíu mại', '🥖', 'bread meatball:2 tomato cucumber herbs', 18, 84, 10, 1600, 1.2),
+    dish('vn', 'xoi_thap_cam', 'Xôi mặn thập cẩm', '🍚', 'glutinous_rice cha_lua lap_xuong quail_egg fried_shallot', 18, 80, 11, 1800, 1.1),
+    dish('vn', 'xoi_xeo', 'Xôi xéo', '🍚', 'glutinous_rice mung_bean:2 fried_shallot oil', 16, 70, 11, 1800, 1.0),
+    dish('vn', 'banh_cuon_nong', 'Bánh cuốn nóng', '🥟', 'rice_flour pork wood_ear fried_shallot herbs', 20, 76, 12, 2000, 1.0),
+    dish('vn', 'ca_phe_sua_da', 'Cà phê sữa đá', '☕', 'coffee condensed_milk', 8, 36, 12, 1500, 1.2),
+  ].map((r) => ({ ...r, line: 'vn_banhmi' })),
+  dish('vn', 'thit_nuong_sa', 'Cơm thịt nướng sả', '🍱', 'rice pork_collar:2 lemongrass tomato cucumber fish_sauce', 30, 104, 20, 3600),
+  // Món từ rau củ / trái cây hạng 3 của Chợ đầu mối (sạp rau củ). Cấp ≥ 20 vì nguyên liệu hạng 3.
+  dish('vn', 'bo_xao_sa_ot', 'Bò xào sả ớt', '🥩', 'beef:2 lemongrass chili onion', 28, 98, 20, 3600),
+  dish('vn', 'bo_xao_ot_chuong', 'Bò xào ớt chuông', '🫑', 'beef:2 bell_pepper onion tomato', 30, 102, 20, 3700),
+  dish('vn', 'ca_tim_nuong', 'Cà tím nướng mỡ hành', '🍆', 'eggplant:2 scallion shrimp oil', 26, 86, 21, 3800),
+  dish('vn', 'canh_bi_do_tom', 'Canh bí đỏ tôm', '🍲', 'pumpkin shrimp:2 scallion water', 24, 84, 21, 3800),
+  dish('vn', 'canh_chua_ca_loc', 'Canh chua cá lóc', '🍲', 'ca_loc pineapple tomato bean_sprout herbs water', 34, 108, 22, 4200),
+  dish('vn', 'sinh_to_bo', 'Sinh tố bơ', '🥑', 'avocado:2 milk condensed_milk', 8, 52, 20, 3200, 0.9),
+  dish('vn', 'sinh_to_dau', 'Sinh tố dâu', '🍓', 'strawberry:2 milk condensed_milk', 8, 56, 20, 3300, 0.9),
+  dish('vn', 'sinh_to_thanh_long', 'Sinh tố thanh long', '🐉', 'dragon_fruit:2 milk condensed_milk', 8, 50, 21, 3300, 0.8),
+  dish('vn', 'nuoc_ep_dua_hau', 'Nước ép dưa hấu', '🍉', 'watermelon:2 lime', 6, 44, 20, 3000, 0.9),
+  dish('vn', 'nuoc_ep_nho', 'Nước ép nho', '🍇', 'grape:2 lime', 6, 48, 21, 3100, 0.8),
+  dish('vn', 'trai_cay_thap_cam', 'Đĩa trái cây thập cẩm', '🍍', 'pineapple watermelon dragon_fruit grape strawberry', 10, 90, 22, 3800, 0.8),
+  // Món từ đồ khô hạng 3 của Chợ đầu mối (vang đỏ, bánh tráng, miến dong, nấm hương khô, hạt sen)
+  dish('vn', 'bo_sot_vang', 'Bò sốt vang', '🍷', 'beef:2 red_wine carrot onion bread', 36, 128, 22, 4300),
+  dish('vn', 'goi_cuon_tom_thit', 'Gỏi cuốn tôm thịt', '🥬', 'rice_paper shrimp pork rice_noodle herbs lettuce', 18, 84, 20, 3500),
+  dish('vn', 'cha_gio', 'Chả giò', '🥟', 'rice_paper pork vermicelli wood_ear carrot oil', 26, 88, 20, 3600),
+  dish('vn', 'mien_ga', 'Miến gà', '🍜', 'vermicelli chicken shiitake scallion herbs water', 28, 96, 21, 3900),
+  dish('vn', 'ga_ham_nam_huong', 'Gà hầm nấm hương', '🍲', 'chicken:2 shiitake carrot scallion water', 32, 112, 22, 4200),
+  dish('vn', 'canh_nam_thap_cam', 'Canh nấm thập cẩm', '🍲', 'shiitake mushroom wood_ear tofu scallion water', 22, 78, 21, 3700),
+  dish('vn', 'che_hat_sen', 'Chè hạt sen', '🍮', 'lotus_seed:2 coconut_milk condensed_milk', 16, 56, 21, 3400, 0.8),
+  dish('vn', 'ga_ham_hat_sen', 'Gà hầm hạt sen', '🍲', 'chicken:2 lotus_seed carrot scallion water', 30, 114, 23, 4400),
+  dish('vn', 'bo_kho_banh_mi', 'Bò kho bánh mì', '🥘', 'bread beef_brisket beef_oxtail carrot onion herbs scallion', 40, 150, 22, 4200),
+  dish('vn', 'duoi_bo_ham_vang', 'Đuôi bò hầm vang', '🍲', 'beef_oxtail:2 red_wine carrot potato scallion', 42, 160, 24, 4800),
 
   // ---------- 🇯🇵 Quán Nhật ----------
   dish('jp', 'onigiri', 'Cơm nắm onigiri', '🍙', 'rice seaweed salt', 12, 16, 1, 0, 1.2),
   dish('jp', 'tamagoyaki', 'Trứng cuộn tamagoyaki', '🍳', 'egg:2 soy_sauce oil', 15, 20, 1, 0),
-  dish('jp', 'fruit_sando', 'Sandwich trái cây', '🥪', 'bread orange apple milk', 10, 32, 1, 60, 0.8),
+  dish('jp', 'fruit_sando', 'Sandwich trái cây', '🥪', 'bread orange apple milk', 10, 32, 10, 600, 0.8),
   dish('jp', 'miso_soup', 'Súp miso', '🥣', 'tofu seaweed miso water', 15, 20, 1, 0),
   dish('jp', 'maki', 'Cơm cuộn maki', '🍣', 'rice seaweed cucumber fish', 22, 36, 2, 150, 1.2),
   dish('jp', 'teriyaki', 'Gà teriyaki', '🍗', 'chicken soy_sauce rice', 25, 40, 2, 200),
@@ -126,12 +177,18 @@ export const recipes: RecipeDef[] = [
   dish('jp', 'katsudon', 'Cơm heo chiên xù', '🍛', 'rice pork egg flour', 32, 66, 4, 600),
   dish('jp', 'sashimi', 'Sashimi thập cẩm', '🐟', 'salmon:2 fish', 22, 84, 4, 700),
   dish('jp', 'gyudon', 'Cơm bò gyudon', '🥩', 'rice beef:2 onion soy_sauce', 32, 92, 5, 1000),
+  // Món từ nguyên liệu sạp thịt mới (xem ghi chú ở phần Việt)
+  dish('jp', 'tonkatsu', 'Tonkatsu heo chiên xù', '🍖', 'pork_loin flour egg cabbage', 30, 78, 10, 1500),
+  dish('jp', 'buta_kakuni', 'Ba chỉ om buta kakuni', '🥘', 'pork_belly_low:2 soy_sauce scallion', 38, 92, 14, 2200),
+  dish('jp', 'niku_udon', 'Udon thịt bò niku', '🍜', 'wheat_noodle beef_brisket onion scallion soy_sauce water', 34, 96, 17, 2800),
+  dish('jp', 'shogayaki', 'Heo xào gừng shogayaki', '🍛', 'rice pork_collar cabbage cucumber soy_sauce', 28, 104, 20, 3600),
+  dish('jp', 'gyu_steak', 'Bò áp chảo gyu steak', '🥩', 'beef_striploin cabbage soy_sauce', 30, 170, 23, 4500),
 
   // ---------- 🇰🇷 Quán Hàn ----------
   dish('kr', 'kimbap', 'Cơm cuộn kimbap', '🍙', 'rice seaweed carrot egg danmuji', 18, 28, 1, 0, 1.2),
   dish('kr', 'kimchi', 'Kimchi cải thảo', '🥬', 'cabbage:2 chili gochujang', 12, 21, 1, 0),
   dish('kr', 'gyeran_jjim', 'Trứng hấp gyeran-jjim', '🥚', 'egg:2 water salt', 15, 20, 1, 0),
-  dish('kr', 'hwachae', 'Trà trái cây hwachae', '🍹', 'apple orange banana water', 8, 33, 1, 60, 0.8),
+  dish('kr', 'hwachae', 'Trà trái cây hwachae', '🍹', 'apple orange banana water', 8, 33, 12, 700, 0.8),
   dish('kr', 'tteokbokki', 'Tokbokki', '🍢', 'rice_cake:2 eomuk gochujang onion', 20, 38, 2, 150, 1.4),
   // Xe tokbokki (dòng kr_bbq). Giá vốn: canh chả cá 15 (eomuk 12 + củ cải 3); tokbokki 17 (bánh gạo 8 + eomuk 6 + hành tây 3); kimbap 14;
   // xiên xúc xích bánh gạo 16; rabokki 17 (bánh gạo 4 + mì gói 3 + eomuk 6 + trứng 4); tôm chiên 20; rong biển cuộn miến 8; ớt chiên nhồi thịt 19;
@@ -154,6 +211,13 @@ export const recipes: RecipeDef[] = [
   dish('kr', 'samgyeopsal', 'Ba chỉ nướng', '🥓', 'pork:2 cabbage', 30, 66, 4, 550),
   dish('kr', 'pajeon', 'Bánh xèo hải sản pajeon', '🥞', 'flour squid shrimp egg', 30, 80, 5, 900),
   dish('kr', 'galbijjim', 'Sườn bò om galbi-jjim', '🍖', 'beef:2 carrot potato soy_sauce', 40, 98, 5, 1100),
+  // Món từ nguyên liệu sạp thịt mới (xem ghi chú ở phần Việt)
+  dish('kr', 'bossam', 'Heo luộc cuốn bossam', '🥬', 'pork_shank:2 lettuce cabbage gochujang', 30, 86, 10, 1500),
+  dish('kr', 'dwaeji_galbi', 'Sườn heo nướng dwaeji galbi', '🍖', 'pork_ribs:2 gochujang lettuce', 32, 90, 12, 1800),
+  dish('kr', 'jokbal', 'Giò heo om jokbal', '🐖', 'pork_trotter:2 soy_sauce scallion chili', 38, 96, 15, 2400),
+  dish('kr', 'galbi_tang', 'Canh sườn galbi-tang', '🍲', 'pork_ribs pork_bone daikon scallion water', 36, 92, 18, 3200),
+  dish('kr', 'jeyuk_bokkeum', 'Heo xào cay jeyuk bokkeum', '🌶️', 'pork_collar:2 gochujang onion scallion', 30, 110, 20, 3600),
+  dish('kr', 'kkori_gomtang', 'Canh đuôi bò kkori gomtang', '🍲', 'beef_oxtail:2 daikon scallion water', 44, 165, 24, 4800),
 
   // ---------- 🐚 Quán Ốc (vỉa hè) ----------
   dish('oc', 'tom_nuong', 'Tôm nướng', '🍤', 'shrimp:4 chili salt', 16, 62, 3, 300),

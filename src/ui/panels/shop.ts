@@ -77,7 +77,7 @@ export const shopPanel: Panel = {
     const decorTabs = (Object.keys(decorSlotNames) as DecorSlot[])
       .filter((slot) => !(street && slot === 'wall'))
       .map((slot) => {
-        const cards = decorFor(content, siteCuisine(state), stateCountry(content, state))
+        const cards = decorFor(content, siteCuisine(state), stateCountry(content, state), state.line)
           .filter((d) => d.slot === slot)
           .map((d) => decorCard(game, d, uiState))
           .join('');

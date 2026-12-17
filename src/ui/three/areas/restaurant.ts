@@ -536,6 +536,7 @@ export class RestaurantArea implements Area {
       kitchenExtra: this.kitchenExtra,
       wallH: WALL_H,
       curb: !!curbCart(game.content, game.state),
+      line: game.state.line,
       stringLights: !stallEnabled(game.ctx) || !!game.state.restaurant.stringLights,
       lamps: lampsOf(game.ctx),
       lampMax: game.content.balance.lamps.max,
