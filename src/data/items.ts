@@ -39,12 +39,25 @@ export const items: ItemDef[] = [
   { id: 'beef_shank', name: 'Thịt bắp bò', icon: '🥩', category: 'meat', basePrice: 22, rank: 2 },
   { id: 'beef_belly', name: 'Ba chỉ bò', icon: '🥓', category: 'meat', basePrice: 24, rank: 2 },
   { id: 'whole_chicken', name: 'Gà nguyên con', icon: '🐔', category: 'meat', basePrice: 30, rank: 3 },
-  { id: 'pork_bone', name: 'Xương giò heo', icon: '🦴', category: 'meat', basePrice: 12, rank: 2 },
-  { id: 'pork_knuckle', name: 'Chân giò heo', icon: '🍖', category: 'meat', basePrice: 26, rank: 3 },
+  { id: 'pork_bone', name: 'Xương ống', icon: '🦴', category: 'meat', basePrice: 12, rank: 2 },
+  { id: 'pork_knuckle', name: 'Giò heo', icon: '🍖', category: 'meat', basePrice: 26, rank: 3 },
   { id: 'beef_ribs', name: 'Sườn bò', icon: '🍖', category: 'meat', basePrice: 34, rank: 3 },
   { id: 'steak', name: 'Thịt bít tết', icon: '🥩', category: 'meat', basePrice: 36, rank: 3 },
   { id: 'tenderloin', name: 'Thăn nội bò', icon: '🥩', category: 'meat', basePrice: 40, rank: 3 },
   { id: 'tbone', name: 'Thăn bò chữ T', icon: '🥩', category: 'meat', basePrice: 45, rank: 3 },
+  { id: 'beef_brisket', name: 'Nạm bò', icon: '🥩', category: 'meat', basePrice: 22, rank: 2 },
+  { id: 'beef_striploin', name: 'Thăn ngoại bò', icon: '🥩', category: 'meat', basePrice: 38, rank: 3 },
+  { id: 'beef_oxtail', name: 'Đuôi bò', icon: '🥩', category: 'meat', basePrice: 30, rank: 3 },
+  // Các phần thịt heo theo sơ đồ xẻ thịt (sạp thịt cô Bủm)
+  { id: 'pork_leg', name: 'Đùi heo', icon: '🥩', category: 'meat', basePrice: 15, rank: 2 },
+  { id: 'pork_loin', name: 'Thăn lớn heo', icon: '🥩', category: 'meat', basePrice: 18, rank: 2 },
+  { id: 'pork_loin_small', name: 'Thăn nhỏ heo', icon: '🥩', category: 'meat', basePrice: 22, rank: 3 },
+  { id: 'pork_belly_low', name: 'Ba chỉ dưới', icon: '🥓', category: 'meat', basePrice: 15, rank: 2 },
+  { id: 'pork_collar', name: 'Thịt hoa mai', icon: '🥩', category: 'meat', basePrice: 20, rank: 3 },
+  { id: 'pork_shank', name: 'Thịt bắp heo', icon: '🥩', category: 'meat', basePrice: 16, rank: 2 },
+  { id: 'pork_rump', name: 'Thịt mông sau', icon: '🥩', category: 'meat', basePrice: 17, rank: 3 },
+  { id: 'pork_ribs', name: 'Sườn heo', icon: '🍖', category: 'meat', basePrice: 20, rank: 2 },
+  { id: 'pork_trotter', name: 'Chân giò', icon: '🐖', category: 'meat', basePrice: 18, rank: 2 },
 
   // Đồ Việt cho xe lề đường (chỉ bán cho ván Việt Nam - ItemDef.countries)
   { id: 'cha_lua', name: 'Chả lụa', icon: '🍥', category: 'meat', basePrice: 10, countries: ['vn'] },
@@ -72,6 +85,22 @@ export const items: ItemDef[] = [
   { id: 'herbs', name: 'Rau thơm', icon: '🌿', category: 'vegetable', basePrice: 2, countries: ['vn'] },
   { id: 'daikon', name: 'Củ cải trắng', icon: '🥕', category: 'vegetable', basePrice: 3 },
   { id: 'scallion', name: 'Hành lá', icon: '🌱', category: 'vegetable', basePrice: 2 },
+  // Nguyên liệu phụ cho món từ sạp thịt mới (bắp, chanh: sạp rau; măng khô, mắm tôm: sạp đồ khô)
+  { id: 'corn', name: 'Bắp ngô', icon: '🌽', category: 'vegetable', basePrice: 4, rank: 2 },
+  { id: 'lime', name: 'Chanh', icon: '🍋', category: 'vegetable', basePrice: 2, countries: ['vn'], rank: 2 },
+  // Hạng 3 (Chợ đầu mối - Nhà hàng): rau củ + trái cây cho món cấp 20+ (chỉ ván Việt)
+  { id: 'lemongrass', name: 'Sả', icon: '🌿', category: 'vegetable', basePrice: 3, countries: ['vn'], rank: 3 },
+  { id: 'bell_pepper', name: 'Ớt chuông', icon: '🫑', category: 'vegetable', basePrice: 6, countries: ['vn'], rank: 3 },
+  { id: 'eggplant', name: 'Cà tím', icon: '🍆', category: 'vegetable', basePrice: 5, countries: ['vn'], rank: 3 },
+  { id: 'pumpkin', name: 'Bí đỏ', icon: '🎃', category: 'vegetable', basePrice: 5, countries: ['vn'], rank: 3 },
+  { id: 'pineapple', name: 'Thơm', icon: '🍍', category: 'fruit', basePrice: 8, countries: ['vn'], rank: 3 },
+  { id: 'watermelon', name: 'Dưa hấu', icon: '🍉', category: 'fruit', basePrice: 9, countries: ['vn'], rank: 3 },
+  { id: 'avocado', name: 'Bơ', icon: '🥑', category: 'fruit', basePrice: 10, countries: ['vn'], rank: 3 },
+  { id: 'strawberry', name: 'Dâu tây', icon: '🍓', category: 'fruit', basePrice: 12, countries: ['vn'], rank: 3 },
+  { id: 'dragon_fruit', name: 'Thanh long', icon: '🐉', category: 'fruit', basePrice: 9, countries: ['vn'], rank: 3 },
+  { id: 'grape', name: 'Nho', icon: '🍇', category: 'fruit', basePrice: 12, countries: ['vn'], rank: 3 },
+  { id: 'bamboo_shoot', name: 'Măng khô', icon: '🎋', category: 'dry', basePrice: 6, countries: ['vn'] },
+  { id: 'shrimp_paste', name: 'Mắm tôm', icon: '🫙', category: 'dry', basePrice: 4, countries: ['vn'], rank: 2 },
 
   // Trứng sữa
   { id: 'egg', name: 'Trứng', icon: '🥚', category: 'dairy', basePrice: 4 },
@@ -97,15 +126,26 @@ export const items: ItemDef[] = [
   { id: 'tofu', name: 'Đậu phụ', icon: '🧈', category: 'dry', basePrice: 4 },
   { id: 'seaweed', name: 'Rong biển', icon: '🌿', category: 'dry', basePrice: 3 },
   { id: 'flour', name: 'Bột mì', icon: '🫓', category: 'dry', basePrice: 2 },
+  { id: 'mung_bean', name: 'Đậu xanh', icon: '🟢', category: 'dry', basePrice: 4, countries: ['vn'], rank: 2 },
+  { id: 'rice_flour', name: 'Bột gạo', icon: '🌾', category: 'dry', basePrice: 3, countries: ['vn'], rank: 2 },
+  { id: 'tapioca_starch', name: 'Bột năng', icon: '🥣', category: 'dry', basePrice: 3, countries: ['vn'], rank: 2 },
+  // Hạng 3 (Chợ đầu mối): đồ khô cho món nhà hàng cấp 20+
+  { id: 'red_wine', name: 'Rượu vang đỏ', icon: '🍷', category: 'dry', basePrice: 14, countries: ['vn'], rank: 3 },
+  { id: 'rice_paper', name: 'Bánh tráng', icon: '🍘', category: 'dry', basePrice: 4, countries: ['vn'], rank: 3 },
+  { id: 'vermicelli', name: 'Miến dong', icon: '🍜', category: 'dry', basePrice: 5, countries: ['vn'], rank: 3 },
+  { id: 'shiitake', name: 'Nấm hương khô', icon: '🍄', category: 'dry', basePrice: 9, countries: ['vn'], rank: 3 },
+  { id: 'lotus_seed', name: 'Hạt sen', icon: '🪷', category: 'dry', basePrice: 8, countries: ['vn'], rank: 3 },
+  { id: 'coffee', name: 'Cà phê', icon: '☕', category: 'dry', basePrice: 6, countries: ['vn'], rank: 2 },
+  { id: 'condensed_milk', name: 'Sữa đặc', icon: '🥛', category: 'dairy', basePrice: 5, countries: ['vn'], rank: 2 },
   { id: 'bread', name: 'Bánh mì', icon: '🥖', category: 'dry', basePrice: 4 },
   { id: 'cheese', name: 'Phô mai', icon: '🧀', category: 'dry', basePrice: 8 }, // chỉ mua ở chợ, không tự làm được
 
   // Nông sản thô - chỉ để chở tới cối chế biến (không bán ngoài chợ)
   // Trái cây (vườn cây ăn quả)
-  { id: 'orange', name: 'Cam', icon: '🍊', category: 'fruit', basePrice: 6 },
-  { id: 'apple', name: 'Táo', icon: '🍎', category: 'fruit', basePrice: 6 },
-  { id: 'mango', name: 'Xoài', icon: '🥭', category: 'fruit', basePrice: 8 },
-  { id: 'banana', name: 'Chuối', icon: '🍌', category: 'fruit', basePrice: 4 },
+  { id: 'orange', name: 'Cam', icon: '🍊', category: 'fruit', basePrice: 6, rank: 2 },
+  { id: 'apple', name: 'Táo', icon: '🍎', category: 'fruit', basePrice: 6, rank: 2 },
+  { id: 'mango', name: 'Xoài', icon: '🥭', category: 'fruit', basePrice: 8, rank: 2 },
+  { id: 'banana', name: 'Chuối', icon: '🍌', category: 'fruit', basePrice: 4, rank: 2 },
   { id: 'wheat', name: 'Lúa mì', icon: '🌾', category: 'vegetable', basePrice: 2 },
   { id: 'paddy_rice', name: 'Lúa (thóc)', icon: '🎑', category: 'vegetable', basePrice: 2 },
 ];

@@ -66,6 +66,14 @@ export const decor: DecorDef[] = [
   { id: 'wall_brick', name: 'Tường gạch mộc', icon: '🧱', slot: 'wall', cost: 600, level: 4, exclude: ['oc', 'jp', 'kr'], colors: { wall: 0xd98b6a, trim: 0x7a4a3a }, modifiers: { tip: 1.1 } },
 
   // Bàn ghế
+  // Tiệm Hủ Tiếu Nam Vang (line vn_pho): gạch caro đỏ kem, tường đỏ son viền vàng, bàn inox ghế nhựa đỏ
+  { id: 'floor_ht_caro', name: 'Gạch caro đỏ kem', icon: '🟥', slot: 'floor', cost: 0, level: 1, isDefault: true, cuisine: 'vn', lines: ['vn_pho'], pattern: 'checker', colors: { a: 0xf3ead8, b: 0xc9503a } },
+  { id: 'wall_ht_red', name: 'Tường đỏ son', icon: '🎨', slot: 'wall', cost: 0, level: 1, isDefault: true, cuisine: 'vn', lines: ['vn_pho'], colors: { wall: 0xcf5a3a, trim: 0xf2c14e } },
+  { id: 'furn_ht', name: 'Bàn inox ghế nhựa đỏ', icon: '🪑', slot: 'furniture', cost: 0, level: 1, isDefault: true, cuisine: 'vn', lines: ['vn_pho'], colors: { top: 0xd9d6cc, base: 0x888780, seat: 0xd9342b, back: 0xb8261f } },
+  // Tiệm Bánh Mì & Xôi (line vn_banhmi): sàn gỗ sáng, tường kem viền nâu, bàn kem chân nâu ghế gỗ cam
+  { id: 'floor_bm_plank', name: 'Sàn gỗ sáng', icon: '🟫', slot: 'floor', cost: 0, level: 1, isDefault: true, cuisine: 'vn', lines: ['vn_banhmi'], pattern: 'planks', colors: { a: 0xd9b27a, b: 0xb98a4f } },
+  { id: 'wall_bm_cream', name: 'Tường kem viền nâu', icon: '🎨', slot: 'wall', cost: 0, level: 1, isDefault: true, cuisine: 'vn', lines: ['vn_banhmi'], colors: { wall: 0xf4e3bd, trim: 0x8b5a33 } },
+  { id: 'furn_bm', name: 'Bàn kem ghế gỗ cam', icon: '🪑', slot: 'furniture', cost: 0, level: 1, isDefault: true, cuisine: 'vn', lines: ['vn_banhmi'], colors: { top: 0xf1e4c8, base: 0x6b3e1f, seat: 0xd89a4a, back: 0x6b3e1f } },
   { id: 'furn_basic', name: 'Bàn ghế gỗ mộc', icon: '🪑', slot: 'furniture', cost: 0, level: 1, isDefault: true, cuisine: 'vn', colors: { top: 0x8e5634, base: 0x5e3520, seat: 0x8e5634, back: 0x5e3520 } },
   { id: 'furn_jp', name: 'Bàn ghế gỗ sồi, đệm xám xanh', icon: '🪑', slot: 'furniture', cost: 0, level: 1, isDefault: true, cuisine: 'jp', colors: { top: 0xe2bd86, base: 0xd2a46a, seat: 0x5d6e84, back: 0xd2a46a } },
   { id: 'furn_kr', name: 'Bàn nướng gỗ xám, ghế da bò', icon: '🪑', slot: 'furniture', cost: 0, level: 1, isDefault: true, cuisine: 'kr', colors: { top: 0xd3cec6, base: 0x2e3137, seat: 0xb5703a, back: 0xb5703a } },

@@ -316,9 +316,9 @@ export const homeSystem: System = {
       if (!spend(ctx, line.shopCost)) return fail('Không đủ tiền thuê mặt bằng.');
       state.stage = 'shop';
       // Nội thất lề đường (nền xi măng, bàn nhựa) bỏ lại ở vỉa hè (không hoàn tiền: đã dùng rồi), quán mới dùng nội thất mặc định của quán
-      const allowedDecor = new Set(decorFor(content, state.cuisine, stateCountry(content, state)).map((d) => d.id));
+      const allowedDecor = new Set(decorFor(content, state.cuisine, stateCountry(content, state), state.line).map((d) => d.id));
       state.decor.owned = state.decor.owned.filter((id) => allowedDecor.has(id));
-      for (const def of defaultDecor(content, state.cuisine, stateCountry(content, state))) {
+      for (const def of defaultDecor(content, state.cuisine, stateCountry(content, state), state.line)) {
         if (!state.decor.owned.includes(def.id)) state.decor.owned.push(def.id);
         state.decor.equipped[def.slot] = def.id;
       }

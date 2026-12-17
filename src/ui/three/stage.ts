@@ -655,9 +655,12 @@ export class Stage {
     }
 
     // Sáng sớm / chiều: nắng dịu; trưa: nắng gắt, cảnh sáng hơn hẳn
-    this.hemi.intensity = 0.6 + (0.9 + 0.8 * env.noon) * env.day * (1 - 0.35 * env.dim);
+    // Bên trong quầy chợ (dưới dù): giảm nắng gắt buổi trưa cho đỡ chói mắt
+    const inStall = this.current.id === 'stall';
+    const glare = inStall ? 0.3 : 1;
+    this.hemi.intensity = 0.6 + (0.9 + 0.8 * env.noon * glare) * env.day * (1 - 0.35 * env.dim);
     this.hemi.color.copy(SUN_NIGHT).lerp(new THREE.Color(0xffffff), env.day);
-    this.sun.intensity = 0.5 + (1.15 + 1.9 * env.noon) * env.day * (1 - 0.6 * env.dim);
+    this.sun.intensity = (0.5 + (1.15 + 1.9 * env.noon * glare) * env.day * (1 - 0.6 * env.dim)) * (inStall ? 0.82 : 1);
     // Khu tối hơn về đêm (quán ốc vỉa hè): giảm ánh trời, để đèn trong khu tự chiếu sáng
     const dark = (this.current.nightDark ?? 0) * env.night;
     this.hemi.intensity *= 1 - dark;

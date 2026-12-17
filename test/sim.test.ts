@@ -161,13 +161,17 @@ describe('chợ', () => {
     expect(game.dispatch({ type: 'market/buy', stallId: 'produce', itemId: 'beef', qty: 1 }).ok).toBe(false);
   });
 
-  it('sạp nguyên liệu chỉ bày hàng của món đã học hoặc đủ cấp học: lên cấp là chợ mở thêm', () => {
-    const game = newGame();
+  it('sạp nguyên liệu ở xe đẩy chỉ bày hàng của món đã học hoặc đủ cấp học: lên cấp là chợ mở thêm; từ Quán ăn bày đủ hàng của hạng', () => {
+    const game = new Game(content, { seed: 1, cuisine: 'oc' });
     const all = content.stalls.get('produce').items;
     const at1 = stallItems(game.ctx, 'produce');
     expect(at1.length).toBeLessThan(all.length);
     game.state.level = 99;
     expect(stallItems(game.ctx, 'produce').length).toBeGreaterThan(at1.length);
+    // Quán ăn (hạng 2): đủ cấp thấp vẫn thấy cả đồ của món cấp cao và đồ chỉ món nước khác dùng
+    const vn = newGame();
+    expect(shopRank(vn.ctx)).toBe(2);
+    for (const id of ['lettuce', 'mushroom', 'daikon', 'apple', 'orange', 'mango', 'lime', 'corn']) expect(stallItems(vn.ctx, 'produce')).toContain(id);
   });
 
   it('sạp thịt bày hàng theo hạng quán: lề đường ít loại, nhà hàng đủ loại', () => {
@@ -189,9 +193,9 @@ describe('chợ', () => {
     const jp = new Game(content, { seed: 1, cuisine: 'jp' });
     expect(stallItems(vn.ctx, 'meat')).toContain('cha_lua');
     expect(stallItems(jp.ctx, 'meat')).not.toContain('cha_lua');
-    expect(stallItems(vn.ctx, 'meat')).toContain('pate');
-    expect(stallItems(jp.ctx, 'meat')).not.toContain('pate');
-    expect(jp.dispatch({ type: 'market/buy', stallId: 'meat', itemId: 'pate', qty: 1 }).ok).toBe(false);
+    expect(stallItems(vn.ctx, 'dry')).toContain('pate');
+    expect(stallItems(jp.ctx, 'dry')).not.toContain('pate');
+    expect(jp.dispatch({ type: 'market/buy', stallId: 'dry', itemId: 'pate', qty: 1 }).ok).toBe(false);
   });
 });
 
@@ -388,7 +392,7 @@ describe('siêu thị nội thất', () => {
 
     game.state.weather = { id: 'cloudy', minutesLeft: 9999 };
     expect(modifier(game.ctx, 'patience')).toBeCloseTo(1.1);
-    expect(game.dispatch({ type: 'decor/equip', decorId: 'furn_basic' }).ok).toBe(true);
+    expect(game.dispatch({ type: 'decor/equip', decorId: 'furn_ht' }).ok).toBe(true); // bàn mặc định của dòng hủ tiếu (ván vn mặc định)
     expect(modifier(game.ctx, 'patience')).toBe(1);
     expect(game.state.money).toBe(5000 - content.decor.get('furn_oak_vn').cost);
   });
@@ -880,7 +884,7 @@ describe('phong cách quán (Nhật / Hàn / Việt / Ốc)', () => {
     raw.decor.equipped.floor = 'floor_walnut';
     const loaded = deserialize(JSON.stringify(raw), content)!;
     expect(loaded.decor.owned).not.toContain('floor_walnut');
-    expect(loaded.decor.equipped.floor).toBe('floor_wood');
+    expect(loaded.decor.equipped.floor).toBe('floor_ht_caro'); // sàn mặc định của dòng hủ tiếu
     expect(loaded.money).toBe(game.state.money + content.decor.get('floor_walnut').cost);
   });
 
@@ -2012,9 +2016,9 @@ describe('cả đội: năng lượng, giờ nghỉ ra chợ, hoá đơn', () =>
         hours.add(Math.floor(m / 60));
         if (m >= 14 * 60) firstAfternoon = Math.min(firstAfternoon, m);
       });
-      // Khách không ai phục vụ thì bỏ về, hàng chờ không đầy mãi
+      // Khách không ai phục vụ thì bỏ về, hàng chờ không đầy mãi. Không xét 20h: ngưng nhận khách lúc 20:30 nên giờ đó chỉ có 30 phút, ngắn hơn khoảng trống tối đa giữa hai nhóm
       while (game.state.clock.minute < 21 * 60 && game.state.clock.phase === 'open') game.tick(1);
-      for (const h of [8, 9, 10, 14, 15, 19, 20]) expect(hours.has(h), `seed ${seed}, ${h}h`).toBe(true);
+      for (const h of [8, 9, 10, 14, 15, 19]) expect(hours.has(h), `seed ${seed}, ${h}h`).toBe(true);
       expect(firstAfternoon).toBeLessThan(14 * 60 + 15);
     }
   });
@@ -3716,5 +3720,21 @@ describe('xe ốc dạo: mái sạp dù và dù che mưa', () => {
     umbrellasOf(game.state.restaurant).open.push('stall:kitchen');
     expect(stallRainedOut(game.ctx, 'kitchen')).toBe(false);
     expect(game.dispatch({ type: 'umbrella/close', tableId: 'stall:kitchen' }).ok).toBe(false); // đang mưa
+  });
+});
+
+describe('tiệm hủ tiếu (xe hủ tiếu lên hạng quán ăn)', () => {
+  it('món riêng của tiệm chỉ có ở dòng vn_pho, không lọt sang dòng bánh mì', async () => {
+    const { lineRecipes } = await import('../src/data');
+    const content = createContent();
+    const ids = (line: string) => lineRecipes(content, { cuisine: 'vn', line }).map((r) => r.id);
+    expect(ids('vn_pho')).toContain('hu_tieu_nv_db');
+    expect(ids('vn_pho')).toContain('chao_long');
+    expect(ids('vn_banhmi')).not.toContain('hu_tieu_nv_db');
+    expect(ids('vn_oc')).not.toContain('pha_lau');
+    expect(content.lines.get('vn_pho').shop.name).toBe('Tiệm Hủ Tiếu Nam Vang');
+    expect(ids('vn_banhmi')).toContain('xoi_xeo');
+    expect(ids('vn_pho')).not.toContain('xoi_xeo');
+    expect(content.lines.get('vn_banhmi').shop.name).toBe('Tiệm Bánh Mì & Xôi');
   });
 });

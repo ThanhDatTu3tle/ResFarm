@@ -72,13 +72,16 @@ export function stallItems(ctx: SimContext, stallId: string): string[] {
   const stall = ctx.content.stalls.get(stallId);
   // Butcher chỉ theo hạng; người chơi đã đủ cấp học MỌI món của thực đơn hiện tại thì sạp bày đủ hàng (kể cả đồ chưa món nào dùng)
   const allLearnable = ctx.state.level >= Math.max(...stageRecipes(ctx.content, ctx.state).map((r) => r.unlock.level));
-  const wanted = stall.interior === 'butcher' || allLearnable ? null : learnableItems(ctx);
+  // Lề đường (hạng 1) chỉ bày đúng thứ món của xe cần (kể cả khi đủ cấp học hết món - không bày thêm đồ thừa); từ Quán ăn (hạng 2) sạp bày đủ hàng của hạng
+  const strict = rank === 1 && stall.interior !== 'butcher';
+  const wanted = stall.interior === 'butcher' || (!strict && (allLearnable || rank >= 2)) ? null : learnableItems(ctx);
   const used = usedItems(ctx.content);
   const sellable = stall.items.filter((id) => {
     const it = ctx.content.items.get(id);
     return (it.rank ?? 1) <= rank && (!it.countries || it.countries.includes(country));
   });
-  const shown = sellable.filter((id) => !wanted || !used.has(id) || wanted.has(id));
+  const base = strict && country === 'vn' ? stall.cocItems ?? [] : []; // hàng mặc định của chợ cóc (ván Việt)
+  const shown = sellable.filter((id) => !wanted || wanted.has(id) || base.includes(id) || (!strict && !used.has(id)));
   // Sạp không bao giờ trống trơn: chưa món nào cần thì vẫn bày vài loại đầu của sạp (ví dụ cá, tôm, mực ở sạp hải sản)
   if (wanted && shown.length < MIN_STOCK) for (const id of sellable) if (shown.length < MIN_STOCK && !shown.includes(id)) shown.push(id);
   return stall.items.filter((id) => shown.includes(id));
